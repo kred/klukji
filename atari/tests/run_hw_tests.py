@@ -137,6 +137,42 @@ CASES = {
  (poke 53767 (abyte 34816 91))
  (label DONE) (goto DONE))
 ''', [0, 40, 40, 0, 168, 168, 0, 168]),
+ "floats": ('''
+(
+ (define-word f (f+ 1.5 2.25))
+ (define-word g (f* 2.0 3.5))
+ (label START)
+ (poke 53760 (wlow (f->int f)))
+ (poke 53761 (wlow (f->int g)))
+ (poke 53762 (wlow (f->int (f/ 9.0 2.0))))
+ (poke 53763 (wlow (f->int (f- 5.0 1.25))))
+ (poke 53764 (f< 1.5 2.25))
+ (poke 53765 (f= 1.5 1.5))
+ (poke 53766 (float? f))
+ (label DONE) (goto DONE))
+''', [4, 7, 5, 4, 1, 1, 1, 0]),
+ "float-compare": ('''
+(
+ (label START)
+ (poke 53760 (f< -2.5 -1.5))
+ (poke 53761 (f> -1.5 -2.5))
+ (poke 53762 (f<= 1.0 1.0))
+ (poke 53763 (f>= 1.0 2.0))
+ (poke 53764 (f<> 1.0 2.0))
+ (poke 53765 (f= 2.0 2.0))
+ (poke 53766 (f< 2.0 2.0))
+ (poke 53767 (float? "x"))
+ (label DONE) (goto DONE))
+''', [1, 1, 1, 0, 1, 1, 0, 0]),
+ "float-int": ('''
+(
+ (label START)
+ (poke 53760 (wlow (f->int (int->f 300))))
+ (poke 53761 (whigh (f->int (int->f 300))))
+ (poke 53762 (wlow (f->int (f+ (int->f 100) (int->f 23)))))
+ (poke 53763 (wlow (f->int (f* (int->f 7) (int->f 6)))))
+ (label DONE) (goto DONE))
+''', [44, 1, 123, 42, 0, 0, 0, 0]),
 }
 
 def run_case(name):

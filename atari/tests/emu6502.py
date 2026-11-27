@@ -42,6 +42,11 @@ class CPU:
         self.c = 1 if t >= 0 else 0
         self.nz(t)
 
+    def cpx(self, m):
+        t = self.x - m
+        self.c = 1 if t >= 0 else 0
+        self.nz(t)
+
     def branch(self, cond, off):
         if cond:
             # signed 8-bit displacement relative to next instruction
@@ -63,6 +68,52 @@ class CPU:
             elif op == 0xAD:
                 a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
                 self.a = self.nz(self.rd(a))
+            elif op == 0x6D:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                self.adc(self.rd(a))
+            elif op == 0xED:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                self.sbc(self.rd(a))
+            elif op == 0xCD:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                self.cmp(self.rd(a))
+            elif op == 0x2D:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                self.a = self.nz(self.a & self.rd(a))
+            elif op == 0x0D:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                self.a = self.nz(self.a | self.rd(a))
+            elif op == 0x4D:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                self.a = self.nz(self.a ^ self.rd(a))
+            elif op == 0x0E:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                v = self.rd(a)
+                self.c = 1 if v & 0x80 else 0
+                self.wr(a, self.nz(v << 1))
+            elif op == 0x4E:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                v = self.rd(a)
+                self.c = v & 1
+                self.wr(a, self.nz(v >> 1))
+            elif op == 0x2E:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                v = self.rd(a)
+                nv = ((v << 1) & 0xFF) | self.c
+                self.c = 1 if v & 0x80 else 0
+                self.wr(a, self.nz(nv))
+            elif op == 0x6E:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                v = self.rd(a)
+                nv = (v >> 1) | (self.c << 7)
+                self.c = v & 1
+                self.wr(a, self.nz(nv))
+            elif op == 0xEE:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                self.wr(a, self.nz(self.rd(a) + 1))
+            elif op == 0xCE:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                self.wr(a, self.nz(self.rd(a) - 1))
             elif op == 0xBD:
                 a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
                 self.a = self.nz(self.rd(a + self.x))
@@ -150,6 +201,18 @@ class CPU:
                 a = self.rd(self.pc); self.wr(a, self.nz(self.rd(a) - 1)); self.pc += 1
             elif op == 0xA0:
                 self.y = self.nz(self.rd(self.pc)); self.pc += 1
+            elif op == 0xA2:
+                self.x = self.nz(self.rd(self.pc)); self.pc += 1
+            elif op == 0xE8:
+                self.x = self.nz(self.x + 1)
+            elif op == 0xCA:
+                self.x = self.nz(self.x - 1)
+            elif op == 0xC8:
+                self.y = self.nz(self.y + 1)
+            elif op == 0x88:
+                self.y = self.nz(self.y - 1)
+            elif op == 0xE0:
+                self.cpx(self.rd(self.pc)); self.pc += 1
             elif op == 0x4C:
                 self.pc = self.rd(self.pc) | (self.rd(self.pc+1) << 8)
                 if self.pc == pc0:

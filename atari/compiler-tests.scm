@@ -213,12 +213,12 @@
 (check-true "arity mismatch rejected"
             (pair? (compile-errors '((define (f x) (return x))
                                     (return (call f 1 2))))))
-(check-true "recursion rejected"
-            (pair? (compile-errors
-                    '((define (fact n)
-                        (if (= n 0) (return 1))
-                        (return (* n (call fact (- n 1)))))
-                      (return (call fact 5))))))
+(check-true "non-tail recursion accepted"
+            (compile-ok?
+             '((define (fact n)
+                 (if (= n 0) (return 1))
+                 (return (* n (call fact (- n 1)))))
+               (return (call fact 5)))))
 (check-true "tail recursion accepted"
             (compile-ok?
              '((define (count n)

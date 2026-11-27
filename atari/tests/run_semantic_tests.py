@@ -308,6 +308,251 @@ PROGRAMS = [
  (poke 1537 (peek 54017))
  (label DONE) (goto DONE))
 ''', {0x600: [0x07, 0x33]}),
+    ("non-tail-factorial", None, '''
+(
+ (define (fact n)
+   (if (zero? n)
+       (return 1)
+       (return (* n (call fact (- n 1))))))
+ (label START)
+ (poke 1536 (call fact 5))
+ (label DONE) (goto DONE))
+''', {0x600: [120]}),
+    ("non-tail-fib", None, '''
+(
+ (define (fib n)
+   (if (< n 2)
+       (return n)
+       (return (+ (call fib (- n 1))
+                  (call fib (- n 2))))))
+ (label START)
+ (poke 1536 (call fib 8))
+ (label DONE) (goto DONE))
+''', {0x600: [21]}),
+    ("mutual-non-tail", None, '''
+(
+ (define (even n)
+   (if (zero? n)
+       (return 1)
+       (return (+ 0 (call odd (- n 1))))))
+ (define (odd n)
+   (if (zero? n)
+       (return 0)
+       (return (+ 0 (call even (- n 1))))))
+ (label START)
+ (poke 1536 (call even 10))
+ (label DONE) (goto DONE))
+''', {0x600: [1]}),
+    ("reentrant-let", None, '''
+(
+ (define (sum n)
+   (let ((m n))
+     (if (zero? m)
+         (return 0)
+         (return (+ m (call sum (- m 1)))))))
+ (label START)
+ (poke 1536 (call sum 10))
+ (label DONE) (goto DONE))
+''', {0x600: [55]}),
+    ("reentrant-two-params", None, '''
+(
+ (define (accum n acc)
+   (if (zero? n)
+       (return acc)
+       (return (+ acc (call accum (- n 1) (+ acc n))))))
+ (label START)
+ (poke 1536 (call accum 5 0))
+ (label DONE) (goto DONE))
+''', {0x600: [55]}),
+    ("user-macros", None, '''
+(
+ (define-macro (twice x) `(+ ,x ,x))
+ (define-macro (my-when test . body)
+   `(if ,test (begin ,@body)))
+ (define-macro (define-pair a b) `(define ,a ,b))
+ (define-pair x 9)
+ (label START)
+ (poke 1536 (twice 5))
+ (my-when 1 (poke 1537 7))
+ (poke 1538 x)
+ (label DONE) (goto DONE))
+''', {0x600: [10, 7, 9]}),
+    ("characters", None, '''
+(
+ (label START)
+ (poke 1536 #\\A)
+ (poke 1537 (char->integer #\\A))
+ (poke 1538 (integer->char 66))
+ (poke 1539 (char=? #\\A #\\A))
+ (poke 1540 (char<? #\\A #\\B))
+ (poke 1541 (char-alphabetic? #\\z))
+ (poke 1542 (char-numeric? #\\7))
+ (poke 1543 (char-upper-case? #\\Q))
+ (poke 1544 (char-lower-case? #\\q))
+ (label DONE) (goto DONE))
+''', {0x600: [65, 65, 66, 1, 1, 1, 1, 1, 1]}),
+    ("word-arithmetic", None, '''
+(
+ (define-word a 1000)
+ (define-word b 234)
+ (define-word c 0)
+ (label START)
+ (set-word! c (w+ a b))
+ (poke 1536 (wlow c))
+ (poke 1537 (whigh c))
+ (set-word! c (w- a b))
+ (poke 1538 (wlow c))
+ (poke 1539 (whigh c))
+ (set-word! c (w* b 10))
+ (poke 1540 (wlow c))
+ (poke 1541 (whigh c))
+ (set-word! c (w/ a b))
+ (poke 1542 (wlow c))
+ (set-word! c (wmod a b))
+ (poke 1543 (wlow c))
+ (poke 1544 (w= a 1000))
+ (poke 1545 (w< b a))
+ (poke 1546 (w> a b))
+ (poke 1547 (w<= a 1000))
+ (poke 1548 (w>= a 1000))
+ (set-word! c (w/ a 0))
+ (poke 1549 (wlow c))
+ (poke 1550 (whigh c))
+ (set-word! c (wmod a 0))
+ (poke 1551 (wlow c))
+ (poke 1552 (whigh c))
+ (label DONE) (goto DONE))
+''', {0x600: [210, 4, 254, 2, 36, 9, 4, 64, 1, 1, 1, 1, 1, 0, 0, 232, 3]}),
+    ("word-let-and-bits", None, '''
+(
+ (define-word a 1000)
+ (define-word c 0)
+ (label START)
+ (let-word ((x 300) (y 7))
+   (let-word ((z (w+ x y)))
+     (poke 1536 (wlow z))
+     (poke 1537 (whigh z))))
+ (set-word! c (wbytes 210 4))
+ (poke 1538 (w= c 1234))
+ (set-word! c (wshl 1 4))
+ (poke 1539 (wlow c))
+ (set-word! c (wshr a 3))
+ (poke 1540 (wlow c))
+ (set-word! c (wband (wbytes 255 15) (wbytes 15 255)))
+ (poke 1541 (wlow c))
+ (poke 1542 (whigh c))
+ (set-word! c (wbor (wbytes 0 1) (wbytes 2 0)))
+ (poke 1543 (wlow c))
+ (poke 1544 (whigh c))
+ (set-word! c (wxor (wbytes 255 255) (wbytes 15 240)))
+ (poke 1545 (wlow c))
+ (poke 1546 (whigh c))
+ (set-word! c (w* 300 300))
+ (poke 1547 (wlow c))
+ (poke 1548 (whigh c))
+ (set-word! c (w/ 65535 256))
+ (poke 1549 (wlow c))
+ (set-word! c (wmod 65535 256))
+ (poke 1550 (wlow c))
+ (poke 1551 (whigh c))
+ (label DONE) (goto DONE))
+''', {0x600: [51, 1, 1, 16, 125, 15, 15, 2, 1, 240, 15, 144, 95, 255, 255, 0]}),
+    ("lists", None, '''
+(
+ (define-word p 0)
+ (label START)
+ (set-word! p (cons 1 (cons 2 0)))
+ (poke 1536 (wlow (car p)))
+ (set-word! p (cdr p))
+ (poke 1537 (wlow (car p)))
+ (poke 1538 (null? (cdr p)))
+ (poke 1539 (pair? p))
+ (set-car! p 9)
+ (poke 1540 (wlow (car p)))
+ (set-cdr! p (cons 7 0))
+ (poke 1541 (wlow (car (cdr p))))
+ (set-word! p (list 3 4 5))
+ (poke 1542 (wlow (car p)))
+ (poke 1543 (wlow (car (cdr p))))
+ (poke 1544 (wlow (car (cdr (cdr p)))))
+ (label DONE) (goto DONE))
+''', {0x600: [1, 2, 1, 1, 9, 7, 3, 4, 5]}),
+    ("strings", None, '''
+(
+ (define-word s "hello")
+ (define-word t "hello")
+ (define-word u "world")
+ (label START)
+ (poke 1536 (string-length s))
+ (poke 1537 (string-ref s 1))
+ (poke 1538 (string? s))
+ (poke 1539 (string=? s t))
+ (poke 1540 (string=? s u))
+ (label DONE) (goto DONE))
+''', {0x600: [5, 101, 1, 1, 0]}),
+    ("vectors", None, '''
+(
+ (define-word v (vector 10 20 30))
+ (define-word w #(1 2 3))
+ (label START)
+ (poke 1536 (vector-length v))
+ (poke 1537 (wlow (vector-ref v 1)))
+ (poke 1538 (vector? v))
+ (vector-set! v 1 99)
+ (poke 1539 (wlow (vector-ref v 1)))
+ (poke 1540 (wlow (vector-ref w 2)))
+ (label DONE) (goto DONE))
+''', {0x600: [3, 20, 1, 99, 3]}),
+    ("recursive-first-class", None, '''
+(
+ (define (fact n)
+   (if (zero? n)
+       (return 1)
+       (return (* n (call fact (- n 1))))))
+ (define f fact)
+ (label START)
+ (poke 1536 (funcall f 5))
+ (poke 1537 (call fact 4))
+ (label DONE) (goto DONE))
+''', {0x600: [120, 24]}),
+    ("word-procedures", None, '''
+(
+ (define-word (wsum a b)
+   (return-word (w+ a b)))
+ (define-word (wfact n)
+   (if (w= n 0)
+       (return-word 1)
+       (return-word (w* n (call-word wfact (w- n 1))))))
+ (label START)
+ (poke 1536 (wlow (call-word wsum 300 400)))
+ (poke 1537 (whigh (call-word wsum 300 400)))
+ (poke 1538 (wlow (call-word wfact 5)))
+ (poke 1539 (whigh (call-word wfact 5)))
+ (label DONE) (goto DONE))
+''', {0x600: [188, 2, 120, 0]}),
+    ("quoted-data", None, '''
+(
+ (define-word q (quote (1 2 (3 4))))
+ (label START)
+ (poke 1536 (wlow (car q)))
+ (poke 1537 (wlow (car (cdr q))))
+ (poke 1538 (wlow (car (car (cdr (cdr q))))))
+ (poke 1539 (null? (quote ())))
+ (poke 1540 (string? (quote "x")))
+ (label DONE) (goto DONE))
+''', {0x600: [1, 2, 3, 1, 1]}),
+    ("recursive-closure", None, '''
+(
+ (define f 0)
+ (set! f (lambda (n)
+           (let ((m n))
+             (if (zero? m)
+                 (return 0)
+                 (return (+ (funcall f (- m 1)) m))))))
+ (label START)
+ (poke 1536 (funcall f 5))
+ (label DONE) (goto DONE))
+''', {0x600: [15]}),
 ]
 
 def build_and_run(name, model, source, expected):
