@@ -523,13 +523,20 @@ PROGRAMS = [
    (if (w= n 0)
        (return-word 1)
        (return-word (w* n (call-word wfact (w- n 1))))))
+ (define-word (wsum-to n)
+   (let-word ((m n))
+     (if (w= m 0)
+         (return-word 0)
+         (return-word (w+ (call-word wsum-to (w- m 1)) m)))))
  (label START)
  (poke 1536 (wlow (call-word wsum 300 400)))
  (poke 1537 (whigh (call-word wsum 300 400)))
  (poke 1538 (wlow (call-word wfact 5)))
  (poke 1539 (whigh (call-word wfact 5)))
+ (poke 1540 (wlow (call-word wsum-to 5)))
+ (poke 1541 (whigh (call-word wsum-to 5)))
  (label DONE) (goto DONE))
-''', {0x600: [188, 2, 120, 0]}),
+''', {0x600: [188, 2, 120, 0, 15, 0]}),
     ("quoted-data", None, '''
 (
  (define-word q (quote (1 2 (3 4))))
