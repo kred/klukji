@@ -421,8 +421,20 @@ PROGRAMS = [
  (set-word! c (wmod a 0))
  (poke 1551 (wlow c))
  (poke 1552 (whigh c))
+ (set-word! c (w/ 65535 32768))
+ (poke 1553 (wlow c))
+ (poke 1554 (whigh c))
+ (set-word! c (wmod 65535 32768))
+ (poke 1555 (wlow c))
+ (poke 1556 (whigh c))
+ (set-word! c (w/ 32767 32768))
+ (poke 1557 (wlow c))
+ (set-word! c (wmod 32767 32768))
+ (poke 1558 (wlow c))
+ (poke 1559 (whigh c))
  (label DONE) (goto DONE))
-''', {0x600: [210, 4, 254, 2, 36, 9, 4, 64, 1, 1, 1, 1, 1, 0, 0, 232, 3]}),
+''', {0x600: [210, 4, 254, 2, 36, 9, 4, 64, 1, 1, 1, 1, 1, 0, 0, 232, 3,
+             1, 0, 255, 127, 0, 255, 127]}),
     ("word-let-and-bits", None, '''
 (
  (define-word a 1000)
