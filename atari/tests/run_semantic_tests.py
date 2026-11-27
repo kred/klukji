@@ -487,8 +487,13 @@ PROGRAMS = [
  (poke 1542 (wlow (car p)))
  (poke 1543 (wlow (car (cdr p))))
  (poke 1544 (wlow (car (cdr (cdr p)))))
+ (define-word wi 0)
+ (while (w< wi 1000)
+   (set-word! p (cons 1 0))
+   (set-word! wi (w+ wi 1)))
+ (poke 1545 (null? p))
  (label DONE) (goto DONE))
-''', {0x600: [1, 2, 1, 1, 9, 7, 3, 4, 5]}),
+''', {0x600: [1, 2, 1, 1, 9, 7, 3, 4, 5, 1]}),
     ("strings", None, '''
 (
  (define-word s "hello")
