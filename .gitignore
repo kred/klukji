@@ -1,0 +1,15 @@
+# macOS
+.DS_Store
+
+# Local agent tooling
+.opencode/
+
+# Atari build products
+atari/build-game
+atari/compiler-tests
+atari/tetris-atari.xex
+atari/test-out.xex
+atari/tests/tmp/
+atari/tests/__pycache__/
+__pycache__/
+*.pyc

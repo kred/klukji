@@ -1,0 +1,236 @@
+# Testing
+
+The project tests the compiler, the generated 6502 code, the hardware library,
+and the game at several levels. This document describes the suites, how the
+emulator probes work, and how to add new tests.
+
+## Commands
+
+```sh
+make test              # compiler unit/negative + executable semantics
+make test-emulator     # game + hardware probes in atari800
+make test-mutation     # deliberate compiler mutations
+make test-all           # all three
+```
+
+Requirements:
+
+- `csc` (CHICKEN Scheme) for the compiler and its test runner.
+- Python 3.10+ for the test harnesses (standard library only).
+- `atari800` for the emulator probes; the compiler/semantic suites do not need
+  it.
+
+## Current results
+
+```text
+compiler-tests.scm:        105 passed, 0 failed
+run_semantic_tests.py:      31 passed, 0 failed
+game probes:                26 passed, 0 failed
+hardware probes:            16 passed, 0 failed
+mutation suite:             9/10 killed (90%)
+```
+
+The surviving mutation is the `let-arena` off-by-one guard; normal source cannot
+trigger it. It is documented rather than forced.
+
+## Compiler tests
+
+`atari/compiler-tests.scm` is a Scheme program that builds a set of small
+programs, compiles them, and checks bytes/behavior. It covers:
+
+- reader/validation and diagnostics;
+- byte/word/address encoding;
+- fixups and long branches;
+- literal `aset!`/`abyte`/`screen!` codegen;
+- constant-operand arithmetic/comparisons;
+- power-of-two quotient/modulo;
+- lambdas, closures, funcall, tail calls;
+- `mem-read`/`mem-write`;
+- bank encodings for all models;
+- XEX framing/run address.
+
+Run directly:
+
+```sh
+cd atari
+./compiler-tests
+```
+
+## Semantic tests
+
+`atari/tests/run_semantic_tests.py` compiles 31 programs and executes them with
+`emu6502.py`, a small 6502 interpreter. It checks arithmetic, comparisons,
+loops, procedures, nested calls, `let`, `or`, division, memory, `screen!`,
+closures, tail recursion, runtime page/offset memory, entry initialization,
+forward calls, and bank switching.
+
+The interpreter is not an Atari: it does not emulate ANTIC/GTIA/POKEY. It is a
+CPU/memory oracle for language semantics.
+
+Run:
+
+```sh
+cd atari
+python3 tests/run_semantic_tests.py
+```
+
+## Game probes
+
+`atari/tests/run_game_tests.py` compiles a probe by taking the game source up to
+the `START` marker, appending a small `(label START) ...` program, and building
+it with `build-game`. The probe writes results to POKEY registers `53760+n` and
+loops forever. The harness runs atari800, reads the last POKEY record, and
+compares the first 8 bytes.
+
+Current game probes:
+
+```text
+bounds, clear-two, gravity-curve, gravity-frames, level-up, soft-drop-hold,
+well-mask, next-preview, hard-drop, keyboard-map, ghost-state, hold-state,
+pause-state, bag-permutation, rotation-kicks, edge-reach, shape-sanity,
+hud-labels, board-layout, block-bevel, music-state, tone-sfx, title-layout,
+hard-drop-clean, lock-slide, title-prompts
+```
+
+Highlights:
+
+- `gravity-curve` checks the NES table values.
+- `gravity-frames` checks that `py` stays put for 47 updates and moves on the
+  48th.
+- `level-up` clears the tenth line and checks lines/level/gravity/score.
+- `soft-drop-hold` checks immediate first drop and every-other-frame repeat.
+- `well-mask` checks the PMG mask: `SDMCTL=58`, `GPRIOR=4`, raw data
+  47=0/48=255/207=255/208=0, and P0/P3 collisions with blocks at x60/x96.
+- `next-preview` forces the seventh piece and checks `[0,6,1]`.
+- `hard-drop-clean` checks old screen cells and the exposed/covered landing
+  codes.
+- `title-layout` checks the 5×7 wordmark, the R's leg, and the sparkles.
+
+Run:
+
+```sh
+cd atari
+python3 tests/run_game_tests.py
+```
+
+If `atari800` is missing, the harness prints a skip message.
+
+## Hardware probes
+
+`atari/tests/run_hw_tests.py` builds standalone programs with `hw-lib.scm` and
+checks registers, memory, and POKEY behavior. It covers:
+
+```text
+pokey-tone, pokey-16bit, video-registers, input-idle, buffer-api, pm-api,
+bank-alloc, scroll-api, font-pages, font-blocks, font-logo, bank-api, dli,
+envelope, pm-collision, scroll-monitor
+```
+
+`scroll-monitor` uses the atari800 monitor because HSCROL/VSCROL are
+write-only; the other probes use the POKEY result channel.
+
+## Mutation tests
+
+`atari/tests/run_mutation_tests.py` copies the compiler, applies 10 small
+mutations, and runs the unit + semantic suites. A mutant is killed if the
+suite fails. Current score: 9/10.
+
+The mutation harness is a measure of test strength, not a proof. Add a test when
+a mutation survives for an important path.
+
+## Emulator probes: the POKEY channel
+
+The emulator is started with:
+
+```sh
+atari800 -xl -nobasic -nosound -windowed \
+  -pokeyrec -pokeyrec-interval 20 -pokeyrec-file probe.dat \
+  -run probe.xex
+```
+
+The recording is a stream of 9-byte records:
+
+```text
+8 bytes: POKEY $D200-$D207
+1 byte:  checksum
+```
+
+The last record is used as the result. A probe writes its outputs to
+`53760..53767`, then loops. This gives eight bytes per probe without a serial
+port or filesystem access.
+
+## Monitor recipes
+
+For write-only registers or visual state:
+
+```sh
+atari800 -xl -nobasic -nosound -monitor -bbrk -run probe.xex
+```
+
+Feed:
+
+```text
+CONT
+ANTIC
+GTIA
+M 0600 0610
+WRITE 8000 83BF screen.bin
+QUIT
+```
+
+`ANTIC` shows the display list, DMACTL, PMBASE, CHBASE, scroll values.
+`GTIA` shows colors, HPOSP/SIZEP/COLPM, PRIOR, GRACTL.
+`M` dumps memory. `WRITE` saves a block for host-side analysis.
+
+The PMG work used this to confirm:
+
+```text
+DMACTL=3A  PMBASE=90
+HPOSP0=6C HPOSP1=74 HPOSP2=7C HPOSP3=84
+SIZEP3=01 COLPM0-3=00
+PRIOR=04 GRACTL=02
+```
+
+## Adding a game probe
+
+1. Add a case to `CASES` in `run_game_tests.py`.
+2. Write a `(label START)` program using the game procedures.
+3. Poke results to `53760+n`.
+4. Run `python3 tests/run_game_tests.py`.
+
+Example:
+
+```python
+"my-probe": ('''
+ (label START)
+ (call init-system)
+ (call start-game)
+ (poke 53760 (peek 623))
+ (label DONE) (goto DONE))
+''', [4, 0, 0, 0, 0, 0, 0, 0]),
+```
+
+The expected list is compared against the last 8 bytes.
+
+## Adding a hardware probe
+
+1. Add a case to `run_hw_tests.py`.
+2. Build with `hw-lib.scm` and the probe.
+3. Check the register/memory effect, not just that a procedure was called.
+
+## What is not covered
+
+- Non-tail recursion is rejected, so it is not executed.
+- Malformed forms outside the negative-test corpus.
+- Timing/interrupt races.
+- Full-frame input playback and visual regression.
+- Real hardware; atari800 is the reference.
+
+## Common pitfalls
+
+- Write-only registers cannot be read back; use the monitor or collisions.
+- A stale XEX can hide a build error; the harness rebuilds each probe.
+- A screen code is a glyph index, not a color.
+- The emulator's TV mode affects colors/timing; test in the intended mode.
+- A byte-perfect sequence can still be semantically wrong; use the interpreter
+  and emulator probes.

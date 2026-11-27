@@ -1,0 +1,310 @@
+# Atari 8-bit Reference
+
+This is the hardware reference used by the compiler, the library, and the game.
+It is not a complete Atari hardware manual; it documents the registers and
+memory conventions this project relies on.
+
+For the language and library APIs, see the [Language Reference](language.md)
+and [Library Reference](library.md).
+
+## Memory map
+
+### Project map
+
+| Address | Size | Use |
+|---|---|---|
+| `$0000-$007F` | 128 B | OS zero page (do not use) |
+| `$0080-$0083` | 4 B | compiler expression temporaries |
+| `$0084-$00CE` | 75 B | compiler user allocation |
+| `$00CF-$00D0` | 2 B | runtime screen pointer (high byte, low byte always 0) |
+| `$00D1-$00D3` | 3 B | closure runtime (next ID, pointer, argument pointer) |
+| `$00D4-$00FF` | 44 B | OS floating-point workspace (avoid) |
+| `$0100-$01FF` | 256 B | 6502 stack |
+| `$0800-$08C7` | 200 B | Tetris board (10×20 cells) |
+| `$08D0-$08D6` | 7 B | shuffled seven-bag |
+| `$08DE-$08E1` | 4 B | pause, last key, repaint, soft-drop state |
+| `$0900-$0937` | 56 B | Tetris shape table (7×4×4 packed nibbles) |
+| `$0A00-$0A9F` | 160 B | music tables, sequencer, tone timers |
+| `$0AD0-$0AEF` | 32 B | closure call id, argument block, saved pointer |
+| `$0B00-$1AFF` | 4 KB | 256-entry closure table (16 B each) |
+| `$2000-$6C2E` | 19,503 B | current generated code |
+| `$8000-$83BF` | 960 B | visible screen (40×24) |
+| `$8400-$87BF` | 960 B | double-buffer draw page |
+| `$8800-$8BFF` | 1 KB | custom mode-4 font |
+| `$8C00-$8C1F` | 32 B | ANTIC display list |
+| `$8D00-$8D7F` | 128 B | bank-page allocation bitmap |
+| `$8D80-$8D87` | 8 B | bank-page masks |
+| `$9000-$97FF` | 2 KB | player/missile graphics |
+
+### General Atari layout
+
+- `$0000-$00FF`: zero page, fast one-byte addresses.
+- `$0100-$01FF`: hardware stack.
+- `$0200-$07FF`: low RAM.
+- `$D000-$D7FF`: GTIA, ANTIC, POKEY, PIA.
+- `$E000-$FFFF`: OS ROM.
+
+## CPU and zero page
+
+The CPU is a 6502-family processor with a 16-bit address bus and 8-bit
+registers `A`, `X`, `Y`, a stack pointer `S`, and status flags.
+
+The compiler's zero-page allocation is a language-level budget:
+
+```text
+$80-$83   expression temporaries
+$84-$CE   user globals, parameters, let arenas
+$CF/$D0   screen pointer
+$D1-$D3   closure runtime
+```
+
+The allocator reports exhaustion as a compile-time error. The current game uses
+204 of 206 available bytes.
+
+## Display
+
+### Mode 4
+
+The game uses ANTIC mode 4:
+
+- 40 columns × 24 rows;
+- 4×8 character cells;
+- 2 bits per pixel;
+- 160×192 visible pixels;
+- four colors: COLBK, PF0, PF1, PF2;
+- PF3 is spare/unused in this mode.
+
+The screen memory is one byte per character. The screen base is `$8000`; the
+draw buffer is `$8400`.
+
+### Display list
+
+The display list is at `$8C00`:
+
+```text
+$70 $70 $70          three blank lines
+$44 $00 $80          first mode-4 row, LMS to $8000
+$04 × 23             remaining mode-4 rows, no new LMS
+$41 $00 $8C          JVB: jump to $8C00, wait for VBLANK
+```
+
+`$44` is a mode-4 line with an LMS address; `$04` continues with the next 40
+bytes; `$41` is a JVB instruction. `fill-dlist` writes this pattern in
+`hw-lib.scm`.
+
+### Character set
+
+The font is 1 KB at `$8800`, 128 glyphs × 8 bytes. It is a custom 2-bit
+multicolor font, not the OS 1-bit font.
+
+Block/glyph codes used by the game:
+
+| Code | Purpose |
+|---|---|
+| 0 | blank |
+| 1 | solid PF0 frame block |
+| 3 | falling block, cyan top cap, background shadow |
+| 4 | PF1 ghost outline |
+| 5 | landed block, cyan top cap, background shadow |
+| 6 | solid PF1 title block |
+| 8 | flat landed/preview block |
+| 10 | 2×2 PF1 sparkle |
+| 11 | flat PF1 logo brick |
+| 16-25 | digits 0-9 |
+| 33/35/36/37/39/40/41/44/45/46/47/48/50/51/52/53/54/56 | A/C/D/E/G/H/I/L/M/N/O/P/R/S/T/U/V/X |
+
+The HUD and title use the letter codes above. Code 0 is the space.
+
+The block glyphs are 3×6 bodies with a cyan top cap and a background-colored
+right/bottom shadow. A 2×2 piece therefore reads as four tiles rather than two
+bars.
+
+### Colors
+
+The palette registers are GTIA color bytes: high nibble hue, low nibble
+luminance.
+
+| Register | Address (hex / dec) | Value | Role |
+|---|---|---|---|
+| PF0 | `$D016` / 53270 | `$2C` | orange/coral frame and landed blocks |
+| PF1 | `$D017` / 53271 | `$9C` | cyan HUD, ghost, bevels |
+| PF2 | `$D018` / 53272 | `$BC` | green falling piece |
+| PF3 | `$D019` / 53273 | `$0E` | white (spare in mode 4) |
+| COLBK | `$D01A` / 53274 | `$84` | dark navy background |
+
+The OS shadows are at `$02C4-$02C8` (708-712). Update both the GTIA register and
+the shadow when changing a color; `set-color!` does this.
+
+The actual RGB output depends on NTSC vs PAL and the emulator/monitor palette.
+The roles are more important than the exact hue.
+
+### Vertical blank and timing
+
+- `VCOUNT` is `$D40B` / 54283, in scanline/2 units.
+- `wait-vblank` polls until VCOUNT is 0.
+- `present!` calls `wait-vblank`.
+- NTSC refresh is about 60 Hz; PAL about 50 Hz.
+- Frame-based timers (gravity, lock delay, music) are counted in loop
+  iterations, one per `present!`.
+
+## Players and missiles (PMG)
+
+### Registers
+
+| Register | Address (hex / dec) | Purpose |
+|---|---|---|
+| HPOSP0-3 | `$D000-$D003` / 53248-53251 | player horizontal position |
+| SIZEP0-3 | `$D008-$D00B` / 53256-53259 | player width: 0=8, 1=16, 2=8 (normal duplicate), 3=32 px |
+| COLPM0-3 | `$D012-$D015` / 53266-53269 | player color |
+| PRIOR | `$D01B` / 53275 | priority and GTIA mode |
+| GRACTL | `$D01D` / 53277 | enable players/missiles |
+| HITCLR | `$D01E` / 53278 | clear collisions |
+| PMBASE | `$D407` / 54279 | PM memory page |
+| SDMCTL | `$02F0` / 559 | OS shadow of DMACTL |
+
+### DMACTL
+
+`DMACTL` (`$D400` / 54272) controls display-list and PMG DMA:
+
+- `$22` = display-list DMA + normal playfield (no PMG DMA).
+- `$2A` = `$22` + player DMA (double-line PM).
+- `$3A` = `$22` + player DMA + single-line PM.
+- `$26` = `$22` + missile DMA only — **not players**.
+- `$2E` = players + missiles, double-line.
+
+The project uses **`$3A`** for single-line player DMA. Update `SDMCTL` (559) to
+the same value; otherwise the OS VBI restores `DMACTL=$22` and PMG flickers off.
+
+### PMG memory
+
+`PMBASE=$90` → PM memory at `$9000`.
+
+- Visible player data starts at `PMBASE+$400+32` = `$9420` for screen scanline 0.
+- Player 0 data page: `$9400-$94FF`; player 1: `$9500`; player 2: `$9600`;
+  player 3: `$9700`.
+- In single-line resolution, data bytes 32..223 correspond to the 192 visible
+  scanlines.
+- The library's `player-fill!` accepts screen scanlines and adds the +32 offset.
+
+### Priority
+
+`PRIOR` bits 0-3 select a priority mode. The project uses `PRIOR=4`:
+
+```text
+playfield pixels (PF0-PF2) in front of players in front of background
+```
+
+That is what lets a black player mask show through empty background cells
+without hiding blocks, text, or the ghost.
+
+### Black well mask
+
+The game covers the 10-cell interior with four players:
+
+| Player | Screen x | Width | HPOSP |
+|---|---|---|---|
+| P0 | 60 | 8 | 108 |
+| P1 | 68 | 8 | 116 |
+| P2 | 76 | 8 | 124 |
+| P3 | 84 | 16 | 132 |
+
+`HPOSP = 48 + screen_x`. All four use `COLPM=0` (black). `GRACTL=2` enables
+players only. The well data fills screen scanlines 16-175 (text rows 2-21),
+which is raw player data 48-207.
+
+The title screen does not enable PMG; the mask is set up by `start-game` and
+`reset-game`.
+
+## POKEY
+
+### Sound
+
+POKEY has four channels. Each channel has:
+
+- `AUDF` (frequency): `$D200`, `$D202`, `$D204`, `$D206`;
+- `AUDC` (control/volume): `$D201`, `$D203`, `$D205`, `$D207`;
+- `AUDCTL`: `$D208` (53768).
+
+A pure tone uses `AUDC = $A0 | volume`. The project's `set-tone!` and
+`tone-start` use this form. Volume is 0-15; higher is louder.
+
+POKEY channels are numbered 0–3 in the API. Musicians often call them
+voices 1–4. The game uses:
+
+- channel 1 (voice 2): melody;
+- channel 2 (voice 3): bass;
+- channel 0 (voice 1): rotate/drop effects;
+- channel 3 (voice 4): line clear.
+
+Tone timers are stored at `$0A80-$0A83`, one byte per channel, and decremented
+by `tone-tick` once per frame.
+
+### Random
+
+`RANDOM` is at `$D20A` / 53770. The seven-bag shuffle reads it. The exact
+sequence depends on the emulator/machine state; tests should compare previews
+against actual spawns, not against a hard-coded bag.
+
+### Keyboard and console
+
+- `KBCODE` (`$D209` / 53769) holds the scanned key code.
+- `SKSTAT` (`$D20F` / 53775) bit 2 is the any-key/scan status.
+- `CONSOL` (`$D01F` / 53279) reads START/SELECT/OPTION.
+- Joystick port 1 directions: `PORTA` (`$D300` / 54016) low nibble.
+- Joystick port 2: high nibble.
+- Fire buttons: `TRIG0`/`TRIG1` (`$D010`/`$D011`, 53264/53265), active low.
+
+## Banking
+
+The bank API supports:
+
+| Model | Build flag | Hardware |
+|---|---|---|
+| 64 KB | `xl` / `atari800` | no banking |
+| 130XE | `xe` | 130XE |
+| RAMBO | `rambo` | RAMBO expansion |
+| Compy 320XE | `320xe` | Compy-Shop 320XE |
+
+`bank!` selects a bank in `$4000-$7FFF`; `bank-base!` restores the base bank. On
+a 64 KB machine `bank!` is a documented no-op. The compiler rejects direct
+`bank!` at or above `$4000`.
+
+Safe API:
+
+- `bank-init` clears the allocation map.
+- `bank-alloc bank` returns a page 0..63, or 255 if full.
+- `bank-free bank page` frees a page.
+- `bank-read bank page off` returns a byte.
+- `bank-write bank page off value` writes a byte.
+- `bank-fill bank page off count value` fills bytes.
+- `peek-page`/`poke-page` provide raw `$4000+page*256+off` access.
+
+The map is at `$8D00`, masks at `$8D80`. Pages are 256 bytes; 16 banks × 64
+pages.
+
+## XEX and code layout
+
+The compiler emits a standard Atari executable:
+
+- load segment starting at `$2000`;
+- entry trampoline at `$2000` jumps over procedure bodies;
+- procedure bodies follow;
+- executable top-level forms run in source order;
+- an `RTS` follows them;
+- RUNAD is `$2000`.
+
+The code must end before `$8000` (the screen). The current game ends at
+`$6C2E`, about 5 KB below the boundary.
+
+## Current budgets
+
+```text
+code:           $2000-$6C2E, 19,503 bytes
+zero page:      204 / 206 bytes used
+screen:         960 bytes
+font:           1024 bytes
+PMG:            2048 bytes reserved
+```
+
+When adding code or globals, check these budgets before assuming a feature will
+fit.

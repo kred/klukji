@@ -1,0 +1,117 @@
+# Contributing
+
+Thanks for taking an interest in Klukji. This is a small, deliberately readable
+8-bit stack. Contributions that keep it understandable are welcome.
+
+## Before you start
+
+Read the [book](docs/book/README.md) if you are new to the project. The
+[Language Reference](docs/reference/language.md) and
+[Library Reference](docs/reference/library.md) are the quickest way to check
+the supported subset and API.
+
+Klukji has no runtime dependencies on the Atari beyond the generated XEX. The
+host tools are:
+
+- CHICKEN Scheme 5+ with `csc`
+- atari800
+- Python 3.10+ (standard library only)
+- `make`
+
+## Build and test
+
+```sh
+make                 # build atari/tetris-atari.xex
+make test            # compiler + semantic tests
+make test-emulator   # game + hardware probes
+make test-mutation   # mutation suite
+make test-all        # all three
+```
+
+The emulator suites need `atari800` on `PATH`. The compiler and semantic
+suites do not.
+
+Before sending a change, run at least:
+
+```sh
+make test
+make test-emulator
+```
+
+If you change the compiler, also run `make test-mutation`.
+
+## What to change
+
+### Compiler (`atari/compiler.scm`)
+
+- Keep passes explicit and readable.
+- Validate before generating code; report source-level diagnostics.
+- Do not add a raw-byte peephole optimizer. Safe structured reductions are
+  welcome.
+- Add a byte-level test and a semantic execution test for new behavior.
+- Update the [Language Reference](docs/reference/language.md) and
+  [Compiler Internals](docs/compiler.md) if semantics or the ABI change.
+
+### Hardware library (`atari/hw-lib.scm`)
+
+- Keep the library written in the supported subset.
+- Document registers, shadows, and write-only behavior.
+- Add a hardware probe for every new register interaction.
+- Do not write hardware registers from the game when a library procedure can
+  own the protocol. The PMG black-well work is the model: the game calls
+  `init-pm`, `player-*`, `player-fill!`, and `pm-priority!`; the library owns
+  the DMA/priority/data details.
+
+### Game (`atari/tetris-atari.scm`)
+
+- Keep hot per-cell paths direct; avoid `funcall`/closures in the inner loop.
+- Add a game probe for gameplay behavior.
+- Update the [Tetris Guide](docs/tetris.md) and controls in the README when
+  behavior changes.
+- Respect the zero-page and `$8000` code budgets.
+
+### Documentation
+
+- Keep the book beginner-friendly; put exact tables and edge cases in the
+  references.
+- Use `$` for hexadecimal addresses and decimal for values.
+- When a hardware claim changes, update the source comment, the reference,
+  and the test expectation together.
+
+## Style
+
+- Two-space indentation inside forms; one form per line where practical.
+- Use lowercase symbols with hyphens: `draw-piece-at`, `bank-read`.
+- Prefer explicit `return` in procedures.
+- Keep the game's shared scratch names (`si`, `sj`, `bx`, `by`, `t0`-`t7`)
+  for hot paths; use `let` for clear local structure.
+- Comments explain *why* and hardware details, not obvious syntax.
+- Avoid new globals unless they are justified by a zero-page budget.
+
+## Tests and evidence
+
+A change is not complete until it has evidence:
+
+- a build (`make`);
+- the relevant suite(s);
+- for hardware, a monitor/POKEY/memory dump or a probe expectation;
+- for a game visual, a screen dump or a probe that checks the screen codes.
+
+Do not claim a hardware behavior without a probe or a dump. The project's
+convention is: hardware is the authority.
+
+## Pull request checklist
+
+- [ ] The change has a clear purpose and a small diff.
+- [ ] `make` succeeds.
+- [ ] `make test` and `make test-emulator` pass.
+- [ ] Compiler changes also pass `make test-mutation`.
+- [ ] New behavior has a test and documentation.
+- [ ] The README/book/reference are consistent.
+- [ ] No build artifacts, temporary files, or `.DS_Store` are included.
+- [ ] The change respects zero page and the `$8000` limit.
+
+## License
+
+This project is released under the [MIT License](LICENSE). By contributing, you
+agree that your contributions are provided under the same license.

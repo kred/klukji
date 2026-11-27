@@ -1,0 +1,186 @@
+# Project History
+
+This is a concise record of the project's milestones and the design decisions
+that shaped the current implementation. It is not a git log; the repository is
+kept as a source snapshot.
+
+## 1. Compiler and hardware library
+
+The project began as a small Scheme-to-6502 compiler with a hardware library
+for ANTIC mode 4. The first game was a playable Tetris with a 10×20 board,
+seven pieces, a 7-bag, a HUD, and POKEY sound.
+
+Early constraints that still hold:
+
+- 8-bit unsigned values and modulo-256 arithmetic;
+- code linked at `$2000`, below the `$8000` screen;
+- zero page as a finite language resource;
+- a harness that runs generated 6502 in atari800 and reads POKEY registers.
+
+## 2. Review-driven compiler fixes
+
+A four-part review (compiler, hardware library, game, tests) found correctness
+and safety issues. The fixes included:
+
+- removing an unsafe raw-byte peephole optimizer;
+- private, graph-colored parameter slots;
+- argument staging and forward calls;
+- explicit rejection of non-tail recursion;
+- zero-page allocation with diagnostics;
+- corrected bank switching for 130XE/RAMBO/Compy;
+- screen pointer preservation and clipping;
+- an entry trampoline and guarded XEX writer;
+- deterministic division by zero;
+- duplicate label/procedure/parameter diagnostics.
+
+The test suite grew alongside the fixes: byte-level tests, executable
+semantics, emulator probes, and mutation testing.
+
+## 3. Music, title, and game feel
+
+The game gained:
+
+- a quiet two-voice POKEY music loop;
+- rotation/drop/line-clear effects on separate voices;
+- a colorful title screen with a brick wordmark and tetromino lineup;
+- an 8-frame lock window and 4-frame DAS;
+- hard-drop cleanup (erase old screen cells before teleporting);
+- a ghost landing indicator, hold, next preview, score/lines/level/high score.
+
+## 4. Memory-conservative code generation
+
+The compiler added safe structured reductions:
+
+- literal `aset!`/`abyte`/`screen!` addressing;
+- immediate operands for constants;
+- shifts/masks for power-of-two multiply/divide/modulo;
+- screen-pointer stores with clipping.
+
+The game shrank substantially while gaining features. The current build is
+19,503 bytes, down from 24,102 in the pre-optimization snapshot.
+
+## 5. First-class functions, closures, and tail calls
+
+The compiler added:
+
+- `lambda` lifting and lexical capture analysis;
+- 8-bit closure IDs and a 256-entry table at `$0B00-$1AFF`;
+- `funcall` through a shared argument block;
+- mutable per-closure captures written back on return;
+- direct tail calls via `JMP`, including mutual tail recursion;
+- `mem-read`/`mem-write` for computed page/offset addresses.
+
+Only procedures actually used as values receive static closure entries. The
+game uses a closure for its per-frame audio hook and tail-called state loops,
+but keeps closures out of hot per-cell paths.
+
+## 6. Speed and level curve
+
+The original gravity started at 10 frames per cell, much faster than classic
+Tetris. The game now uses the NES table:
+
+```text
+48, 43, 38, 33, 28, 23, 18, 13, 8, 6, 5, 4, 3, 2, 1 frames/cell
+```
+
+Level rises every 10 lines. Held soft drop moves immediately, then one row
+every other frame. A blocked soft drop waits for the lock window instead of
+locking directly.
+
+## 7. Visual polish
+
+The playfield glyphs became beveled tiles: a 3×6 body, a cyan top cap, and a
+background-colored right/bottom shadow. A 2×2 O now reads as four tiles instead
+of two bars. Landed cells use a cap only when the cell above is empty; covered
+cells use a flat bevel. Previews use the flat bevel.
+
+The title wordmark was rebuilt as a 5×7 brick logo. The original R was drawn as
+a P-shaped block, which made the title read “Tetpis”; the current R has a real
+diagonal leg. Four 2×2 sparkles frame the wordmark.
+
+## 8. Solid navy background and black well
+
+The first background was a sparse dot lattice. It was replaced with a solid
+navy `COLBK=$84`, then with a black playfield well while keeping the frame/HUD
+navy.
+
+Mode 4 has one background color, so the black well uses the four PMG players as
+a mask behind the playfield:
+
+- P0/P1/P2: 8 px at x60/68/76;
+- P3: 16 px at x84;
+- `COLPM0-3=0`, `PRIOR=4`, `GRACTL=2`;
+- `DMACTL`/`SDMCTL=$3A` for single-line player DMA;
+- visible player data starts at byte 32; the well fills screen scanlines
+  16-175 (raw data 48-207).
+
+The first PMG attempt enabled missile DMA (not player DMA) and did not update
+the SDMCTL shadow, so the VBI reset DMACTL and the well showed flickering
+missile garbage. It also used the wrong vertical offset. The current library
+fixes all three and owns the PMG implementation; the game only calls
+`init-pm`, `player-x!/size!/color!`, `player-fill!`, and `pm-priority!`.
+
+PF2 was corrected from `$5C` (which renders as lavender/pink) to `$BC`
+(green), matching the documented falling-piece role.
+
+## 9. NEXT preview bug
+
+The seven-bag originally shuffled only when the *next* piece was spawned. After
+dealing the seventh piece, `bagidx` became 7; `next-type` returned the current
+bag's first piece (already used), while the next spawn shuffled a new bag. The
+NEXT preview was wrong once per bag.
+
+The fix is to shuffle the next bag immediately after dealing the seventh piece
+and reset `bagidx` to 0:
+
+```scheme
+(set! pt (abyte 2256 bagidx))
+(set! bagidx (1+ bagidx))
+(when (>= bagidx 7)
+  (call init-bag)
+  (set! bagidx 0))
+```
+
+`next-preview` forces the boundary and checks `[0,6,1]`.
+
+## 10. Current state
+
+```text
+compiler-tests.scm:        105 passed, 0 failed
+run_semantic_tests.py:      31 passed, 0 failed
+game probes:                26 passed, 0 failed
+hardware probes:            16 passed, 0 failed
+mutation suite:             9/10 killed (90%)
+
+code:                       $2000-$6C2E, 19,503 bytes
+zero page:                  204 / 206 bytes
+```
+
+Known limits:
+
+- no lists/strings/vectors/floats/user macros;
+- no non-tail recursion;
+- non-reentrant procedures;
+- 12 args/captures per closure, 256 closure IDs, no GC;
+- fixed zero-page and `$8000` code budgets;
+- high score is session-only (no persistence).
+
+## Design decisions worth keeping
+
+1. **Mode 4 with one character per cell** keeps the 10×20 board near its true
+   aspect and gives four colors without a bitmap mode.
+2. **PMG behind the playfield** is more precise than a DLI for a black well;
+   it does not steal a playfield color or change the HUD background.
+3. **The library owns hardware protocols.** The game should call
+   `init-pm`/`player-*`/`pm-priority!`, not write GTIA registers.
+4. **Safe structured codegen beats a peephole optimizer.** The byte-level
+   optimizer was removed after it proved unsafe.
+5. **Every hardware claim gets a probe.** The monitor, POKEY recording, and
+   collision registers are the authority.
+
+## 11. Publication
+
+The project is published as **Klukji** at
+<https://github.com/kred/klukji>. The name combines *kluk*, the cluck of a hen
+in several European languages, with *ji* (鸡), Mandarin for “chicken.” The K
+also matches the author's initial.

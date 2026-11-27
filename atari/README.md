@@ -1,0 +1,68 @@
+# Atari 8-bit sources
+
+This directory contains the Klukji Scheme compiler, the hardware library, the
+Tetris example, and the test suites. For the project overview and quick start,
+see the [top-level README](../README.md). For the guided manual, see the
+[book](../docs/book/README.md).
+
+## Build
+
+```sh
+make                 # build tetris-atari.xex
+make test            # compiler + semantic tests
+make test-emulator   # game + hardware probes
+make test-mutation   # compiler mutation suite
+make clean
+```
+
+The host-side compiler is built with `csc` (CHICKEN Scheme). The Atari
+executable is written by `build-game`:
+
+```sh
+./build-game [-m xl|xe|rambo|320xe] hw-lib.scm tetris-atari.scm out.xex
+```
+
+## Sources
+
+| File | Purpose |
+|---|---|
+| `compiler.scm` | Reader, validator, macro expansion, code generator, XEX writer |
+| `hw-lib.scm` | ANTIC/GTIA/POKEY hardware library written in the subset |
+| `tetris-atari.scm` | Complete seven-piece Tetris example |
+| `build-game.scm` | Host driver; reads multiple source files and writes a XEX |
+| `compiler-tests.scm` | Compiler byte/unit/negative tests |
+| `tests/` | Semantic, game, hardware, and mutation test harnesses |
+
+`tests/empty.scm` is a minimal input file used by the semantic/mutation
+harnesses.
+
+## Memory and budgets
+
+The generated code starts at `$2000` and must end below `$8000`. The game uses:
+
+```text
+code:      $2000-$6C2E, 19,503 bytes
+zero page: 204 / 206 bytes
+```
+
+The visible screen, font, display list, bank map, and PMG memory live above
+`$8000`. See the [Atari Reference](../docs/reference/atari.md) for the map.
+
+## Documentation
+
+- [Language Reference](../docs/reference/language.md)
+- [Library Reference](../docs/reference/library.md)
+- [Atari Reference](../docs/reference/atari.md)
+- [Compiler Internals](../docs/compiler.md)
+- [Tetris Guide](../docs/tetris.md)
+- [Testing](../docs/testing.md)
+
+## Verification
+
+```text
+compiler-tests.scm:        105 passed, 0 failed
+run_semantic_tests.py:      31 passed, 0 failed
+game probes:                26 passed, 0 failed
+hardware probes:            16 passed, 0 failed
+mutation suite:             9/10 killed (90%)
+```
