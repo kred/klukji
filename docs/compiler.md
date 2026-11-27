@@ -52,6 +52,12 @@ The code segment starts at `$2000` and must end below `$8000`. The screen
 pointer is a page pointer in `$CF/$D0`; the low byte is always zero. The
 closure table is 256 entries × 16 bytes at `$0B00-$1AFF`.
 
+Word expressions use a 16-bit accumulator at `$1B00-$1B03`; the heap pointer
+lives at `$1B0A/$1B0B`. The Atari OS FP registers at `$D4-$E5` stay reserved
+for float programs. The heap is `$7000-$7FFF`; heap-using programs must end
+below `$7000`. Floats are 7-byte heap objects holding the OS 6-byte decimal FP
+value.
+
 ## State
 
 The compiler keeps straightforward global state:
@@ -62,10 +68,15 @@ The compiler keeps straightforward global state:
 - `variables`, `zp-next`: global zero-page allocation.
 - `procedures`, `procedure-params`, `procedure-let-arena`,
   `procedure-let-size`: signature/ABI data.
+- `word-procedures`, `variable-kinds`, `env-kind-stack`: byte/word typing.
 - `lambda-defs`, `lambda-info`, `lambda-counter`: lifted lambdas and captures.
 - `user-procedure-ids`, `used-procedure-ids`, `user-procedure-order`: static
   closure IDs for named procedures used as values.
-- `current-procedure`, `let-base`, `let-next`, `let-limit`: codegen context.
+- `call-graph`, `cyclic-procedures`, `tail-only-cycles`: re-entrancy analysis.
+- `macro-defs`, `macro-expansions`: user macros.
+- `heap-used?`, `HEAP-PTR`: heap allocation.
+- `current-procedure`, `current-word-procedure?`, `let-base`, `let-next`,
+  `let-limit`: codegen context.
 - `memory-model`: `xl`, `xe`, `rambo`, or `320xe`.
 - `errors`: accumulated diagnostics.
 
@@ -81,15 +92,21 @@ list to `compile-program`.
 
 ### 2. Macro expansion
 
-`expand-forms!` rewrites the derived forms:
+`expand-macros!` processes top-level `define-macro` forms. A macro transformer
+is evaluated in the host Scheme, applied to the unevaluated argument forms, and
+the result is expanded again. Quoted data is not expanded. Macros are
+unhygienic and must be defined before use.
+
+`expand-forms!` then rewrites the built-in derived forms:
 
 - `not`, `<=`, `>=`, `neq?`, `zero?`, `even?`, `odd?`, `1+`, `1-`;
 - `and` (variadic, short-circuit);
 - `cond`;
-- `when`, `unless`.
+- `when`, `unless`;
+- `list`, `quote`, and the character predicates/conversions.
 
 The expansion is recursive and happens before validation, so the validator and
-code generator only see core forms. There are no user macros.
+code generator only see core forms.
 
 ### 3. Validation
 
@@ -108,11 +125,15 @@ code generator only see core forms. There are no user macros.
 Validation errors call `fail`, which records a message and aborts the build with
 a nonzero exit code.
 
-### 4. Procedure pre-scan
+### 4. Procedure pre-scan and re-entrancy analysis
 
-`pre-scan-procedures!` collects every top-level `(define (name ...) ...)`,
-records its parameter names, checks duplicates, and builds the call graph. It
-also identifies non-tail recursion cycles.
+`pre-scan-procedures!` collects every top-level `(define (name ...) ...)` and
+`(define-word (name ...) ...)`, records parameter names (byte or word), checks
+duplicates, and marks word procedures. The compiler builds a call graph from
+both `call` and `call-word` edges, then finds recursion cycles. Procedures in a
+cycle are re-entrant: calls to them save and restore their static parameter and
+`let` slots. Cycles made only of tail calls keep the `JMP` tail-call path;
+other tail calls are lowered to a normal call plus `RTS`.
 
 Forward calls are allowed because the signatures are known before code
 generation.
@@ -122,10 +143,11 @@ generation.
 Every procedure's parameters need addresses. `assign-parameter-slots!` performs
 graph coloring: procedures that can be active at the same time cannot share a
 slot; procedures that cannot overlap can. Globals and parameters are kept in
-separate address ranges.
+separate address ranges. Word procedures reserve two bytes per parameter.
 
 The result is stored in `procedure-params`. This is what makes the fixed-slot
-calling convention possible.
+calling convention possible; recursion cycles add explicit save/restore around
+calls that can re-enter the same slots.
 
 ### 6. Let arenas
 
@@ -141,14 +163,18 @@ against `let-limit`.
 `compile-program` emits:
 
 1. the entry trampoline at `$2000`;
-2. procedure bodies via `compile-procedure!`;
-3. executable top-level forms in source order;
-4. an `RTS`;
-5. closure entries and static data as needed.
+2. the `%%alloc` heap routine when heap features are used;
+3. re-entrant wrappers for recursive first-class procedures and closures;
+4. procedure bodies via `compile-procedure!`;
+5. executable top-level forms in source order;
+6. an `RTS`;
+7. closure entries and static data as needed.
 
-Statements are compiled by `compile-stmt`; expressions by `compile-expr` and
-`compile-value`. `compile-value` guarantees a value in `A`; `compile-expr` may
-leave an expression result in `A` for statement use.
+Statements are compiled by `compile-stmt`; byte expressions by `compile-expr`
+and `compile-value`; word expressions by `compile-word-expr` and
+`compile-word-operand`. `compile-value` guarantees a byte in `A`;
+`compile-word-expr` leaves a 16-bit result in `WACC`. Word procedures return in
+`WACC`; byte procedures return in `A`.
 
 ### 8. Fixups and XEX
 
@@ -176,7 +202,16 @@ For a binary operation it typically:
 6. leave the result in `A`.
 
 Constant folding happens in `compile-expr` before instruction selection. It
-wraps modulo 256, so `(+ 250 10)` folds to `4`.
+wraps modulo 256, so `(+ 250 10)` folds to `4`. Word expressions use a separate
+`WACC`/`WOP` pair; byte operands are zero-extended. Heap allocation goes
+through `%%alloc`, which takes a 16-bit size in `WOP` and returns the old heap
+pointer in `WACC`.
+
+Floats call the Atari OS FP package. A float literal is emitted as ASCII in the
+code stream, parsed by `AFP`, and stored as a tagged heap object. `f+`, `f-`,
+`f*`, and `f/` copy the two float payloads into `FR0`/`FR1`, call the OS
+routine, and allocate a new heap float for the result. Comparisons subtract and
+inspect zero and the sign bit. `int->f`/`f->int` use `IFP`/`FPI`.
 
 Safe structured reductions:
 
@@ -196,15 +231,16 @@ the instruction is selected, so their semantics are explicit.
 
 `compile-stmt` handles:
 
-- `define`, `set!`;
+- `define`, `set!`, `define-word`, `set-word!`;
 - `if`, `begin`, `while`;
-- `return` and tail calls;
-- `call`, `funcall`;
-- `let`;
+- `return`, `return-word`, and tail calls;
+- `call`, `call-word`, `funcall`;
+- `let`, `let-word`;
+- `set-car!`, `set-cdr!`, `vector-set!`;
 - labels and `goto`;
 - memory primitives (`peek`, `poke`, `abyte`, `aset!`, `screen!`,
   `mem-write`, `poke-page`);
-- low-level register/interrupt forms;
+- low-level register/interrupt forms, including literal-address `jsr`;
 - `bank!`, `bank-base!`, `dli!`;
 - `screen-page!`.
 
@@ -221,14 +257,17 @@ push each arg
 JSR procedure
 procedure pops staged args into its parameter slots
 body runs
-return value in A
+return value in A (byte) or WACC (word)
 RTS
 ```
 
-The caller does not clean up a frame because there is no frame; the callee
-copies arguments into fixed slots and uses `RTS`.
+For a call whose target is in a recursion cycle, the caller first saves the
+target's parameter and let slots on the 6502 stack, then stages the arguments,
+then calls. After the call, the caller restores the saved slots (keeping the
+result in a temporary). This is what makes non-tail recursion and mutual
+recursion safe.
 
-A tail call:
+A safe tail call:
 
 ```text
 evaluate args
@@ -237,10 +276,13 @@ JMP target
 ```
 
 The original return address remains on the stack. The target returns directly
-to the original caller.
+to the original caller. Tail-only cycles use this path. A tail call inside a
+cycle containing a non-tail call is lowered to a normal JSR plus `RTS`, so the
+older activation can be restored; this uses stack space but preserves
+semantics.
 
-Non-tail recursion is rejected because the fixed parameter slots would be
-overwritten. The call-graph analysis checks direct and mutual cycles.
+The compiler does not insert a stack-depth check. The 6502 stack is 256 bytes,
+so very deep non-tail recursion can overflow.
 
 ## Parameter slots and globals
 
@@ -271,6 +313,33 @@ values (`used-procedure-ids`). A function value is an 8-bit ID. `funcall`:
 Mutable captures are written back to the entry on return. There is no GC and
 no shared by-reference environment. The table has 256 entries.
 
+A named recursive procedure used as a value, or a hidden lambda whose body
+calls `funcall`, gets a re-entrant wrapper. The wrapper saves the static frame,
+copies arguments/captures into it, `JSR`s the body label, restores the frame,
+and returns the body's result. Hidden lambdas that do not need a wrapper point
+directly at their closure-entry code.
+
+## Word values, collections, and the heap
+
+Byte values use `A`; word values use `WACC`/`WOP` (16-bit scratch) and two
+zero-page bytes per variable. `compile-word-expr` emits 16-bit arithmetic,
+comparisons, and word-procedure calls. `compile-word-operand` accepts a byte
+expression and zero-extends it, so `(w+ x 1)` is valid.
+
+Lists, strings, vectors, and floats are pointers to tagged objects:
+
+```text
+tag 0  cons:    tag, car lo/hi, cdr lo/hi
+tag 1  string:  tag, length lo/hi, bytes...
+tag 2  vector:  tag, length lo/hi, elements (2 bytes each)...
+tag 3  float:   tag, 6-byte Atari FP value
+```
+
+`cons`, `(vector ...)`, quoted lists, and float literals allocate on the heap.
+String and `#(...)` literals are emitted directly in the code segment and are
+immutable. `%%alloc` is a bump allocator: it advances `HEAP-PTR`, checks the
+`$8000` limit, and returns 0 on failure. There is no free or GC.
+
 ## Banking
 
 `compile-bank!` emits PORTB writes for the selected model. It refuses a direct
@@ -298,7 +367,8 @@ body is never accidentally executed.
 
 - `compiler-tests.scm` checks emitted bytes, fixups, validation, and codegen
   shapes.
-- `run_semantic_tests.py` executes 31 programs with a 6502 interpreter.
+- `run_semantic_tests.py` executes 47 programs with a 6502 interpreter.
+  Float tests run under atari800 instead, because they need the OS FP ROM.
 - `run_game_tests.py`/`run_hw_tests.py` exercise the generated code on
   atari800.
 - `run_mutation_tests.py` mutates the compiler and checks that the suite
@@ -311,11 +381,11 @@ changing a hardware register, add an emulator probe.
 
 Good extension points:
 
-- 16-bit arithmetic/comparisons;
-- lists/vectors and a small heap;
-- user macros;
-- shared closure environments with a GC;
-- reentrant procedures with stack frames;
+- a garbage collector for the 4 KB heap;
+- string mutation/append and a string/vector library;
+- first-class word procedures;
+- signed/binary floating point or a fixed-point numeric tower;
+- a software stack larger than the 256-byte hardware stack;
 - a register allocator beyond `$80-$83`;
 - more structured optimizations (branch folding, argument staging).
 

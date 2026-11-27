@@ -18,7 +18,8 @@ and [Library Reference](library.md).
 | `$0084-$00CE` | 75 B | compiler user allocation |
 | `$00CF-$00D0` | 2 B | runtime screen pointer (high byte, low byte always 0) |
 | `$00D1-$00D3` | 3 B | closure runtime (next ID, pointer, argument pointer) |
-| `$00D4-$00FF` | 44 B | OS floating-point workspace (avoid) |
+| `$00D4-$00E5` | 18 B | OS FP registers FR0/FR1 (float programs) |
+| `$00E6-$00FF` | 26 B | OS FP workspace (avoid unless using floats) |
 | `$0100-$01FF` | 256 B | 6502 stack |
 | `$0800-$08C7` | 200 B | Tetris board (10×20 cells) |
 | `$08D0-$08D6` | 7 B | shuffled seven-bag |
@@ -27,7 +28,9 @@ and [Library Reference](library.md).
 | `$0A00-$0A9F` | 160 B | music tables, sequencer, tone timers |
 | `$0AD0-$0AEF` | 32 B | closure call id, argument block, saved pointer |
 | `$0B00-$1AFF` | 4 KB | 256-entry closure table (16 B each) |
+| `$1B00-$1B0B` | 12 B | word-expression and heap-pointer scratch |
 | `$2000-$6C2E` | 19,503 B | current generated code |
+| `$7000-$7FFF` | 4 KB | Klukji heap (when heap features are used) |
 | `$8000-$83BF` | 960 B | visible screen (40×24) |
 | `$8400-$87BF` | 960 B | double-buffer draw page |
 | `$8800-$8BFF` | 1 KB | custom mode-4 font |
@@ -42,6 +45,7 @@ and [Library Reference](library.md).
 - `$0100-$01FF`: hardware stack.
 - `$0200-$07FF`: low RAM.
 - `$D000-$D7FF`: GTIA, ANTIC, POKEY, PIA.
+- `$D800-$DFFF`: OS floating-point package.
 - `$E000-$FFFF`: OS ROM.
 
 ## CPU and zero page
@@ -53,13 +57,36 @@ The compiler's zero-page allocation is a language-level budget:
 
 ```text
 $80-$83   expression temporaries
-$84-$CE   user globals, parameters, let arenas
+$84-$CE   user globals, byte/word parameters, let arenas
 $CF/$D0   screen pointer
 $D1-$D3   closure runtime
+$D4-$E5   Atari OS FP registers FR0/FR1 (float programs)
+$E6-$FF   OS FP workspace (float programs)
 ```
 
 The allocator reports exhaustion as a compile-time error. The current game uses
-204 of 206 available bytes.
+204 of 206 available bytes. Word variables and word parameters consume two
+bytes each.
+
+## Floating point
+
+Klukji floats call the Atari OS decimal floating-point package at
+`$D800-$DB28`. The compiler uses these entry points:
+
+| Entry | Address | Function |
+|---|---|---|
+| `AFP` | `$D800` | ASCII to float in FR0 |
+| `IFP` | `$D9AA` | 16-bit integer in FR0 to float |
+| `FPI` | `$D9D2` | float in FR0 to 16-bit integer (rounds) |
+| `FSUB` | `$DA60` | FR0 = FR0 - FR1 |
+| `FADD` | `$DA66` | FR0 = FR0 + FR1 |
+| `FMUL` | `$DADB` | FR0 = FR0 * FR1 |
+| `FDIV` | `$DB28` | FR0 = FR0 / FR1 |
+
+`FR0` is `$D4-$D9`; `FR1` is `$E0-$E5`. Float literals are parsed by `AFP` at
+run time and stored in the Klukji heap. The OS format is six-byte decimal BCD,
+not IEEE binary floating point. The OS routines are slow relative to integer
+code and should not be called inside a tight game loop.
 
 ## Display
 

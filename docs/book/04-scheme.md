@@ -2,7 +2,8 @@
 
 This chapter is a fast but complete tour of the language the compiler accepts.
 It is not a tour of all of Scheme. Think of it as a small, strict dialect with
-8-bit values and no garbage collector.
+explicit byte and 16-bit word values, a fixed 4 KB heap, and no garbage
+collector.
 
 You can read the exact rules in the [Language Reference](../reference/language.md).
 This chapter is the friendly version.
@@ -12,6 +13,10 @@ This chapter is the friendly version.
 A Scheme program is made of **forms**. A form is either:
 
 - an integer literal, such as `42`;
+- a character literal, such as `#\A`;
+- a string literal, such as `"HELLO"`;
+- a vector literal, such as `#(1 2 3)`;
+- a floating-point literal, such as `1.5`;
 - a symbol, such as `score`;
 - a list, written with parentheses, such as `(+ 2 3)`.
 
@@ -28,9 +33,9 @@ The game source wraps all of its forms in one outer pair of parentheses. You
 can also write a sequence of top-level forms without the outer wrapper; the
 build driver accepts both styles.
 
-## Values are bytes
+## Bytes and words
 
-The only numeric type is an unsigned byte, `0..255`.
+The base numeric type is an unsigned byte, `0..255`.
 
 ```scheme
 (define lives 3)
@@ -45,9 +50,69 @@ Arithmetic is modulo 256:
 (* 16 16)      ; 0
 ```
 
-There are no negative numbers and no 16-bit arithmetic expressions. A 16-bit
-address can be written as a literal in `peek`, `poke`, `abyte`, `aset!`, and
-`screen!`, but it is not a general value.
+There are no negative bytes. A 16-bit address can be written as a literal in
+`peek`, `poke`, `abyte`, `aset!`, and `screen!`.
+
+General 16-bit values are a separate, explicit type. Use `define-word`,
+`let-word`, `set-word!`, and the `w`-prefixed operators:
+
+```scheme
+(define-word total 1000)
+(set-word! total (w+ total 234))
+(poke 1536 (wlow total))    ; 210
+(poke 1537 (whigh total))   ; 4
+```
+
+The `w`-operators are `w+`, `w-`, `w*`, `w/`, `wmod`, `wband`, `wbor`, `wxor`,
+`wshl`, and `wshr`. `wbytes`, `wlow`, and `whigh` move between the two
+representations. Word comparisons are `w=`, `w<`, `w>`, `w<=`, `w>=`, and
+`w<>`.
+
+A word value uses two zero-page bytes. A byte used in a word expression is
+zero-extended, so `(w+ total 1)` is valid. A word used in a byte expression
+needs `wlow` or `whigh`.
+
+## Characters, collections, and floats
+
+Characters are bytes. `#\A` is 65; `char->integer`, `integer->char`, the
+`char=?` family, and the ASCII case predicates are available.
+
+Lists are cons cells in the heap:
+
+```scheme
+(define-word xs (list 1 2 3))
+(poke 1536 (wlow (car xs)))          ; 1
+(poke 1537 (wlow (car (cdr xs))))    ; 2
+```
+
+Strings and vectors are tagged objects. String literals are immutable;
+`(vector ...)` creates a mutable heap vector:
+
+```scheme
+(define-word s "HELLO")
+(define-word v (vector 10 20 30))
+(poke 1536 (string-length s))         ; 5
+(poke 1537 (string-ref s 1))          ; 69, 'E'
+(poke 1538 (wlow (vector-ref v 1)))   ; 20
+```
+
+Floats use the Atari OS decimal floating-point package:
+
+```scheme
+(define-word x (f+ 1.5 2.25))    ; 3.75
+(define-word y (f* 2.0 3.5))     ; 7.0
+(poke 1536 (wlow (f->int x)))    ; 4, rounded
+```
+
+Float operations are `f+`, `f-`, `f*`, and `f/`; comparisons are `f=`, `f<`,
+`f>`, `f<=`, `f>=`, and `f<>`. Use `int->f` and `f->int` to cross between
+integer words and floats. Float objects live on the heap and require the Atari
+OS ROM.
+
+Collections and floats are 16-bit pointers. The heap is 4 KB at
+`$7000-$7FFF`; there is no garbage collector, so allocations last for the
+program's lifetime. The full details are in the
+[Language Reference](../reference/language.md).
 
 Comparisons are unsigned:
 
@@ -206,28 +271,31 @@ file:
 This is why the game can organize its source by topic rather than by dependency
 order.
 
-### No non-tail recursion
+### Recursion
 
-A procedure may not call itself (directly or indirectly) unless the call is in
-tail position:
+Non-tail recursion is supported. The compiler detects procedures that can be
+active more than once and saves their parameter and `let` slots around the
+call:
 
 ```scheme
-;; accepted: tail call
+(define (fact n)
+  (if (zero? n)
+      (return 1)
+      (return (* n (call fact (- n 1))))))
+```
+
+Tail calls still use jumps, so a tail-only cycle uses constant stack space:
+
+```scheme
 (define (count n)
   (if (zero? n)
       (return 0)
       (return (call count (- n 1)))))
-
-;; rejected: the call is not in tail position
-(define (bad n)
-  (if (zero? n)
-      (return 0)
-      (+ 1 (call bad (- n 1)))))
 ```
 
-The compiler rejects non-tail recursion because procedures are non-reentrant:
-their parameters live in fixed slots, not on a growable stack frame. Tail calls
-are compiled into jumps, so they use constant stack space. See
+A tail call inside a cycle that also contains non-tail calls is compiled as a
+normal call plus `RTS`, preserving the older activation at the cost of stack
+space. The 6502 stack is 256 bytes, so very deep recursion can overflow. See
 [Chapter 6](06-procedures.md) for the details.
 
 ## `let` and local names
@@ -274,32 +342,52 @@ This is the first-class-function feature. It has its own chapter
 ([Chapter 8](08-closures.md)) because it changes how you think about
 procedures and memory.
 
+## User macros
+
+`define-macro` runs a transformer at compile time. The transformer receives
+unevaluated forms and returns a form:
+
+```scheme
+(define-macro (twice x) `(+ ,x ,x))
+(define-macro (my-when test . body) `(if ,test (begin ,@body)))
+
+(poke 1536 (twice 5))       ; 10
+(my-when 1 (poke 1537 7))   ; 7
+```
+
+Macros are top-level, must be defined before use, and are **unhygienic**:
+generated names can capture user names. The transformer body is host Scheme,
+so it may use `list`, `cons`, `map`, quasiquote, and the rest of CHICKEN
+Scheme. Quoted data is not expanded.
+
 ## Comparison with a familiar language
 
 If you know Python or JavaScript, the biggest differences are:
 
 | This dialect | Python/JavaScript |
 |---|---|
-| all numbers are bytes | arbitrary integers |
+| bytes are 8-bit; words are explicit | arbitrary integers |
 | 0 is false | 0 is false in Python, falsy in JS |
 | `(define (f x) ...)` | `def f(x): ...` |
 | explicit `return` | implicit last expression |
-| no lists or strings | built-in collections |
+| collections/floats are 16-bit pointers | built-in reference types |
+| fixed 4 KB heap, no GC | automatic memory management |
 | no exceptions | compile-time diagnostics only |
-| fixed parameter slots | stack frames |
+| static parameter slots plus frame save/restore | stack frames |
 
-The restrictions are real. They are also what make the generated 6502 small
+The representations are explicit. That is what keeps the generated 6502 small
 enough to fit and simple enough to debug.
 
 ## Common errors
 
 - **Unknown variable** — a typo or a variable used before its `define`.
-- **Wrong number of arguments** — `call` checks the procedure signature.
-- **Literal out of range** — an integer literal outside 0..255, or an address
-  outside 0..65535 in a memory primitive.
-- **Non-tail recursion** — rewrite as a loop or a tail call.
-- **Zero-page exhausted** — too many globals/parameters; see the compiler
-  report.
+- **Wrong number of arguments** — `call`/`call-word` check the signature.
+- **Literal out of range** — a byte literal outside 0..255, a word literal
+  outside 0..65535, or an address outside 0..65535 in a memory primitive.
+- **Byte/word mismatch** — use `wlow`/`whigh` to extract a byte from a word, or
+  `define-word`/`let-word` for a word binding.
+- **Zero-page exhausted** — too many globals/parameters; word bindings use two
+  bytes. See the compiler report.
 - **Duplicate label/procedure/parameter** — names must be unique in their
   scope.
 
@@ -308,12 +396,15 @@ first; later errors are often consequences.
 
 ## What you learned
 
-- The language is made of forms, and only integers are values.
-- Arithmetic is modulo 256; comparisons are unsigned; 0 is false.
+- The language has explicit byte and 16-bit word values, plus characters,
+  strings, vectors, lists, and Atari OS floats.
+- Byte arithmetic is modulo 256; comparisons are unsigned; 0 is false.
 - `if`, `when`, `unless`, `cond`, `and`, `or`, and `not` cover decisions.
 - `while` and `label`/`goto` cover loops and low-level jumps.
-- Procedures use `define`, `call`, and `return`; non-tail recursion is rejected.
-- `let`, `begin`, and `lambda` are available.
+- Procedures use `define`, `call`, and `return`; non-tail recursion and
+  re-entrancy are supported.
+- `let`, `begin`, `lambda`, `define-macro`, and the collection/float forms are
+  available.
 
 ## Try it
 
@@ -322,3 +413,7 @@ first; later errors are often consequences.
    compiler test runner.
 3. Rewrite a `while` countdown as a tail-recursive procedure.
 4. Explain why `(- 3 5)` is 254, not -2.
+5. Write a `define-word` function that computes `n!` for `n` up to 8, using
+   `w*` and `return-word`.
+6. Build a three-element list with `(list ...)` and read it back with `car` and
+   `cdr`.

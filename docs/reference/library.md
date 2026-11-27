@@ -12,8 +12,10 @@ Conventions:
 - Colors are GTIA color bytes (`$HL`, hue/luminance).
 - Addresses in `peek`/`poke` and literal-base forms are `0..65535`.
 - The library assumes `init-video` has run before any drawing.
-- Procedures are non-reentrant; do not call one from an interrupt handler
-  unless the library explicitly supports it.
+- The compiler preserves frames for procedures in a call-graph recursion
+  cycle, but an interrupt can preempt any procedure outside that graph. Do not
+  call the same library procedure from a DLI/IRQ and main code unless it is
+  leaf-safe and documented as such.
 
 ## Banked memory
 

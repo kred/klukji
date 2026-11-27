@@ -29,52 +29,60 @@ crash in the emulator.
 
 ### 1. Read
 
-The reader turns text into nested lists. Integers are byte literals; symbols
-are names. Comments start with `;`. The build driver accepts a sequence of
-top-level forms or one outer list containing them.
+The reader turns text into nested lists. Integers, characters, strings,
+vectors, and floats are literals; symbols are names. Comments start with `;`.
+The build driver accepts a sequence of top-level forms or one outer list
+containing them.
 
 ### 2. Macro expansion
 
-`when`, `unless`, `cond`, `and`, `or`, and some `let` forms are expanded into
-the core forms (`if`, `begin`, `while`, etc.). This is a fixed, built-in
-macro layer; user-defined macros are not supported.
+Top-level `define-macro` forms are evaluated in the host Scheme. Each macro
+receives its unevaluated arguments and returns a replacement form, which is
+expanded recursively. `when`, `unless`, `cond`, `and`, `or`, `list`, `quote`,
+and the character forms are then expanded by the built-in layer. Quoted data is
+not expanded.
 
 ### 3. Validation
 
 The validator checks:
 
 - known special forms and arities;
-- literal ranges (`0..255`, and `0..65535` for memory addresses);
-- procedure existence and call arity;
+- literal ranges (`0..255` for bytes, `0..65535` for words/addresses);
+- procedure existence and call arity, including `call-word`;
 - duplicate labels, procedures, and parameters;
-- `set!` targets;
+- `set!`/`set-word!` targets;
+- byte/word representation mismatches;
 - first-class procedure limits;
 - bank form placement;
-- zero-page availability.
+- zero-page and heap availability.
 
 The compiler never silently truncates an invalid literal. It fails with a
 message.
 
 ### 4. Pre-scan
 
-All procedure definitions are collected before code generation. This allows
-forward calls and gives the compiler the call graph. The call graph is used for
-two things:
+All byte and word procedure definitions are collected before code generation.
+This allows forward calls and gives the compiler the call graph. The call graph
+is used for three things:
 
-1. rejecting non-tail recursion;
+1. finding recursion cycles;
 2. coloring parameter slots so procedures that cannot be active at the same
-   time share zero-page storage.
+   time share zero-page storage;
+3. deciding which calls need frame save/restore.
 
 ### 5. Parameter slot coloring
 
 Every procedure has a fixed set of parameter slots. The compiler builds a graph
 where edges represent "these procedures can be active at the same time". A
 greedy coloring assigns each parameter a slot, reusing slots when the graph
-allows it. Globals are never assigned to parameter slots.
+allows it. Word procedures reserve two bytes per parameter. Globals are never
+assigned to parameter slots.
 
-This is why procedures are non-reentrant: a procedure's parameters are fixed
-addresses, not a new stack frame. Tail calls are special because they reuse the
-current return address and jump, rather than nesting another invocation.
+Procedures in a recursion cycle still use fixed slots, but calls that can
+re-enter them save the target's parameter and `let` slots on the 6502 stack and
+restore them after the call. Tail calls are special: when the target is not
+recursively live, they reuse the current return address and jump, rather than
+nesting another invocation.
 
 ### 6. Let arenas
 
@@ -115,6 +123,13 @@ chosen:
 - `screen!` uses the shared screen pointer and clips coordinates;
 - `screen-page!` preserves the pointer's low byte.
 
+Word expressions use a separate 16-bit accumulator; byte operands are
+zero-extended. Collections and floats are tagged heap objects, allocated by a
+small bump allocator. A float literal is emitted as ASCII, parsed by the Atari
+OS `AFP` routine, and stored on the heap. Float arithmetic copies the operands
+into the OS `FR0`/`FR1` registers, calls `FADD`/`FSUB`/`FMUL`/`FDIV`, and
+allocates a result object.
+
 These optimizations are visible in the generated code and covered by tests.
 
 ### 8. Fixups and the XEX writer
@@ -130,7 +145,8 @@ branches are in range. Then it writes an Atari executable:
 - an `RTS` after the forms;
 - a run address of `$2000`.
 
-The segment must end below `$8000`; the linker checks this.
+The segment must end below `$8000`; heap-using programs must end below the
+`$7000` heap base. The linker checks both.
 
 ## The zero-page ABI
 
@@ -141,6 +157,9 @@ $80-$83   expression temporaries
 $84-$CE   user globals and let/parameter arenas
 $CF/$D0   screen pointer (high byte, low byte always zero)
 $D1-$D3   closure runtime
+$D4-$E5   OS float registers FR0/FR1 (float programs)
+$E6-$FF   OS float workspace (float programs)
+$1B00-$1B0B word/heap scratch (absolute, below code)
 ```
 
 The screen pointer is intentionally a high-byte page pointer because the
@@ -148,10 +167,12 @@ screen is page-aligned at `$8000` or `$8400`. `screen!` updates the pointer and
 stores into it.
 
 The closure runtime uses `$D1` for the next ID, `$D2/$D3` for the current
-closure pointer, and `$0AE0` for the argument block. These addresses are
-reserved even when a program does not use first-class functions? The compiler
-only emits the closure runtime when needed, but the zero-page reservation is
-part of the layout.
+closure pointer, and `$0AE0` for the argument block. The compiler emits the
+closure runtime and re-entrant wrappers only when needed.
+
+Word expressions use `WACC`/`WOP` in the absolute scratch area at
+`$1B00-$1B0B`; the OS FP registers at `$D4-$E5` stay free for floats. The heap
+pointer is at `$1B0A/$1B0B`.
 
 ## The calling convention in one example
 
@@ -189,7 +210,9 @@ analysis. Only the direct forms are recognized:
 (return (funcall f x))
 ```
 
-A call inside `+`, `if`, or `begin` is not a tail call.
+A call inside `+`, `if`, or `begin` is not a tail call. A tail call inside a
+cycle that also contains a non-tail call is lowered to a normal call plus
+`RTS`, because the older activation must be restored.
 
 ## Closures
 
@@ -201,6 +224,11 @@ the closure's code pointer, and jumps.
 Mutable captures are written back to the table on return. The table has 256
 entries and no garbage collector. The code generator emits the closure runtime
 only when a program uses first-class features.
+
+Recursive procedures used as values, and hidden lambdas whose bodies call
+`funcall`, get a re-entrant wrapper in the closure table. The wrapper saves the
+static frame, copies arguments/captures into it, calls the body, restores the
+frame, and returns the result.
 
 ## Banking
 
@@ -215,11 +243,12 @@ before returning.
 
 ## What the compiler does not do
 
-- No lists, strings, vectors, or user macros.
-- No general 16-bit integer arithmetic.
-- No non-tail recursion.
-- No reentrant procedures.
-- No garbage collection or shared by-reference closures.
+- No garbage collection; the 4 KB heap is bump-only.
+- No automatic boxing/type tags; byte/word/pointer representations are
+  explicit.
+- No string mutation/append or full vector library.
+- No first-class word procedures.
+- No binary IEEE floats; floats are Atari OS decimal FP.
 - No raw-byte peephole optimization.
 - No register allocator beyond the simple expression temporaries and
   graph-colored parameter slots.
@@ -231,9 +260,10 @@ read, tested, and extended.
 
 - The compiler is a sequence of small passes, not a black box.
 - Parameter slots are colored; `let` bindings use arenas.
-- Tail calls are jumps; non-tail recursion is rejected.
+- Recursion cycles save/restore frames; tail-only cycles still use jumps.
+- User macros run in the host Scheme before validation.
 - The XEX writer lays out a trampoline, procedures, executable forms, and an
-  `RTS`.
+  `RTS`; heap-using code must stay below `$7000`.
 - Safe structured optimizations replace a risky peephole optimizer.
 
 ## Try it

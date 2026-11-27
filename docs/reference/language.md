@@ -1,13 +1,15 @@
 # Language Reference
 
-This document defines the Scheme subset accepted by the compiler. It is the
-authoritative language reference. When it conflicts with the book or a
-tutorial, this document and the compiler source win.
+This document defines the language accepted by the Klukji compiler. It is the
+authoritative reference. When it conflicts with the book or a tutorial, this
+document and the compiler source win.
 
-The compiler is deliberately **not** a full Scheme. It supports unsigned bytes,
-procedures, lexical `let`, tail calls, first-class functions, closures, and
-direct memory access. It does not support lists, strings, vectors,
-floating-point numbers, user macros, or non-tail recursion.
+Klukji is not a full Scheme. It combines a small byte-oriented core with
+explicit 16-bit words, heap-allocated lists/strings/vectors, characters,
+Atari OS floating-point numbers, compile-time macros, non-tail recursion, and
+re-entrant procedures. The additions are deliberately explicit: byte
+arithmetic and word arithmetic are separate, and a value's representation is
+the programmer's responsibility.
 
 ## Source format
 
@@ -16,27 +18,48 @@ floating-point numbers, user macros, or non-tail recursion.
 - Whitespace and newlines are insignificant.
 - `;` starts a comment to the end of the line.
 - Identifiers are symbols. Case is significant.
-- Integer literals are decimal or Scheme hexadecimal (`#xD200`); `$D200` is
-  documentation notation, not source syntax. `0x` is not part of the reader.
-- No strings, characters, vectors, or dotted pairs.
+- Exact integer literals are decimal or Scheme hexadecimal (`#xD200`);
+  `$D200` is documentation notation, not source syntax. `0x` is not part of
+  the reader.
+- Character literals use the host Scheme syntax: `#\A`, `#\Space`, `#\Newline`.
+  Their code must be `0..255`.
+- String literals are double-quoted: `"HELLO"`. Each character code must be
+  `0..255`.
+- Vector literals use `#(...)`: `#(1 2 3)`. Elements must be exact integers or
+  characters.
+- Flonum literals use a decimal point or exponent: `1.5`, `-2.25`, `1.0`.
+  They are compiled to Atari decimal floating-point values.
+- Proper lists may be quoted: `'(1 2 3)` or `(quote (1 2 3))`. Symbols inside a
+  quoted form are not supported as data.
 
 Example:
 
 ```scheme
 (
  (define answer 42)
+ (define-word total 1000)
  (define (double x) (return (* x 2)))
  (poke 1536 (call double answer))
+ (define-word sum (w+ total 234))
 )
 ```
 
-## Values
+## Values and representations
 
-There is one value type: an unsigned 8-bit integer, `0..255`. Address literals
-in memory primitives may be `0..65535`, but they are not general values. Source
-literals may be decimal (`53760`) or Scheme hexadecimal (`#xD200`).
+The compiler has several distinct value representations:
 
-Arithmetic is modulo 256:
+| Representation | Range / shape | Stored in |
+|---|---|---|
+| byte | unsigned `0..255` | one zero-page byte, or `A` during evaluation |
+| word | unsigned `0..65535` | two consecutive zero-page bytes |
+| character | byte code `0..255` | a byte |
+| string pointer | 16-bit pointer to a tagged object | a word |
+| vector pointer | 16-bit pointer to a tagged object | a word |
+| list pointer | 16-bit pointer to a cons cell, or `0` for the empty list | a word |
+| float pointer | 16-bit pointer to a tagged object | a word |
+| closure ID | unsigned `0..255` | a byte |
+
+Byte arithmetic is modulo 256:
 
 ```scheme
 (+ 250 10)   ; 4
@@ -44,21 +67,38 @@ Arithmetic is modulo 256:
 (* 16 16)    ; 0
 ```
 
-There are no negative numbers. A comparison such as `<` is unsigned.
-`(< 200 10)` is false.
+There are no negative byte values. `<`, `>`, `<=`, and `>=` are unsigned for
+bytes.
+
+Word arithmetic is modulo 65536. It is written with `w`-prefixed operators and
+kept separate from byte arithmetic:
+
+```scheme
+(define-word a 1000)
+(define-word b 234)
+(set-word! a (w+ a b))       ; 1234
+(set-word! a (w* a b))       ; modulo 65536
+```
+
+Characters are byte codes. They are not a distinct tagged type: `char?` is not
+provided. Comparisons and predicates operate on the byte code.
+
+Strings, vectors, and floats are pointers to tagged heap or code objects. A
+pointer is only valid for the object it came from. Passing a raw integer to
+`car`, `vector-ref`, `f+`, and similar operations is undefined behavior.
 
 ## Truth
 
 - `0` is false.
 - Any nonzero value is true.
-- Comparison and predicate forms return `1` or `0`.
+- Comparisons and predicates return `1` or `0`.
 
-## Core forms
+## Core byte forms
 
 ### Integer and symbol
 
-An integer literal is a value. A symbol resolves to a variable, parameter,
-procedure value, or label depending on context.
+An exact integer is a byte value in byte context. A symbol resolves to a
+variable, parameter, procedure value, or label depending on context.
 
 ### `(if cond then [else])`
 
@@ -72,8 +112,8 @@ missing else yields `0`.
 
 ### `(begin form...)`
 
-Evaluates forms in order. In statement position, the result is discarded; in
-expression position, the result is the last form's value. Empty `begin` yields
+Evaluates forms in order. In statement position the result is discarded; in
+expression position the result is the last form's value. Empty `begin` yields
 `0`.
 
 ### `(while cond body...)`
@@ -89,12 +129,18 @@ Repeats the body while `cond` is nonzero. There is no `break`; use a flag.
 
 ### `(return expr)`
 
-Returns from the current procedure. In a procedure, `return` produces the
-value in `A` and executes `RTS`. At top level, it returns from the executable
-entry sequence.
+Returns a byte from the current byte procedure. In a procedure, `return`
+produces the value in `A` and executes `RTS`. At top level it returns from the
+executable entry sequence.
 
 A tail call must have the exact shape `(return (call ...))` or
 `(return (funcall ...))`; see [Tail calls](#tail-calls).
+
+### `(return-word expr)`
+
+Returns a 16-bit word from a word procedure. The word expression is evaluated
+in `WACC`, then the procedure executes `RTS`. `return-word` is only valid
+inside a procedure declared with `define-word`.
 
 ### `(label name)` and `(goto name)`
 
@@ -111,7 +157,7 @@ conventional entry label used by the game.
 Avoid jumping into or out of a procedure body. The compiler does not model
 stack frames for `goto`.
 
-## Arithmetic and comparison
+## Byte arithmetic and comparison
 
 Core binary forms:
 
@@ -120,8 +166,8 @@ Core binary forms:
 | `(+ a b)` | sum modulo 256 |
 | `(- a b)` | difference modulo 256 |
 | `(* a b)` | product modulo 256 |
-| `(quotient a b)` | integer quotient; `b=0` → 0 |
-| `(modulo a b)` | remainder; `b=0` → `a` |
+| `(quotient a b)` | integer quotient; `b=0` -> 0 |
+| `(modulo a b)` | remainder; `b=0` -> `a` |
 | `(remainder a b)` | same as `modulo` for unsigned values |
 | `(band a b)` | bitwise AND |
 | `(bor a b)` | bitwise OR |
@@ -155,24 +201,108 @@ Division by zero is defined: `quotient` returns 0, `modulo`/`remainder`
 returns the dividend. This avoids a hardware trap and makes generated code
 deterministic.
 
+## 16-bit words
+
+Words are explicit. They are not interchangeable with bytes: use `wlow` and
+`whigh` to extract bytes, or `wbytes` to combine them.
+
+### Word expressions
+
+| Form | Result |
+|---|---|
+| `(w+ a b)` | sum modulo 65536 |
+| `(w- a b)` | difference modulo 65536 |
+| `(w* a b)` | product modulo 65536 |
+| `(w/ a b)` | unsigned quotient; `b=0` -> 0 |
+| `(wmod a b)` | unsigned remainder; `b=0` -> `a` |
+| `(wband a b)` | bitwise AND |
+| `(wbor a b)` | bitwise OR |
+| `(wxor a b)` | bitwise exclusive OR |
+| `(wshl a n)` | shift left by the low byte of `n` |
+| `(wshr a n)` | logical shift right by the low byte of `n` |
+| `(wbytes lo hi)` | word with low byte `lo` and high byte `hi` |
+| `(wlow w)` | low byte of a word |
+| `(whigh w)` | high byte of a word |
+| `(call-word f arg...)` | call a word procedure |
+
+Word comparisons are byte expressions:
+
+| Form | Result |
+|---|---|
+| `(w= a b)` | 1 if equal |
+| `(w< a b)` | 1 if unsigned less |
+| `(w> a b)` | 1 if unsigned greater |
+| `(w<= a b)` | 1 if less or equal |
+| `(w>= a b)` | 1 if greater or equal |
+| `(w<> a b)` | 1 if not equal |
+
+A word expression may contain word variables, word literals, byte expressions
+(zero-extended to a word), and other word expressions.
+
+```scheme
+(define-word x 1000)
+(define-word y (w+ x 234))
+(poke 1536 (wlow y))
+(poke 1537 (whigh y))
+```
+
+### Word variables
+
+```scheme
+(define-word name expr)
+(set-word! name expr)
+(let-word ((name expr) ...) body...)
+```
+
+`define-word` allocates two zero-page bytes. `set-word!` assigns both bytes.
+`let-word` is a statement with parallel bindings; initializers are evaluated in
+the outer environment. A `let-word` binding occupies two slots in the
+per-procedure let arena.
+
+A word variable used in a byte context is a compile-time error; use `wlow` or
+`whigh`. A byte variable used in a word context is zero-extended.
+
+### Word procedures
+
+```scheme
+(define-word (name arg...) body...)
+```
+
+All parameters are words. The result is returned with `return-word` and is a
+word. Calls use `call-word` in a word expression:
+
+```scheme
+(define-word (wsum a b)
+  (return-word (w+ a b)))
+
+(define-word total (call-word wsum 300 400))
+```
+
+Word procedures may recurse. Their parameters occupy two zero-page bytes each,
+and recursive calls preserve the older activation through the same frame
+mechanism as byte procedures. Word procedures are not first-class values; use
+a byte procedure and a `funcall` when dynamic dispatch is required.
+
 ## Variables and definitions
 
 ### `(define name expr)`
 
-Creates a global variable and initializes it. A `define` inside a procedure
-does not create a new local binding: if the name already resolves to a
-parameter or `let` slot it assigns that slot; otherwise it allocates a global.
-Use `let` for new locals. Global variables live in zero page and are a finite
-resource.
+Creates a global byte variable and initializes it. A `define` inside a
+procedure does not create a new local binding: if the name already resolves to
+a parameter or `let` slot it assigns that slot; otherwise it allocates a global.
+Use `let` for new locals. Global byte variables live in zero page and are a
+finite resource.
+
+`define` with a word initializer is an error; use `define-word`.
 
 ### `(set! name expr)`
 
-Assigns to an existing global or a mutable captured variable. `set!` on an
-unknown name is a compile-time error.
+Assigns to an existing global byte variable, a parameter, or a mutable captured
+variable. `set!` on an unknown name or a word variable is a compile-time error.
 
 ### `(let ((name init) ...) body...)`
 
-Creates lexical bindings. `let` is available in statement and expression
+Creates lexical byte bindings. `let` is available in statement and expression
 position. Initializers are evaluated before the bindings are installed.
 Bindings are visible in the body, shadow outer names, and are not visible in
 their own initializers.
@@ -185,7 +315,7 @@ their own initializers.
 ```
 
 `let` bindings are allocated in a per-procedure zero-page arena. Sibling and
-nested `let` forms can reuse slots when lifetimes do not overlap.
+nested `let` forms reuse slots when lifetimes do not overlap.
 
 ## Procedures
 
@@ -195,8 +325,8 @@ nested `let` forms can reuse slots when lifetimes do not overlap.
 (define (name arg...) body...)
 ```
 
-Procedure definitions are top-level only. The body is a sequence of statements.
-Use `return` to produce a result.
+Byte procedure definitions are top-level only. The body is a sequence of
+statements. Use `return` to produce a byte result.
 
 ```scheme
 (define (clamp n low high)
@@ -218,10 +348,33 @@ calls are allowed because all procedures are pre-scanned.
 A call in statement position discards the result; a call in expression position
 can be used as a value.
 
-### Non-reentrancy
+### Recursion and re-entrancy
 
-Procedures use fixed parameter slots. A procedure may not be active more than
-once at the same time. Non-tail recursion is rejected at compile time.
+The compiler builds a call graph. Procedures in a recursion cycle no longer
+share a single unprotected frame. Around a call whose target can be active
+again, the compiler saves the target's parameter and let slots on the 6502
+stack, performs the call, and restores the slots. This makes direct and mutual
+recursion, including non-tail recursion, correct.
+
+```scheme
+(define (fact n)
+  (if (zero? n)
+      (return 1)
+      (return (* n (call fact (- n 1))))))
+```
+
+A cycle that consists only of tail calls still uses `JMP`, so tail recursion
+and mutual tail recursion use constant stack space. A tail call inside a
+non-tail cycle is compiled as a normal call followed by `RTS`, preserving the
+older activation at the cost of stack space.
+
+Recursive procedures used as first-class values receive a re-entrant wrapper
+in the closure table. A recursive closure that calls itself through `funcall`
+also receives a wrapper, so its captured and let values survive the recursive
+call.
+
+The hardware stack is still only 256 bytes. Very deep non-tail recursion can
+overflow it; the compiler does not insert a stack check.
 
 ### Tail calls
 
@@ -232,9 +385,9 @@ Only these forms are compiled as tail calls:
 (return (funcall f arg...))
 ```
 
-They stage the arguments and `JMP` to the target instead of `JSR`. The current
-return address stays on the stack, so tail recursion and mutual tail recursion
-use constant stack space.
+They stage the arguments and `JMP` to the target instead of `JSR` when it is
+safe. The current return address stays on the stack, so tail recursion and
+mutual tail recursion use constant stack space.
 
 ```scheme
 (define (count n acc)
@@ -243,12 +396,12 @@ use constant stack space.
       (return (call count (- n 1) (+ acc 1)))))
 ```
 
-A call inside `+`, `if`, or `begin` is not a tail call and may create a
-non-tail recursion cycle that the compiler rejects.
+A call inside `+`, `if`, or `begin` is not a tail call; it is compiled as a
+normal call with frame preservation when needed.
 
 ## Derived control forms
 
-These are built-in macros, not user macros:
+These are built-in macros:
 
 ```scheme
 (when cond body...)
@@ -263,8 +416,8 @@ require at least one body form.
 
 ### `(lambda (arg...) body...)`
 
-Creates an anonymous procedure. The compiler lifts it to a hidden top-level
-procedure. Lexical variables mentioned in the body become captures.
+Creates an anonymous byte procedure. The compiler lifts it to a hidden
+top-level procedure. Lexical variables mentioned in the body become captures.
 
 ```scheme
 (define add5 (lambda (x) (+ x 5)))
@@ -282,9 +435,10 @@ actually used as values receive static closure entries.
 - Function values are 8-bit IDs; the closure table has 256 entries.
 - Up to 12 arguments/captures per closure.
 - Captures are copied by value at creation.
-- Mutable captures are written back to the closure entry on return.
+- Mutable captures are written back to the closure entry on a normal return or
+  fallthrough.
 - No shared by-reference environments and no garbage collector.
-- Procedures remain non-reentrant.
+- Recursive procedures and recursive closures receive re-entrant wrappers.
 
 The closure table is at `$0B00-$1AFF` (16 bytes per entry). The shared argument
 block is `$0AE0`; `$D1` holds the next ID; `$D2/$D3` hold the current closure
@@ -301,6 +455,183 @@ Caveats:
   first-class features somewhere (a lambda or `funcall`); otherwise the symbol
   is diagnosed as an unknown variable.
 
+## Characters
+
+Character literals are bytes. The following forms are byte expressions:
+
+| Form | Result |
+|---|---|
+| `(char->integer c)` | character code |
+| `(integer->char n)` | character with code `n` |
+| `(char=? a b)` | equality |
+| `(char<? a b)` | unsigned less |
+| `(char>? a b)` | unsigned greater |
+| `(char<=? a b)` | less or equal |
+| `(char>=? a b)` | greater or equal |
+| `(char-alphabetic? c)` | 1 for ASCII letters |
+| `(char-numeric? c)` | 1 for ASCII digits |
+| `(char-upper-case? c)` | 1 for ASCII uppercase |
+| `(char-lower-case? c)` | 1 for ASCII lowercase |
+
+```scheme
+(poke 1536 #\A)                 ; 65
+(poke 1537 (char->integer #\A)) ; 65
+(poke 1538 (char-alphabetic? #\z)) ; 1
+```
+
+Character codes are byte codes, not Atari screen codes. Use the library's font
+and screen helpers when you need screen codes.
+
+## Lists
+
+Lists are heap-allocated cons cells. The empty list is the word `0`.
+
+| Form | Result |
+|---|---|
+| `(cons car cdr)` | new cons cell |
+| `(list expr...)` | proper list (expands to nested `cons`) |
+| `(car p)` | car word |
+| `(cdr p)` | cdr word |
+| `(pair? p)` | 1 if `p` points at a cons cell |
+| `(null? p)` | 1 if `p` is `0` |
+| `(set-car! p v)` | mutate car |
+| `(set-cdr! p v)` | mutate cdr |
+
+```scheme
+(define-word p (list 1 2 3))
+(poke 1536 (wlow (car p)))                 ; 1
+(poke 1537 (wlow (car (cdr p))))           ; 2
+(set-car! p 9)
+```
+
+Quoted proper lists of constants are supported:
+
+```scheme
+(define-word q '(1 2 (3 4)))
+```
+
+`quote` expands to `list` and constant literals. Quoted symbols are not
+supported. A quoted list is allocated on the heap at run time.
+
+## Strings
+
+String literals are tagged objects in the code segment. They are immutable.
+
+| Form | Result |
+|---|---|
+| `(string-length s)` | low byte of the length |
+| `(string-ref s i)` | byte at index `i` |
+| `(string=? a b)` | 1 if equal |
+| `(string? x)` | 1 if `x` points at a string |
+
+```scheme
+(define-word s "hello")
+(poke 1536 (string-length s))       ; 5
+(poke 1537 (string-ref s 1))        ; 101, 'e'
+(poke 1538 (string? s))             ; 1
+(poke 1539 (string=? s "hello"))    ; 1
+```
+
+String lengths are stored as 16-bit values, but `string-length` and `string=?`
+use the low byte. Keep strings at 255 bytes or fewer when using those forms.
+`string-ref` does not bounds-check.
+
+There is no string mutation, `string-append`, or string-to-list conversion yet.
+
+## Vectors
+
+Vector literals are tagged objects in the code segment and are immutable.
+`(vector ...)` allocates a mutable vector on the heap.
+
+| Form | Result |
+|---|---|
+| `(vector expr...)` | new heap vector |
+| `#(1 2 3)` | static vector literal |
+| `(vector-ref v i)` | word element |
+| `(vector-set! v i x)` | mutate element |
+| `(vector-length v)` | low byte of the length |
+| `(vector? x)` | 1 if `x` points at a vector |
+
+```scheme
+(define-word v (vector 10 20 30))
+(poke 1536 (vector-length v))        ; 3
+(poke 1537 (wlow (vector-ref v 1)))  ; 20
+(vector-set! v 1 99)
+(poke 1538 (wlow (vector-ref v 1)))  ; 99
+```
+
+`vector-ref` and `vector-set!` do not bounds-check. `vector-set!` on a static
+`#(...)` literal writes into the code segment; only mutate vectors created with
+`(vector ...)`.
+
+## Floating point
+
+Floats use the Atari OS decimal floating-point package. The compiler emits
+calls to the ROM routines at `$D800-$DB28`; this requires the Atari OS (real
+hardware or atari800). The unit-test CPU does not contain the FP ROM, so float
+programs are tested with the emulator suite.
+
+A float is a pointer to a tagged heap object. Float literals are parsed by the
+OS at run time and stored on the heap.
+
+| Form | Result |
+|---|---|
+| `(f+ a b)` | sum |
+| `(f- a b)` | difference |
+| `(f* a b)` | product |
+| `(f/ a b)` | quotient |
+| `(int->f n)` | word integer to float |
+| `(f->int x)` | float to word integer (rounds to nearest) |
+| `(float? x)` | 1 if `x` points at a float |
+| `(f= a b)` | equality |
+| `(f< a b)` | less |
+| `(f> a b)` | greater |
+| `(f<= a b)` | less or equal |
+| `(f>= a b)` | greater or equal |
+| `(f<> a b)` | not equal |
+
+```scheme
+(define-word x (f+ 1.5 2.25))   ; 3.75
+(define-word y (f* 2.0 3.5))    ; 7.0
+(poke 1536 (wlow (f->int x)))   ; 4 (FPI rounds)
+(poke 1537 (f< 1.5 2.25))       ; 1
+```
+
+Float operations require float operands. Passing a raw integer word to `f+`
+treats the integer as a pointer and is undefined behavior. Use `int->f` first.
+
+`f->int` uses the OS conversion, which rounds to the nearest integer. Floating
+point values outside the 16-bit integer range are not checked.
+
+## User macros
+
+Top-level macros are defined with `define-macro`:
+
+```scheme
+(define-macro (name arg...) body...)
+```
+
+The body is evaluated at compile time in the host Scheme. It receives the
+unevaluated argument forms and returns a form. The result is expanded again,
+recursively.
+
+```scheme
+(define-macro (twice x) `(+ ,x ,x))
+(define-macro (my-when test . body) `(if ,test (begin ,@body)))
+
+(poke 1536 (twice 5))       ; 10
+(my-when 1 (poke 1537 7))   ; 7
+```
+
+Rules:
+
+- `define-macro` is top-level only and must appear before its first use.
+- Macro expansion is unhygienic: generated identifiers can capture user names.
+- A macro body may use the host Scheme; it is not restricted to the compiled
+  subset.
+- `quote` data is not macro-expanded.
+- The expansion limit is 10,000 macro calls per program.
+
 ## Memory primitives
 
 ### Literal-base forms
@@ -313,7 +644,7 @@ Caveats:
 ```
 
 - `peek`/`poke` require a literal address `0..65535`.
-- `abyte`/`aset!` require a literal base `0..65535`; `index` is an 8-bit
+- `abyte`/`aset!` require a literal base `0..65535`; `index` is a byte
   expression. They use absolute indexed addressing.
 - `poke`/`aset!` do not bounds-check; writing outside a table corrupts memory.
 
@@ -325,7 +656,7 @@ Caveats:
 
 Computes `$8000 + row*40 + col` using the shared screen pointer in
 `$CF/$D0`. Rows 0..23 and columns 0..39 are valid; invalid coordinates are
-clipped (the write is ignored). `code` is an 8-bit expression.
+clipped (the write is ignored). `code` is a byte expression.
 
 ```scheme
 (screen-page! page)
@@ -342,7 +673,7 @@ Sets the high byte of the screen pointer and clears the low byte. Used by
 (mem-write page offset value)
 ```
 
-Builds the address `page*256 + offset` from two 8-bit expressions. `mem-read`
+Builds the address `page*256 + offset` from two byte expressions. `mem-read`
 is an expression and returns a byte; `mem-write` is a statement and its
 accumulator result is unspecified.
 
@@ -375,37 +706,59 @@ These are intended for library/DLI work and advanced code:
 | `(tax)` / `(tay)` / `(txa)` / `(tya)` | transfer registers |
 | `(sei)` / `(cli)` | disable/enable interrupts |
 | `(brk)` | breakpoint; enters the emulator monitor with `-bbrk` |
+| `(jsr address)` | call a literal 6502 address |
 | `(dli! handler)` | install a display-list interrupt handler |
 | `(rti)` | return from interrupt |
 
 `dli!` takes a procedure name; the handler must end with `rti`. See the
-[Atari Reference](atari.md) and the library's DLI examples.
+[Atari Reference](atari.md) and the library's DLI examples. `jsr` is an escape
+hatch for OS routines and hand-written assembly; it does not save or restore
+compiler frames.
+
+## Heap and static data
+
+Heap allocation is used by `cons`, `list`, `vector`, quoted lists, and float
+literals. The heap occupies `$7000-$7FFF` (4 KB). There is no garbage
+collector; allocations persist for the life of the program.
+
+- The heap pointer is a 16-bit value in `$1B0A/$1B0B`.
+- Allocation returns `0` when the heap would reach `$8000`.
+- When heap features are used, generated code must end below `$7000`; the
+  compiler checks this.
+- String and vector **literals** are emitted in the code segment, not the heap.
+- The heap is initialized at program start before top-level executable forms.
 
 ## Compiler model
 
 ### Zero page
 
 ```text
-$80-$83   expression temporaries
-$84-$CE   user globals, parameters, let arenas
-$CF/$D0   screen pointer
-$D1-$D3   closure runtime
+$80-$83     expression temporaries
+$84-$CE     user globals, byte/word parameters, let arenas
+$CF/$D0     screen pointer
+$D1-$D3     closure runtime
+$D4-$E5     Atari OS FP registers FR0/FR1 (float programs)
+$E6-$FF     OS FP workspace (float programs)
+$1B00-$1B0B word/heap scratch
 ```
 
 The compiler reports zero-page exhaustion as a compile-time error. The current
-game uses 204 of 206 available bytes.
+game uses 204 of 206 available bytes. Word variables and word procedures
+consume two bytes per binding/parameter.
 
 ### Entry and XEX
 
 Generated code is linked at `$2000`:
 
 1. a trampoline at `$2000` jumps over procedure bodies;
-2. procedure bodies follow;
-3. executable top-level forms run in source order;
-4. an `RTS` follows them;
-5. the XEX run address is `$2000`.
+2. runtime helpers (`%%alloc`, re-entrant wrappers) follow;
+3. procedure bodies follow;
+4. executable top-level forms run in source order;
+5. an `RTS` follows them;
+6. the XEX run address is `$2000`.
 
-The segment must end below `$8000`. The current game ends at `$6C2E`.
+The segment must end below `$8000`; heap-using programs must end below `$7000`.
+The current game ends at `$6C2E`.
 
 ### Optimization
 
@@ -416,7 +769,8 @@ reductions are applied during code selection:
 - immediate operands for constants;
 - shifts/masks for power-of-two `*`, `quotient`, `modulo`;
 - `screen!` pointer stores and clipping;
-- constant folding modulo 256.
+- constant folding modulo 256;
+- direct byte loads for word/string/vector literals.
 
 ## Diagnostics
 
@@ -427,48 +781,70 @@ The compiler reports:
 - invalid form shapes;
 - literal/address range errors;
 - duplicate labels, procedures, parameters;
-- unknown or invalid `set!` targets;
-- non-tail recursion;
+- unknown or invalid `set!`/`set-word!` targets;
+- byte/word representation mismatches;
 - first-class procedure limits;
 - zero-page exhaustion;
-- bank switches at/above `$4000`.
+- code/heap overlap;
+- bank switches at/above `$4000`;
+- malformed macros and macro-expansion loops.
 
 The build exits nonzero on the first failed program; fix the first error before
 reading later ones.
 
 ## Known limitations
 
-- No lists, strings, vectors, characters, floats, or user macros.
-- No general 16-bit arithmetic expressions.
-- No non-tail recursion.
-- Procedures are non-reentrant.
-- No garbage collection or shared by-reference closures.
+- Lists/vectors use 16-bit elements; there is no uniform boxed value type.
+- No garbage collector; heap allocations persist.
+- Heap is 4 KB and must coexist with code below `$7000`.
+- Strings are immutable; there is no `string-append`, `string-set!`, or
+  string-to-list conversion.
+- `string-length`/`string=?`/`vector-length` expose only the low length byte.
+- No bounds checks in `string-ref`, `vector-ref`, or `vector-set!`.
+- `vector-set!` on a static `#(...)` literal writes into the code segment.
+- Floats require the Atari OS FP ROM and are decimal, not IEEE binary floats.
+- `f->int` rounds; there is no overflow check.
+- Word procedures are not first-class values.
+- Macros are unhygienic and top-level only.
 - No exceptions or runtime error handling.
-- No relocatable code; XEX is linked at `$2000`.
-- Zero page and code space are finite and checked at build time.
+- No relocatable code; the XEX is linked at `$2000`.
+- The 6502 stack is 256 bytes; deep non-tail recursion can overflow.
+- Zero page, code space, and heap space are finite and checked at build time.
 
 ## Quick grammar
 
 ```text
 program   := form*
-form      := integer | symbol | (form*)
+form      := integer | flonum | character | string | vector | symbol | (form*)
 define    := (define name expr) | (define (name arg*) stmt*)
+           | (define-word name expr) | (define-word (name arg*) stmt*)
 stmt      := form
            | (if expr stmt [stmt])
            | (begin stmt*)
            | (while expr stmt*)
-           | (return expr)
+           | (return expr) | (return-word expr)
            | (label name) | (goto name)
            | (define ...) | (set! name expr)
-           | (let ((name expr)*) stmt*)
-           | (call name expr*)
+           | (define-word ...) | (set-word! name expr)
+           | (let ((name expr)*) stmt*) | (let-word ((name expr)*) stmt*)
+           | (call name expr*) | (return (call name expr*))
+           | (set-car! expr expr) | (set-cdr! expr expr)
+           | (vector-set! expr expr expr)
            | (screen! expr expr expr)
            | ...
-expr      := integer | symbol | (if expr expr [expr]) | (begin expr*)
+expr      := integer | flonum | character | string | vector | symbol
+           | (if expr expr [expr]) | (begin expr*)
            | (let ((name expr)*) expr*) | (call name expr*)
            | (funcall expr expr*) | (lambda (arg*) stmt*)
+           | (quote datum)
            | (+ expr expr) | ... | (peek addr) | (abyte base idx)
-           | (mem-read expr expr) | ...
+           | (w+ expr expr) | ... | (wlow expr) | (whigh expr)
+           | (cons expr expr) | (car expr) | (cdr expr)
+           | (vector expr*) | (vector-ref expr expr)
+           | (string-length expr) | (string-ref expr expr) | (string=? expr expr)
+           | (f+ expr expr) | ... | (int->f expr) | (f->int expr)
+           | (call-word name expr*) | (mem-read expr expr) | ...
+macro     := (define-macro (name arg*) body*)
 ```
 
 The braces are illustrative; the compiler validates exact arities.

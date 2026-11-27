@@ -68,7 +68,7 @@ If you change the compiler, also run `make test-mutation`.
 - Add a game probe for gameplay behavior.
 - Update the [Tetris Guide](docs/tetris.md) and controls in the README when
   behavior changes.
-- Respect the zero-page and `$8000` code budgets.
+- Respect the zero-page, `$8000` code, and `$7000` heap budgets.
 
 ### Documentation
 
@@ -109,7 +109,7 @@ convention is: hardware is the authority.
 - [ ] New behavior has a test and documentation.
 - [ ] The README/book/reference are consistent.
 - [ ] No build artifacts, temporary files, or `.DS_Store` are included.
-- [ ] The change respects zero page and the `$8000` limit.
+- [ ] The change respects zero page, the `$7000` heap base, and the `$8000` limit.
 
 ## License
 

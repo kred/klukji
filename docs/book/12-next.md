@@ -39,12 +39,12 @@ interaction.
 
 The compiler has clear extension points:
 
-- 16-bit arithmetic and comparisons;
-- lists/vectors with a small heap;
-- user macros;
-- a better closure environment (shared by-reference, perhaps with a simple
-  GC);
-- reentrant procedures with stack frames;
+- a garbage collector for the 4 KB heap;
+- string mutation/append and a richer string/vector library;
+- first-class word procedures;
+- binary/IEEE floats or a numeric tower on top of the explicit byte/word
+  representations;
+- a software stack larger than the 6502's 256-byte hardware stack;
 - a register allocator beyond the expression temporaries;
 - more structured optimizations (branch folding, call-argument staging
   reductions);

@@ -215,5 +215,5 @@ at 50 Hz and 0.8 s at 60 Hz.
 2. Change the title screen text `MUSIC ON` to `MUSIC OFF` by editing the
    `draw-char` calls in `draw-title` (look up the codes in the Library
    Reference).
-3. Run `make test` and read the last lines. You have just executed 31 small
+3. Run `make test` and read the last lines. You have just executed 47 small
    6502 programs without an Atari.

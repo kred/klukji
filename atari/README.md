@@ -61,8 +61,8 @@ The visible screen, font, display list, bank map, and PMG memory live above
 
 ```text
 compiler-tests.scm:        105 passed, 0 failed
-run_semantic_tests.py:      31 passed, 0 failed
+run_semantic_tests.py:      47 passed, 0 failed
 game probes:                26 passed, 0 failed
-hardware probes:            16 passed, 0 failed
+hardware probes:            19 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```

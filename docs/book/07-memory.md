@@ -16,6 +16,7 @@ The 6502 sees 64 KB, `$0000-$FFFF`. On an Atari XL/XE:
 - `$A000-$BFFF` is cartridge/OS area depending on the machine.
 - `$C000-$CFFF` may be RAM on expanded machines.
 - `$D000-$D7FF` is hardware (GTIA, ANTIC, POKEY, PIA).
+- `$D800-$DFFF` is the OS floating-point ROM.
 - `$E000-$FFFF` is the OS ROM.
 
 The project's exact map is in the [Atari Reference](../reference/atari.md).
@@ -26,11 +27,15 @@ $0800  board
 $0900  shape table
 $0A00  music
 $0B00  closure table
+$1B00  word/heap scratch
 $2000  code
+$7000  Klukji heap (when used)
 $8000  visible screen
 $8800  font
 $8C00  display list
 $9000  PMG
+$D4    OS float registers FR0/FR1
+$D800  OS floating-point ROM
 ```
 
 ## Literal addresses: `peek`, `poke`, `abyte`, `aset!`
@@ -67,6 +72,44 @@ still fixed, which is what makes the code small.
 It computes `$8000 + row*40 + col` with clipping. The screen pointer is shared
 through `$CF/$D0`, so double buffering can switch between `$8000` and `$8400`
 without changing every call site.
+
+## The heap and floating point
+
+Lists, `(vector ...)`, quoted lists, and float literals allocate from a 4 KB
+bump heap at `$7000-$7FFF`:
+
+```text
+$7000  first heap object
+$1B0A  heap pointer
+$8000  one past the last valid heap byte
+```
+
+`cons` and the other constructors call `%%alloc`. It returns the old heap
+pointer and advances by the requested size. If the new pointer would reach
+`$8000`, it returns `0`. There is no free and no garbage collector, so a
+long-running program must allocate carefully.
+
+Heap objects are tagged:
+
+```text
+0  cons     tag, car lo/hi, cdr lo/hi
+1  string   tag, length lo/hi, bytes
+2  vector   tag, length lo/hi, 16-bit elements
+3  float    tag, six-byte Atari FP value
+```
+
+String literals and `#(...)` literals are emitted in the code segment, not the
+heap. They are immutable. Use `(vector ...)` when you need `vector-set!`.
+
+Floats call the Atari OS decimal floating-point package. `FR0` is at
+`$D4-$D9`, `FR1` at `$E0-$E5`, and the routines are at `$D800-$DB28`. A float
+operation copies two heap floats into `FR0`/`FR1`, calls the ROM routine, and
+allocates a new heap float for the result. Float programs therefore require
+the Atari OS; the small semantic-test CPU does not have the FP ROM.
+
+When the compiler uses heap features, generated code must end below `$7000`.
+The linker checks this. The current Tetris build ends at `$6C2E` and does not
+use the heap.
 
 ## Computed addresses: `mem-read` and `mem-write`
 
@@ -115,14 +158,19 @@ Zero page is the fast 256-byte region at `$0000-$00FF`. The compiler reserves:
 | Range | Use |
 |---|---|
 | `$80-$83` | expression temporaries |
-| `$84-$CE` | user globals |
+| `$84-$CE` | user globals, byte/word parameters, let arenas |
 | `$CF/$D0` | screen pointer (high byte, low byte always 0) |
 | `$D1-$D3` | closure runtime (next id, pointer, argument block pointer) |
+| `$D4-$E5` | OS FP registers FR0/FR1 (float programs) |
+| `$E6-$FF` | OS FP workspace (float programs) |
 
 The exact user range is an allocation detail; the compiler reports how many
-bytes are used and fails if it runs out. The current game uses 204 of 206
-available bytes. Zero-page exhaustion is a real design constraint, not a
-theoretical one.
+bytes are used and fails if it runs out. Word variables and word parameters
+consume two bytes. The current game uses 204 of 206 available bytes.
+Zero-page exhaustion is a real design constraint, not a theoretical one.
+
+Word-expression scratch and the heap pointer live outside zero page at
+`$1B00-$1B0B`, just below the generated code.
 
 When you add a feature, prefer reusing a small set of scratch globals over
 declaring many new ones. The game uses `si`, `sj`, `bx`, `by`, and `t0`-`t7`

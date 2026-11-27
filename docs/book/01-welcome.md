@@ -37,15 +37,21 @@ game readable. A procedure call looks like a procedure call. A loop is a loop.
 A closure is a closure. There is no header file, no build system for the
 language itself, and no mystery about where a value lives.
 
-The trade-off is that this is **not** a general-purpose Scheme. There are no
-lists, strings, vectors, or floating-point numbers. Arithmetic is 8-bit and
-wraps modulo 256. Procedures cannot call themselves recursively unless the call
-is in tail position. Those restrictions are not accidents; they let the
-compiler produce compact 6502 code and clear diagnostics instead of a large,
-fragile runtime.
+The trade-off is that this is **not** a general-purpose Scheme. The base
+arithmetic is 8-bit and wraps modulo 256; 16-bit arithmetic is explicit
+(`w+`, `w-`, and friends). Lists, strings, vectors, characters, and floats
+exist, but they are low-level: a list or vector element is a 16-bit word, and
+a float is a pointer to an Atari OS decimal FP value. The heap is a fixed 4 KB
+bump area with no garbage collector.
+
+Recursion works, including non-tail recursion. Procedures in a recursion cycle
+save their zero-page frames around calls; recursive closures get a re-entrant
+wrapper. The 6502 stack is still only 256 bytes, so very deep recursion can
+overflow it.
 
 If you have used a modern Lisp or Scheme, think of this as a *portable idea*
-implemented for a machine with 64 KB and no operating-system heap.
+implemented for a machine with 64 KB, a tiny heap, and no operating-system
+heap.
 
 ## What you will build
 

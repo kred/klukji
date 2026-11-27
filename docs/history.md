@@ -12,7 +12,8 @@ seven pieces, a 7-bag, a HUD, and POKEY sound.
 
 Early constraints that still hold:
 
-- 8-bit unsigned values and modulo-256 arithmetic;
+- 8-bit unsigned values and modulo-256 arithmetic (explicit 16-bit words were
+  added later);
 - code linked at `$2000`, below the `$8000` screen;
 - zero page as a finite language resource;
 - a harness that runs generated 6502 in atari800 and reads POKEY registers.
@@ -25,7 +26,7 @@ and safety issues. The fixes included:
 - removing an unsafe raw-byte peephole optimizer;
 - private, graph-colored parameter slots;
 - argument staging and forward calls;
-- explicit rejection of non-tail recursion;
+- an explicit recursion analysis, later extended to preserve re-entrant frames;
 - zero-page allocation with diagnostics;
 - corrected bank switching for 130XE/RAMBO/Compy;
 - screen pointer preservation and clipping;
@@ -147,22 +148,32 @@ and reset `bagidx` to 0:
 
 ```text
 compiler-tests.scm:        105 passed, 0 failed
-run_semantic_tests.py:      31 passed, 0 failed
+run_semantic_tests.py:      47 passed, 0 failed
 game probes:                26 passed, 0 failed
-hardware probes:            16 passed, 0 failed
+hardware probes:            19 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 
 code:                       $2000-$6C2E, 19,503 bytes
 zero page:                  204 / 206 bytes
 ```
 
+The language expansion added explicit 16-bit words and word procedures,
+characters, user macros, lists/strings/vectors, Atari OS decimal floats,
+non-tail recursion, and re-entrant procedure frames. The Tetris build remains
+byte-for-byte identical to the previous release because it does not use the new
+runtime features.
+
 Known limits:
 
-- no lists/strings/vectors/floats/user macros;
-- no non-tail recursion;
-- non-reentrant procedures;
-- 12 args/captures per closure, 256 closure IDs, no GC;
-- fixed zero-page and `$8000` code budgets;
+- byte and word representations are explicit; no numeric tower;
+- collections use a 4 KB heap with no garbage collector;
+- strings are immutable; no `string-append`/`string-set!`;
+- floats require the Atari OS FP ROM and are decimal;
+- word procedures are not first-class;
+- macros are unhygienic and top-level only;
+- 12 args/captures per closure, 256 closure IDs;
+- the 6502 stack is 256 bytes, so deep non-tail recursion can overflow;
+- fixed zero-page, `$7000` heap, and `$8000` code budgets;
 - high score is session-only (no persistence).
 
 ## Design decisions worth keeping

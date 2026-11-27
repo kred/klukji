@@ -16,9 +16,10 @@ The CPU is a 6502-family processor. It has:
 - instructions that move bytes, add, subtract, compare, branch, and jump.
 
 The compiler emits 6502 instructions. You do not need to write them, but it
-helps to know that every Scheme value is one byte and every operation is
-8-bit. There is no hidden 16-bit integer type. A `+` that overflows wraps at
-256, just like the hardware.
+helps to know that byte values are one byte and byte operations are 8-bit.
+There is no automatic 16-bit promotion: a byte `+` that overflows wraps at 256,
+just like the hardware. General 16-bit values are explicit (`define-word`,
+`w+`, and friends) and use two bytes.
 
 The CPU does not know what a "screen" is. The custom chips do that work while
 the CPU runs your code.
@@ -120,7 +121,9 @@ The Atari has 64 KB of address space. The project uses it like this:
 | `$0A00-$0A9F` | music tables, sequencer, tone timers |
 | `$0AD0-$0AEF` | closure call id, argument block, saved pointer |
 | `$0B00-$1AFF` | 256-entry closure table |
-| `$2000-$7FFF` | generated code (must end before `$8000`) |
+| `$1B00-$1B0B` | word-expression and heap-pointer scratch |
+| `$2000-$6FFF` | generated code (must end before the heap) |
+| `$7000-$7FFF` | Klukji heap (when heap features are used) |
 | `$8000-$83BF` | visible screen memory |
 | `$8400-$87BF` | double-buffer draw page |
 | `$8800-$8BFF` | 1 KB custom character set |
@@ -129,10 +132,11 @@ The Atari has 64 KB of address space. The project uses it like this:
 | `$9000-$97FF` | player/missile graphics memory |
 
 The compiler's zero page is a hard budget. `$80-$83` are reserved for
-expression temporaries, `$84-$CE` are user globals, `$CF/$D0` hold the runtime
-screen pointer, and `$D1-$D3` are used by the closure runtime. The allocator
-stops with an error if user variables exceed the limit. The current game uses
-204 of 206 available zero-page bytes.
+expression temporaries, `$84-$CE` are user globals/parameters/let arenas,
+`$CF/$D0` hold the runtime screen pointer, and `$D1-$D3` are used by the
+closure runtime. Float programs also use the OS FP registers at `$D4-$E5` and
+workspace at `$E6-$FF`. The allocator stops with an error if user variables
+exceed the limit. The current game uses 204 of 206 available zero-page bytes.
 
 ## The screen and the character set
 

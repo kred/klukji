@@ -149,8 +149,7 @@ without growing the stack.
 
 ## A small dispatch example
 
-Because there are no vectors or lists, a dispatch table is usually a `cond` or
-a chain of comparisons:
+For a handful of operations, a `cond` is still the clearest dispatch table:
 
 ```scheme
 (define (apply-op op a b)
@@ -161,8 +160,11 @@ a chain of comparisons:
     (else (return 0))))
 ```
 
-If you need a dynamic table of procedures, use a byte array of closure IDs and
-`funcall` on the selected ID. Keep the table small and the IDs stable.
+If you need a dynamic table of procedures, a vector or list of closure IDs
+works; select an ID and `funcall` it. Keep the table small and the IDs stable.
+Recursive procedures used as values, and recursive closures that call
+themselves through `funcall`, receive a re-entrant wrapper that preserves
+their static frame.
 
 ## What you learned
 
@@ -170,6 +172,8 @@ If you need a dynamic table of procedures, use a byte array of closure IDs and
 - `lambda` is lifted to a hidden procedure; captures become extra parameters.
 - Captures are copied by value; mutable captures are written back on return.
 - The runtime has a 256-entry table and no garbage collector.
+- Recursive closures get a re-entrant wrapper so their captures and lets
+  survive the recursive call.
 - Closures are useful for callbacks and factories, not hot per-cell loops.
 
 ## Try it

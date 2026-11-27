@@ -60,11 +60,14 @@ Useful companions:
 ## A note on scope
 
 This is a book about a **specific, small implementation**, not about Scheme in
-general. The compiler supports integers, procedures, lexical `let`, tail calls,
-first-class functions, closures, and direct memory access. It does not support
-lists, strings, floating-point numbers, vectors, user-defined macros, or
-non-tail recursion. Those limits are deliberate: they keep the generated 6502
-code understandable and the compiler small enough to study.
+general. The compiler supports byte values, explicit 16-bit words, procedures,
+lexical `let`, tail and non-tail recursion, first-class functions, closures,
+lists, strings, vectors, characters, Atari OS floats, user macros, and direct
+memory access.
 
-Whenever a limit matters, the book says so plainly and points to the exact
-reference section.
+The implementation deliberately keeps representations explicit. Bytes and
+words are separate; collections and floats are 16-bit pointers; the heap is a
+fixed 4 KB bump area with no garbage collector. Those limits keep the generated
+6502 code understandable and the compiler small enough to study. Whenever a
+limit matters, the book says so plainly and points to the exact reference
+section.

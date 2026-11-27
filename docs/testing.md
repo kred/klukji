@@ -24,9 +24,9 @@ Requirements:
 
 ```text
 compiler-tests.scm:        105 passed, 0 failed
-run_semantic_tests.py:      31 passed, 0 failed
+run_semantic_tests.py:      47 passed, 0 failed
 game probes:                26 passed, 0 failed
-hardware probes:            16 passed, 0 failed
+hardware probes:            19 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```
 
@@ -45,6 +45,9 @@ programs, compiles them, and checks bytes/behavior. It covers:
 - constant-operand arithmetic/comparisons;
 - power-of-two quotient/modulo;
 - lambdas, closures, funcall, tail calls;
+- word expressions, word procedures, and re-entrant frames;
+- user macros and quoted data;
+- lists, strings, vectors, characters, and floats;
 - `mem-read`/`mem-write`;
 - bank encodings for all models;
 - XEX framing/run address.
@@ -58,14 +61,17 @@ cd atari
 
 ## Semantic tests
 
-`atari/tests/run_semantic_tests.py` compiles 31 programs and executes them with
+`atari/tests/run_semantic_tests.py` compiles 47 programs and executes them with
 `emu6502.py`, a small 6502 interpreter. It checks arithmetic, comparisons,
 loops, procedures, nested calls, `let`, `or`, division, memory, `screen!`,
-closures, tail recursion, runtime page/offset memory, entry initialization,
-forward calls, and bank switching.
+closures, tail and non-tail recursion, re-entrant closures, runtime
+page/offset memory, entry initialization, forward calls, bank switching,
+characters, user macros, words/word procedures, lists, strings, vectors, and
+quoted data.
 
-The interpreter is not an Atari: it does not emulate ANTIC/GTIA/POKEY. It is a
-CPU/memory oracle for language semantics.
+The interpreter is not an Atari: it does not emulate ANTIC/GTIA/POKEY or the
+OS floating-point ROM. It is a CPU/memory oracle for language semantics. Float
+tests therefore live in the atari800 probe suite.
 
 Run:
 
@@ -122,12 +128,15 @@ checks registers, memory, and POKEY behavior. It covers:
 
 ```text
 pokey-tone, pokey-16bit, video-registers, input-idle, buffer-api, pm-api,
-bank-alloc, scroll-api, font-pages, font-blocks, font-logo, bank-api, dli,
-envelope, pm-collision, scroll-monitor
+bank-alloc, scroll-api, font-pages, font-blocks, font-logo, floats,
+float-compare, float-int, bank-api, dli, envelope, pm-collision,
+scroll-monitor
 ```
 
 `scroll-monitor` uses the atari800 monitor because HSCROL/VSCROL are
-write-only; the other probes use the POKEY result channel.
+write-only; the other probes use the POKEY result channel. `floats`,
+`float-compare`, and `float-int` exercise the Atari OS FP package and the
+Klukji float heap objects.
 
 ## Mutation tests
 
@@ -220,9 +229,11 @@ The expected list is compared against the last 8 bytes.
 
 ## What is not covered
 
-- Non-tail recursion is rejected, so it is not executed.
+- Heap exhaustion and very deep non-tail recursion (the 6502 stack is only
+  256 bytes).
+- Garbage collection, because there is no collector.
 - Malformed forms outside the negative-test corpus.
-- Timing/interrupt races.
+- Timing/interrupt races and re-entrancy from an interrupt handler.
 - Full-frame input playback and visual regression.
 - Real hardware; atari800 is the reference.
 

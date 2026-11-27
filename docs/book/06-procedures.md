@@ -1,8 +1,8 @@
 # 6. Procedures, the stack, and tail calls
 
 Procedures are where a high-level language meets the 6502. This chapter
-explains what the compiler does with a call, why some kinds of recursion are
-rejected, and how to write loops that use constant stack space.
+explains what the compiler does with a call, how it preserves frames for
+non-tail recursion, and how tail calls keep stack depth constant.
 
 ## A call in Scheme
 
@@ -40,39 +40,36 @@ The parameter slots are not on the stack. They are fixed zero-page addresses,
 chosen by a graph-coloring pass. Two procedures can share a slot if they can
 never be active at the same time. Globals and parameters never share slots.
 
-This is why procedures are **non-reentrant**: if a procedure is active again
-before the first invocation returns, the second invocation would overwrite the
-first one's parameters. The compiler rejects non-tail recursion so this cannot
-happen accidentally.
+Fixed slots alone would make procedures **non-reentrant**: if a procedure were
+active again before the first invocation returned, the second invocation would
+overwrite the first one's parameters. The compiler prevents that by analyzing
+the call graph. Procedures in a recursion cycle get a protected frame: around a
+call that might re-enter them, the caller pushes the target's parameter and
+`let` slots on the 6502 stack, performs the call, and restores the slots.
 
-## Why non-tail recursion is rejected
+## Non-tail recursion
 
-This is accepted:
-
-```scheme
-(define (countdown n)
-  (if (zero? n)
-      (return 0)
-      (return (call countdown (- n 1)))))
-```
-
-This is rejected:
+Non-tail recursion now works:
 
 ```scheme
 (define (factorial n)
   (if (zero? n)
       (return 1)
-      (* n (call factorial (- n 1)))))
+      (return (* n (call factorial (- n 1))))))
 ```
 
-In the second version, the call to `factorial` must return before the
-multiplication can finish. That requires a new frame — or, in this compiler,
-would overwrite `n` and the return address. Rejecting it is safer than
-generating code that mysteriously fails.
+The recursive call is not in tail position: the multiplication must wait for
+the result. The compiler saves the current `n` and any `let` slots, so the
+older activation survives. When the inner call returns, the saved values are
+restored.
 
 The rule is about the call graph, not just direct self-calls. If `a` calls `b`
-and `b` calls `a`, and either call is not in tail position, the compiler
-rejects the cycle.
+and `b` calls `a`, and the cycle contains a non-tail call, the compiler
+protects the frames around the calls that can re-enter them.
+
+The 6502 hardware stack is only 256 bytes. Each protected activation costs
+several bytes, so very deep non-tail recursion can overflow the stack. The
+compiler does not insert a depth check.
 
 ## Tail calls
 
@@ -115,6 +112,10 @@ The game uses this for its state machine: `title-loop`, `game-loop`,
 `over-loop`, and `over-wait` are zero-argument procedures connected by tail
 calls. The 6502 stack does not grow when the game changes state.
 
+One caveat: a tail call inside a cycle that also contains a non-tail call is
+compiled as a normal call followed by `RTS`, because the older activation must
+still be restored. Tail-only cycles keep the constant-space `JMP` path.
+
 ### What counts as a tail call?
 
 Only a call that is the direct argument of `return`:
@@ -140,7 +141,7 @@ you can call a procedure defined later:
 ```
 
 The pre-scan also builds the call graph used for parameter slot coloring and
-for rejecting non-tail recursion. This is why source order is a matter of
+for the recursion/frame analysis. This is why source order is a matter of
 readability, not dependency order.
 
 ## `let` and the arena
@@ -206,9 +207,11 @@ screens.
 ## What you learned
 
 - Arguments are staged on the stack and copied into fixed parameter slots.
-- Procedures are non-reentrant; non-tail recursion is rejected.
-- `(return (call ...))` compiles to a jump and keeps stack depth constant.
-- Tail calls can form self or mutual recursion cycles.
+- Procedures in a recursion cycle save and restore their frames, so non-tail
+  recursion and re-entrancy work.
+- `(return (call ...))` compiles to a jump when the target is not recursively
+  live, keeping stack depth constant.
+- Tail-only cycles can form self or mutual loops with constant stack.
 - `let` bindings live in a per-procedure zero-page arena.
 - The game's state machine is built from zero-argument tail-called loops.
 

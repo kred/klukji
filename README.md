@@ -6,8 +6,11 @@
 
 Klukji is a self-contained 8-bit development stack:
 
-- **A Scheme → 6502 compiler** written in CHICKEN Scheme. It targets a deliberately
-  small, readable subset of Scheme and emits ordinary Atari executable files.
+- **A Scheme → 6502 compiler** written in CHICKEN Scheme. It targets a
+  deliberately readable subset and emits ordinary Atari executable files.
+- **A practical teaching language**: byte and 16-bit word arithmetic, lists,
+  strings, vectors, characters, Atari OS floats, user macros, non-tail
+  recursion, and re-entrant procedures.
 - **A hardware library** for ANTIC/GTIA/POKEY: video, fonts, colors, timing,
   keyboard and joystick input, POKEY sound, player/missile graphics, and
   bank-switched memory.
@@ -18,9 +21,24 @@ Klukji is a self-contained 8-bit development stack:
 - **A book and a reference manual** that explain the machine, the language,
   the library, the compiler, and the game from first principles.
 
-The compiler is intentionally not a full Scheme implementation. It produces
-understandable 6502 code and explicit diagnostics, and it is small enough to
-read in an afternoon.
+The compiler is still not a full Scheme implementation. The additions are
+deliberately explicit: bytes and words are separate representations, and the
+heap is small and fixed. It produces understandable 6502 code and explicit
+diagnostics.
+
+## Language highlights
+
+- Byte arithmetic is modulo 256; `w+`, `w-`, `w*`, `w/`, and friends provide
+  general 16-bit expressions and word procedures.
+- Lists use `cons`/`car`/`cdr`/`list` and quoted lists; strings and vectors
+  have length/access/mutation forms; characters have conversion and case
+  predicates; floats use the Atari OS decimal FP package.
+- Non-tail recursion and mutual recursion are supported. Procedures in a
+  recursion cycle save their zero-page frames, and recursive closures receive
+  re-entrant wrappers.
+- `define-macro` adds compile-time macros evaluated in the host Scheme.
+- Heap objects live at `$7000-$7FFF`; there is no garbage collector, so the
+  heap is deliberately small and fixed.
 
 ## Quick start
 
@@ -99,8 +117,8 @@ clear) so they never cut the music.
 ## Verification
 
 ```sh
-make test              # 105 compiler tests + 31 executable 6502 semantics
-make test-emulator     # 26 game probes + 16 hardware probes in atari800
+make test              # 105 compiler tests + 47 executable 6502 semantics
+make test-emulator     # 26 game probes + 19 hardware probes in atari800
 make test-mutation     # compiler mutation suite
 ```
 
@@ -108,28 +126,43 @@ Current results:
 
 ```text
 compiler-tests.scm:        105 passed, 0 failed
-run_semantic_tests.py:      31 passed, 0 failed
+run_semantic_tests.py:      47 passed, 0 failed
 game probes:                26 passed, 0 failed
-hardware probes:            16 passed, 0 failed
+hardware probes:            19 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```
 
 The emulator suites require `atari800` on `PATH`; the compiler and semantic
-suites do not. The current build is code `$2000-$6C2E` (19,503 bytes) with
-204 of 206 zero-page bytes used.
+suites do not. Float tests run under atari800 because they call the Atari OS
+floating-point ROM. The current game build is code `$2000-$6C2E` (19,503
+bytes) with 204 of 206 zero-page bytes used.
 
 ## Scope and limits
 
 This is a teaching-oriented compiler for the Atari 8-bit, not a portable
 Scheme. The important limits are:
 
-- 8-bit unsigned arithmetic, modulo 256. No negative numbers or general
-  16-bit expressions.
-- Procedures are non-reentrant. Non-tail recursion is rejected; all-tail
-  recursion cycles (including mutual recursion) are supported.
-- First-class functions are 8-bit closure IDs. Closures capture by value;
-  mutable captures are written back on return. Up to 12 arguments/captures,
-  no garbage collector, no shared by-reference environments.
+- Byte arithmetic is unsigned and modulo 256. 16-bit arithmetic is explicit
+  (`w+`, `w-`, `w*`, `w/`, `wmod`, bit operations, `wbytes`) and uses word
+  variables/procedures; it is not a transparent polymorphic numeric tower.
+- Lists, strings, vectors, and floats are pointers. There is no uniform boxed
+  value type and no runtime type check; passing the wrong representation is
+  undefined behavior.
+- The heap is 4 KB at `$7000-$7FFF` and has no garbage collector. Heap-using
+  programs must end below `$7000`. Lists/vectors use 16-bit elements.
+- Strings are immutable. There is no `string-append`, `string-set!`, or
+  string-to-list conversion. `string-length`, `string=?`, and
+  `vector-length` expose only the low length byte.
+- Floats use the Atari OS decimal floating-point package, not IEEE binary
+  floats. `f->int` rounds to nearest and does not check overflow.
+- Word procedures are not first-class values. Byte procedures can be used as
+  values; closures capture by value, with mutable captures written back on a
+  normal return. Up to 12 arguments/captures and 256 closure IDs.
+- Recursion and re-entrancy are supported by saving zero-page frames. The
+  6502 stack is only 256 bytes, so very deep non-tail recursion can overflow.
+  Tail-only cycles remain constant-space; tail calls in other cycles become
+  normal calls.
+- Macros are unhygienic, top-level only, and must be defined before use.
 - `peek`, `poke`, `abyte`, `aset!`, and `screen!` use literal bases.
   `mem-read`/`mem-write` accept computed page/offset pairs.
 - Zero page is a finite resource: 206 bytes, with 204 used by the current

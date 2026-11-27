@@ -8,9 +8,9 @@ expires. This project uses several layers of tests so you do not have to guess.
 
 ```text
 compiler-tests.scm       byte-level and negative tests
-run_semantic_tests.py    31 tiny programs executed by a 6502 interpreter
+run_semantic_tests.py    47 tiny programs executed by a 6502 interpreter
 run_game_tests.py        26 game probes in atari800
-run_hw_tests.py          16 hardware probes in atari800
+run_hw_tests.py          19 hardware probes in atari800
 run_mutation_tests.py    deliberate compiler mutations
 ```
 
@@ -39,9 +39,9 @@ Current results:
 
 ```text
 compiler-tests.scm:        105 passed, 0 failed
-run_semantic_tests.py:      31 passed, 0 failed
+run_semantic_tests.py:      47 passed, 0 failed
 game probes:                26 passed, 0 failed
-hardware probes:            16 passed, 0 failed
+hardware probes:            19 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```
 
@@ -96,14 +96,14 @@ atari800 monitor to inspect the write-only scroll registers.
 
 ## The 6502 interpreter
 
-`run_semantic_tests.py` compiles 31 programs and runs them with `emu6502.py`, a
+`run_semantic_tests.py` compiles 47 programs and runs them with `emu6502.py`, a
 small 6502 interpreter. This catches semantic errors that byte-level tests
 cannot: wrong branch conditions, bad stack order, incorrect indexed addressing,
-and so on.
+re-entrancy frame loss, and so on.
 
-The interpreter is not a full Atari. It does not emulate ANTIC, GTIA, or POKEY;
-the emulator probes cover those. It is good enough for pure CPU and memory
-semantics.
+The interpreter is not a full Atari. It does not emulate ANTIC, GTIA, POKEY, or
+the OS floating-point ROM; the emulator probes cover those. Float programs are
+tested in `run_hw_tests.py` under atari800.
 
 ## Mutation testing
 
