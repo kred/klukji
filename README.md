@@ -118,7 +118,7 @@ clear) so they never cut the music.
 
 ```sh
 make test              # 105 compiler tests + 47 executable 6502 semantics
-make test-emulator     # 26 game probes + 19 hardware probes in atari800
+make test-emulator     # 27 game probes + 19 hardware probes in atari800
 make test-mutation     # compiler mutation suite
 ```
 
@@ -127,7 +127,7 @@ Current results:
 ```text
 compiler-tests.scm:        105 passed, 0 failed
 run_semantic_tests.py:      47 passed, 0 failed
-game probes:                26 passed, 0 failed
+game probes:                27 passed, 0 failed
 hardware probes:            19 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```

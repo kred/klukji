@@ -25,7 +25,7 @@ Requirements:
 ```text
 compiler-tests.scm:        105 passed, 0 failed
 run_semantic_tests.py:      47 passed, 0 failed
-game probes:                26 passed, 0 failed
+game probes:                27 passed, 0 failed
 hardware probes:            19 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```
@@ -92,10 +92,10 @@ Current game probes:
 
 ```text
 bounds, clear-two, gravity-curve, gravity-frames, level-up, soft-drop-hold,
-well-mask, next-preview, hard-drop, keyboard-map, ghost-state, hold-state,
-pause-state, bag-permutation, rotation-kicks, edge-reach, shape-sanity,
-hud-labels, board-layout, block-bevel, music-state, tone-sfx, title-layout,
-hard-drop-clean, lock-slide, title-prompts
+well-mask, next-preview, hard-drop, hard-drop-after-move, keyboard-map,
+ghost-state, hold-state, pause-state, bag-permutation, rotation-kicks,
+edge-reach, shape-sanity, hud-labels, board-layout, block-bevel, music-state,
+tone-sfx, title-layout, hard-drop-clean, lock-slide, title-prompts
 ```
 
 Highlights:
@@ -103,6 +103,8 @@ Highlights:
 - `gravity-curve` checks the NES table values.
 - `gravity-frames` checks that `py` stays put for 47 updates and moves on the
   48th.
+- `hard-drop-after-move` checks that a same-frame move cannot leave stale
+  falling-piece cells after a hard drop.
 - `level-up` clears the tenth line and checks lines/level/gravity/score.
 - `soft-drop-hold` checks immediate first drop and every-other-frame repeat.
 - `well-mask` checks the PMG mask: `SDMCTL=58`, `GPRIOR=4`, raw data

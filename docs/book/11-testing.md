@@ -9,7 +9,7 @@ expires. This project uses several layers of tests so you do not have to guess.
 ```text
 compiler-tests.scm       byte-level and negative tests
 run_semantic_tests.py    47 tiny programs executed by a 6502 interpreter
-run_game_tests.py        26 game probes in atari800
+run_game_tests.py        27 game probes in atari800
 run_hw_tests.py          19 hardware probes in atari800
 run_mutation_tests.py    deliberate compiler mutations
 ```
@@ -40,7 +40,7 @@ Current results:
 ```text
 compiler-tests.scm:        105 passed, 0 failed
 run_semantic_tests.py:      47 passed, 0 failed
-game probes:                26 passed, 0 failed
+game probes:                27 passed, 0 failed
 hardware probes:            19 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```

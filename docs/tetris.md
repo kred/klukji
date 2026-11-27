@@ -149,8 +149,10 @@ piece locks after 8 frames; horizontal movement resets the timer.
 
 - Soft drop moves one row immediately, then one row every other frame while
   down is held. It does not lock directly.
-- Hard drop erases the piece at its old cells, moves to the lowest legal row,
-  and calls `lock-piece`.
+- Hard drop erases the piece at its old **screen** cells (`opt/opx/...`), moves
+  to the lowest legal row, and calls `lock-piece`. Using the old screen state
+  matters when a move or rotation happens earlier in the same frame; the
+  logical position has already changed, but the screen has not.
 - Rotation tries the current position, then kicks left/right by 1, 2, 3
   columns and up by 1, 2, 3 rows. This is a simple but effective kick set.
 - Hold swaps the current piece with the held piece once per spawn; the hold

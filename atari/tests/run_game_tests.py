@@ -123,6 +123,23 @@ CASES = {
  (poke 53763 (abyte 2048 195))
  (label DONE) (goto DONE))
 ''', [1, 1, 1, 1]),
+ "hard-drop-after-move": ('''
+ (label START)
+ (call init-shapes)
+ (call init-bag)
+ (call clear-board)
+ (set! pt 0) (set! px 4) (set! py 5) (set! prot 0)
+ (set! t6 255)
+ (call draw-piece-at pt prot px py 3)
+ (call set-old-piece)
+ ;; Simulate a left move earlier in the same frame: the screen still shows the
+ ;; piece at px=4. hard-drop must erase the screen position, not px=0.
+ (set! px 0)
+ (call hard-drop)
+ ;; O piece at px=4, py=5 occupies board (4,5); screen row 7, col 19.
+ (poke 53760 (abyte 33280 43))
+ (label DONE) (goto DONE))
+''', [0]),
  "keyboard-map": ('''
  (label START)
  (set! joy 15) (set! fire 0)

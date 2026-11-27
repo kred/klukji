@@ -134,8 +134,11 @@ seventh piece and checks this invariant.
 
 ## Hard drop, line clear, scoring
 
-Hard drop erases the piece at its old screen position, moves `py` to the
-lowest legal row, and calls `lock-piece`. `lock-piece`:
+Hard drop erases the piece at its old **screen** position (`opt/opx/...`), not
+the post-input logical position, moves `py` to the lowest legal row, and calls
+`lock-piece`. The distinction matters when a move or rotation happens earlier
+in the same frame; using the new position would leave the old green cells on
+screen. `lock-piece`:
 
 1. erases the ghost;
 2. writes the four cells into the board;

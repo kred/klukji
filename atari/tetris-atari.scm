@@ -556,9 +556,10 @@
 
  (define (hard-drop)
    (call sfx-drop)
-   ;; Remove the piece from its old screen position before teleporting it;
-   ;; lock-piece only repaints the landing cells.
-   (call erase-piece-at pt prot px py)
+   ;; Input may have moved or rotated the piece earlier in this same frame.
+   ;; The screen still shows opt/oprot/opx/opy, so erase that position, not
+   ;; the new logical position. lock-piece repaints the landing cells.
+   (call erase-piece-at opt oprot opx opy)
    (while (and (< py 19)
                (not (zero? (call can-place? px (1+ py) pt prot))))
      (set! py (1+ py)))

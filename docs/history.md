@@ -149,7 +149,7 @@ and reset `bagidx` to 0:
 ```text
 compiler-tests.scm:        105 passed, 0 failed
 run_semantic_tests.py:      47 passed, 0 failed
-game probes:                26 passed, 0 failed
+game probes:                27 passed, 0 failed
 hardware probes:            19 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 
@@ -159,9 +159,13 @@ zero page:                  204 / 206 bytes
 
 The language expansion added explicit 16-bit words and word procedures,
 characters, user macros, lists/strings/vectors, Atari OS decimal floats,
-non-tail recursion, and re-entrant procedure frames. The Tetris build remains
-byte-for-byte identical to the previous release because it does not use the new
-runtime features.
+non-tail recursion, and re-entrant procedure frames.
+
+A rendering fix followed: hard drop now erases the piece at the old **screen**
+state (`opt/opx/...`), not at the logical position after a same-frame move or
+rotation. The old code could leave stale falling-piece cells in the playfield
+when hard drop followed a move. The `hard-drop-after-move` game probe covers
+this case.
 
 Known limits:
 
