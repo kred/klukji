@@ -23,10 +23,10 @@ Requirements:
 ## Current results
 
 ```text
-compiler-tests.scm:        129 passed, 0 failed
-run_semantic_tests.py:      47 passed, 0 failed
-game probes:                27 passed, 0 failed
-hardware probes:            25 passed, 0 failed
+compiler-tests.scm:        140 passed, 0 failed
+run_semantic_tests.py:      50 passed, 0 failed
+game probes:                30 passed, 0 failed
+hardware probes:            28 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```
 
@@ -96,9 +96,10 @@ Current game probes:
 ```text
 bounds, clear-two, gravity-curve, gravity-frames, level-up, soft-drop-hold,
 well-mask, next-preview, hard-drop, hard-drop-after-move, keyboard-map,
-ghost-state, hold-state, pause-state, bag-permutation, rotation-kicks,
-edge-reach, shape-sanity, hud-labels, board-layout, block-bevel, music-state,
-tone-sfx, title-layout, hard-drop-clean, lock-slide, title-prompts
+ghost-state, ghost-landing, hold-state, pause-state, bag-permutation,
+rotation-kicks, edge-reach, shape-sanity, hud-labels, board-layout,
+block-bevel, lock-bevel, counter-saturate, music-state, tone-sfx,
+title-layout, hard-drop-clean, lock-slide, title-prompts
 ```
 
 Highlights:
@@ -115,6 +116,12 @@ Highlights:
 - `next-preview` forces the seventh piece and checks `[0,6,1]`.
 - `hard-drop-clean` checks old screen cells and the exposed/covered landing
   codes.
+- `ghost-landing` checks that the landing-frame ghost erase cannot hide the
+  falling piece.
+- `lock-bevel` checks that a newly covered cell loses its cyan cap.
+- `counter-saturate` checks score/lines saturation at the 8-bit cap.
+- `tone-sfx` checks that effects are refused before the sequencer is installed
+  and recorded after it is.
 - `title-layout` checks the 5×7 wordmark, the R's leg, and the sparkles.
 
 Run:
@@ -133,22 +140,24 @@ checks registers, memory, and POKEY behavior. It covers:
 
 ```text
 pokey-tone, pokey-16bit, video-registers, input-idle, buffer-api, pm-api,
-bank-alloc, scroll-api, font-pages, font-blocks, font-logo, floats,
-float-compare, float-int, bank-api, dli, envelope, pm-collision,
-scroll-monitor, display-list, music-irq, dli-music, music-wide,
-init-video-list, all-modes
+bank-alloc, scroll-api, display-list-dli, display-list-guard, font-pages,
+font-blocks, font-logo, floats, float-compare, float-int, bank-api, dli,
+envelope, pm-collision, scroll-monitor, display-list, music-irq, dli-music,
+music-wide, music-pitch, init-video-list, all-modes
 ```
 
 `scroll-monitor` and `display-list` use the atari800 monitor because HSCROL/
 VSCROL and display-list memory are easier to inspect directly. `music-irq`
-checks that notes, volumes, percussion, the 117 Hz timer, and `AUDCTL` keep
+checks that notes, volumes, percussion, the 123 Hz timer, and `AUDCTL` keep
 changing while mainline spins. `dli-music` checks that a DLI and the POKEY
-timer IRQ coexist. `music-wide` checks the 16-bit paired bass. `init-video-list` checks the
-default 24-blank + 24 mode-4 + JVB list, and `all-modes` checks one line of
-every mode 2-15. The other probes use the POKEY result
-channel. `floats`,
-`float-compare`, and `float-int` exercise the Atari OS FP package and the
-Klukji float heap objects.
+timer IRQ coexist. `music-wide` checks the 16-bit paired bass. `music-pitch`
+checks exact 15.7 kHz note divisors and compile-time semitone transpose.
+`init-video-list` checks the default 24-blank + 24 mode-4 + JVB list;
+`all-modes` checks one line of every mode 2-15; `display-list-dli` checks the
+LMS+DLI bit combination; `display-list-guard` checks 4K-crossing rejection,
+boundary LMS insertion, and JVB room. The other probes use the POKEY result
+channel. `floats`, `float-compare`, and `float-int` exercise the Atari OS FP
+package and the Klukji float heap objects.
 
 ## Mutation tests
 

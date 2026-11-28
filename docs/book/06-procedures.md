@@ -30,11 +30,10 @@ frames, it needs a convention.
 The compiler uses a simple, fast convention:
 
 1. Arguments are evaluated left to right and pushed on the 6502 stack.
-2. The caller executes `JSR` to the procedure.
-3. The procedure copies the staged arguments into its **parameter slots** in
-   zero page.
-4. The body runs, reading parameters from those fixed slots.
-5. `return` produces a value in `A` and executes `RTS`.
+2. The caller pops the staged values into the callee's **parameter slots** in
+   zero page, then executes `JSR`.
+3. The body runs, reading parameters from those fixed slots.
+4. `return` produces a value in `A` and executes `RTS`.
 
 The parameter slots are not on the stack. They are fixed zero-page addresses,
 chosen by a graph-coloring pass. Two procedures can share a slot if they can
@@ -179,8 +178,7 @@ hot paths are written to use a small shared scratch set (`si`, `sj`, `bx`,
 
 They are useful in generated code and in small state machines, but they bypass
 the structure of procedures. Avoid jumping into or out of a procedure body.
-The game uses `goto` only inside the top-level entry and a few tightly scoped
-loops.
+The game uses no `goto`; its `START` label only marks the executable entry.
 
 ## A practical example: a state machine
 

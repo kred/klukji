@@ -31,21 +31,27 @@ and design reference. The [book](book/10-tetris.md) has the gentler version.
 |---|---|
 | `$0800-$08C7` | board, 200 bytes |
 | `$08D0-$08D6` | seven-bag |
+| `$08DA-$08DC` | keyboard scan/repeat state |
 | `$08DE-$08E1` | pause/last key/repaint/soft-drop state |
 | `$0900-$0937` | shape table, 56 bytes |
-| `$0940-$09FF` | sequencer note table, voices, display builder, effects |
+| `$0940-$094F` | sequencer note table |
+| `$0950-$096F` | voice records |
+| `$0970-$097F` | sequencer globals and saved vector |
+| `$0980-$098F` | display-list builder state |
+| `$0990-$099F` | effect overlay and IRQ scratch |
 | `$0A00-$0ACF` | packed music score (208 bytes) |
 | `$0AD0-$0AEF` | closure call state |
 | `$0B00-$1AFF` | closure table |
-| `$2000-$68DE` | code |
+| `$2000-$6CAC` | code |
 | `$8000-$83BF` | screen |
 | `$8400-$87BF` | draw buffer |
 | `$8800-$8BFF` | font |
-| `$8C00-$8CFF` | display-list area (32 bytes used) |
+| `$8C00-$8CFF` | display-list area (32 bytes used, 255 max) |
 | `$9000-$97FF` | PMG |
 
-The final image is 18,655 bytes (`$2000-$68DE`) and uses 203 of 206 zero-page
-bytes. The compiler's whole-program dead procedure elimination drops unused
+The generated code is 19,629 bytes (`$2000-$6CAC`); the `.xex` file is
+19,641 bytes including its load header. The game uses 73 of 75 user zero-page
+bytes (`$84-$CC`; two free). The compiler's whole-program dead procedure elimination drops unused
 hardware-library routines, and its second pass relaxes long branches and
 applies local peepholes. The game source itself is unchanged by those passes.
 
@@ -160,7 +166,8 @@ piece locks after 8 frames; horizontal movement resets the timer.
   matters when a move or rotation happens earlier in the same frame; the
   logical position has already changed, but the screen has not.
 - Rotation tries the current position, then kicks left/right by 1, 2, 3
-  columns and up by 1, 2, 3 rows. This is a simple but effective kick set.
+  columns and up by 1, 2, 3 rows. This is a simple but effective kick set. A
+  failed rotation does not reset the lock timer; only a successful one does.
 - Hold swaps the current piece with the held piece once per spawn; the hold
   preview is code 8 (flat landed bevel).
 
@@ -170,16 +177,24 @@ piece locks after 8 frames; horizontal movement resets the timer.
 
 1. erases the ghost;
 2. writes the four cells into the board;
-3. calls `clear-lines`;
-4. scores/updates lines/level/high score;
-5. spawns the next piece;
-6. redraws the board only if a line cleared;
-7. redraws next/hold/piece/ghost.
+3. repaints the cells directly below them so a newly covered cell loses its
+   cyan cap;
+4. calls `clear-lines`;
+5. scores/updates lines/level/high score;
+6. spawns the next piece;
+7. redraws the whole board if a line cleared;
+8. redraws next/hold, then the ghost, then the falling piece.
 
 `clear-lines` scans bottom-up, compacts non-full rows, and returns the number
 removed. Score is 10/30/50/80 for 1/2/3/4 lines. `lines` and `score` are
-8-bit; the HUD shows three digits. There is no persistence of the high score
-across a cold start.
+8-bit and saturate at 255 instead of wrapping; `level` is `lines / 10`, so
+level 25 is the cap. The HUD shows three digits. There is no persistence of
+the high score across a cold start.
+
+The ghost is drawn before the piece so the piece wins when the ghost overlaps
+its lower row. `sync-piece` erases the old ghost and old piece before drawing
+the new pair. At the landing frame the ghost is suppressed, so the piece stays
+visible through the lock window.
 
 ## Rendering
 
@@ -227,13 +242,14 @@ packed three-voice score into `$0A00`:
 - voice 3: reserved for short effects.
 
 `init-title` calls `music-play`, which installs the POKEY timer-2 vector at
-`$0212` and enables a 117.19 Hz tick. The timer keeps the score running while
+`$0212` and enables a 122.65 Hz tick. The timer keeps the score running while
 the title, play, pause, and game-over loops do their own work. The handler
 saves A/X/Y and the compiler temporaries, so it can preempt any mainline
 procedure safely. It uses the timer vector rather than the DLI vector, so a
 DLI can coexist with music.
 
-Effects use `music-sfx!` and steal voice 3 for a few ticks:
+Effects use `music-sfx!` while music is playing and steal voice 3 for a few
+ticks:
 
 ```scheme
 (define (sfx-rotate) (call music-sfx! 89 2 10 8))
@@ -241,8 +257,10 @@ Effects use `music-sfx!` and steal voice 3 for a few ticks:
 (define (sfx-clear)  (call music-sfx! 84 6 10 11))
 ```
 
-The old `audio-tick` closure and the per-frame `music-tick`/`tone-tick` calls
-are gone. The score is not disturbed by a long line-clear or title animation.
+`music-sfx!` is ignored when the timer is not installed, so an effect cannot
+leave a stuck tone. The old `audio-tick` closure and the per-frame
+`music-tick`/`tone-tick` calls are gone. The score is not disturbed by a long
+line-clear or title animation.
 
 ## Title screen
 
@@ -264,7 +282,10 @@ The game uses tail-called zero-argument procedures:
 ```
 
 The 6502 stack stays flat across transitions. Pause is a flag checked inside
-`game-loop`, not a separate stack frame.
+`game-loop`, not a separate stack frame. `game-loop` checks `gameover` before
+input, after input, and after gravity, so a blocked spawn cannot be moved or
+paused for a frame. Space/Return restart on a fresh key edge; fire restarts on
+a fresh fire edge, and a held start key cannot immediately hard-drop.
 
 ## Tests
 
@@ -275,10 +296,12 @@ The game/probe suites cover:
 - gravity curve and frame threshold;
 - soft-drop cadence, hard drop, lock slide;
 - line clear, scoring, level-up;
-- ghost/hold/pause/state;
+- ghost/hold/pause/state, including landing-frame ghost erasure;
+- lock bevel propagation under a newly locked piece;
+- score/line saturation at the 8-bit cap;
 - PMG well alignment and priority;
 - title layout/R leg/sparkles;
-- sequencer/effect state and the packed score.
+- sequencer/effect state, pitch/transpose, and the packed score.
 
 Run:
 

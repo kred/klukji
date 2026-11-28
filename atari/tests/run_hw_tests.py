@@ -25,7 +25,7 @@ CASES = {
  (call sound-init)
  (call set-tone16! 0 52 18 7)
  (label DONE) (goto DONE))
-''', [52, 167, 18, 0, 0, 0, 0, 0]),
+''', [52, 167, 18, 0, 0, 0, 0, 0, 16]),
  "video-registers": ('''
 (
  (label START)
@@ -86,18 +86,65 @@ CASES = {
  (poke 53762 (call bank-alloc 1))
  (label DONE) (goto DONE))
 ''', [0, 1, 0, 0, 0, 0, 0, 0]),
+ "display-list-dli": ('''
+(
+ (label START)
+ (display-list
+   (screen-at 128 0)
+   (dli)
+   (mode-dli 4 1))
+ (poke 53760 (abyte 35840 0))
+ (poke 53761 (abyte 35840 1))
+ (poke 53762 (abyte 35840 2))
+ (poke 53763 (abyte 35840 3))
+ (poke 53764 (abyte 35840 4))
+ (poke 53765 (abyte 35840 5))
+ (label DONE) (goto DONE))
+''', [196, 0, 128, 65, 0, 140, 0, 0]),
+ "display-list-guard": ('''
+(
+ (label START)
+ ;; A 40-byte line at $8FF0 crosses a 4K boundary: reject the layout.
+ (call dl-reset!)
+ (call dl-screen-at! 143 240)
+ (call dl-mode! 15 1)
+ (poke 53760 (call dl-error?))
+ ;; A line starting exactly at $9000 needs an LMS.
+ (call dl-reset!)
+ (call dl-screen-at! 144 0)
+ (call dl-mode! 15 1)
+ (call dl-jvb!)
+ (poke 53761 (abyte 35840 0))
+ (poke 53762 (abyte 35840 1))
+ (poke 53763 (abyte 35840 2))
+ ;; Fill the list to offset 254; the JVB no longer fits.
+ (call dl-reset!)
+ (define i 0)
+ (while (< i 254)
+   (call dl-emit! 0)
+   (set! i (1+ i)))
+ (call dl-jvb!)
+ (poke 53764 (call dl-error?))
+ (poke 53765 (abyte 2432 0))
+ ;; 24 mode-5 rows are 384 scanlines, beyond the builder budget.
+ (call dl-reset!)
+ (call dl-mode! 5 24)
+ (poke 53766 (call dl-error?))
+ (poke 53767 0)
+ (label DONE) (goto DONE))
+''', [1, 79, 0, 144, 1, 254, 1, 0]),
  "scroll-api": ('''
 (
  (label START)
  (call init-video)
  (call set-hscroll! 4)
  (call set-vscroll! 2)
- (call set-chactl! 0)
- (poke 53760 (peek 35872))
- (poke 53761 (peek 35873))
- (poke 53762 (peek 35874))
+ (call set-chactl! 2)
+ (call set-chbase! 136)
+ (poke 53760 (peek 755))
+ (poke 53761 (peek 756))
  (label DONE) (goto DONE))
-''', [4, 2, 0, 0, 0, 0, 0, 0]),
+''', [2, 136, 0, 0, 0, 0, 0, 0]),
  "font-pages": ('''
 (
  (label START)
@@ -198,7 +245,10 @@ def run_case(name):
     except subprocess.TimeoutExpired:
         proc.kill()
     data = open(rec, "rb").read()
-    got = list(data[-9:-1]) if len(data) >= 9 else []
+    if len(expected) >= 9:
+        got = list(data[-9:]) if len(data) >= 9 else []
+    else:
+        got = list(data[-9:-1]) if len(data) >= 9 else []
     return got == expected, f"expected {expected}, got {got}"
 
 
@@ -528,7 +578,7 @@ def run_music_wide_case():
  (call music-wide! 1)
  (song
    (voice 2 (inst 10) (vol 10) (decay 0)
-     (a2 q) (e2 q) (loop)))
+     (a1 q) (e1 q) (loop)))
  (call music-play)
  (label LOOP) (goto LOOP))
 '''
@@ -560,9 +610,49 @@ def run_music_wide_case():
     ok = (any(r[2] == 127 for r in live)
           and any(r[8] & 8 for r in live)
           and max(highs) > 0
-          and bool(lows.intersection({31, 129}))
+          and {31, 127}.issubset(lows)
           and all(r[7] == 0 for r in live if r[4]))
     return ok, f"lows={sorted(lows)} highs={sorted(highs)}"
+
+
+def run_music_pitch_case():
+    # a4 -> a5 (trans +12) -> a3 (trans -12) must produce exact AUDF1
+    # values for the 15 kHz table, not raw packed-code offsets.
+    source = '''(
+ (label START)
+ (call music-init)
+ (song
+   (voice 0 (inst 10) (vol 12) (decay 0)
+     (a4 e) (trans 12) (a4 e) (trans -12) (a4 e) (loop)))
+ (call music-play)
+ (label LOOP) (goto LOOP))
+'''
+    scm = os.path.join(TMP, "pitch.scm")
+    xex = os.path.join(TMP, "pitch.xex")
+    rec = os.path.join(TMP, "pitch.dat")
+    open(scm, "w").write(source)
+    r = subprocess.run([BUILD, LIB, scm, xex], cwd=ATARI,
+                       capture_output=True, text=True)
+    if r.returncode:
+        return False, "build: " + r.stdout + r.stderr
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+    proc = subprocess.Popen([
+        "atari800", "-xl", "-nobasic", "-nosound", "-windowed",
+        "-pokeyrec", "-pokeyrec-interval", "10", "-pokeyrec-file", rec,
+        "-run", xex], cwd=ATARI, env=env,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(3)
+    proc.terminate()
+    try:
+        proc.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+    data = open(rec, "rb").read()
+    recs = [list(data[i:i+9]) for i in range(0, len(data) - 8, 9)]
+    live = [r for r in recs if any(r)]
+    notes = {r[0] for r in live}
+    ok = {17, 35, 71}.issubset(notes) and any(r[8] & 1 for r in live)
+    return ok, f"AUDF1 values={sorted(notes)}"
 
 
 def run_init_video_case():
@@ -666,6 +756,7 @@ def main():
                      ("music-irq", run_music_irq_case),
                      ("dli-music", run_dli_music_case),
                      ("music-wide", run_music_wide_case),
+                     ("music-pitch", run_music_pitch_case),
                      ("init-video-list", run_init_video_case),
                      ("all-modes", run_all_modes_case)):
         ok, detail = fn()
@@ -674,7 +765,7 @@ def main():
             failures += 1
     for f in os.listdir(TMP):
         os.remove(os.path.join(TMP, f))
-    print(f"---\\nhardware: {len(CASES)+11-failures} passed, {failures} failed")
+    print(f"---\\nhardware: {len(CASES)+12-failures} passed, {failures} failed")
     return 1 if failures else 0
 
 if __name__ == "__main__":

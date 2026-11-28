@@ -51,7 +51,8 @@ Arithmetic is modulo 256:
 ```
 
 There are no negative bytes. A 16-bit address can be written as a literal in
-`peek`, `poke`, `abyte`, `aset!`, and `screen!`.
+`peek`, `poke`, `abyte`, and `aset!`. `screen!` takes row, column, and code,
+not an address.
 
 General 16-bit values are a separate, explicit type. Use `define-word`,
 `let-word`, `set-word!`, and the `w`-prefixed operators:
@@ -197,8 +198,8 @@ condition is zero, the else-branch runs. If there is no else, nothing happens.
   (call move-left))
 ```
 
-Only `or` is explicitly variadic; write `and` with two arguments when in
-doubt.
+Both `and` and `or` are variadic. `(and)` is true and `(or)` is false; with
+arguments they short-circuit left to right.
 
 ## Loops
 
@@ -254,9 +255,9 @@ Call a procedure with `call`:
 have several `return` forms; the first one reached wins. Code after a `return`
 in the same branch is unreachable but the compiler does not complain.
 
-There is no implicit return value. If a procedure falls off its last form, the
-result is whatever the last expression produced, but explicit `return` is
-clearer and is the project style.
+There is an implicit return value: if a procedure falls off its last form, the
+result is whatever the last expression produced. Explicit `return` is clearer
+and is the project style.
 
 ### Forward calls
 

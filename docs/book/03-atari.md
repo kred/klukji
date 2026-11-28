@@ -106,7 +106,7 @@ The game uses an interrupt-driven sequencer:
 - API channel 2: bass;
 - API channel 3: short effects.
 
-The timer runs at 117.19 Hz and advances the score independently of the game
+The timer runs at 122.65 Hz and advances the score independently of the game
 loop. A long frame or a pause screen therefore does not disturb the music.
 
 ## The memory map
@@ -119,9 +119,14 @@ The Atari has 64 KB of address space. The project uses it like this:
 | `$0100-$01FF` | 6502 stack |
 | `$0800-$08C7` | 10×20 board, one byte per cell |
 | `$08D0-$08D6` | shuffled seven-bag |
+| `$08DA-$08DC` | keyboard scan/repeat state |
 | `$08DE-$08E1` | pause/last-key/repaint/soft-drop state |
 | `$0900-$0937` | packed shape table |
-| `$0940-$09FF` | sequencer state, display builder, effects |
+| `$0940-$094F` | sequencer note table |
+| `$0950-$096F` | voice records |
+| `$0970-$097F` | sequencer globals and saved vector |
+| `$0980-$098F` | display-list builder state |
+| `$0990-$099F` | effect overlay and IRQ scratch |
 | `$0A00-$0ACF` | packed music score (208 bytes) |
 | `$0AD0-$0AEF` | closure call id, argument block, saved pointer |
 | `$0B00-$1AFF` | 256-entry closure table |
@@ -140,7 +145,7 @@ expression temporaries, `$84-$CE` are user globals/parameters/let arenas,
 `$CF/$D0` hold the runtime screen pointer, and `$D1-$D3` are used by the
 closure runtime. Float programs also use the OS FP registers at `$D4-$E5` and
 workspace at `$E6-$FF`. The allocator stops with an error if user variables
-exceed the limit. The current game uses 203 of 206 available zero-page bytes.
+exceed the limit. The current game uses 73 of 75 user zero-page bytes (`$84-$CC`; two free).
 
 ## The screen and the character set
 

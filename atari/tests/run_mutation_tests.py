@@ -26,10 +26,12 @@ MUTANTS = [
                   (cddr expr))''', ''),
  ("call-conflicts", '''(define (call-conflict? a b graph)
   (or (reachable? a b graph) (reachable? b a graph)
-      ;; Dynamic funcall may target any procedure, so its caller's parameter
-      ;; slots must not alias any other procedure's slots.
+      ;; Dynamic funcall may target any procedure used as a value, so both
+      ;; the caller and the target must not alias any other procedure.
       (memv a funcall-procedures)
-      (memv b funcall-procedures)))''',
+      (memv b funcall-procedures)
+      (assoc a used-procedure-ids)
+      (assoc b used-procedure-ids)))''',
                     '(define (call-conflict? a b graph) #f)'),
  ("screen-bound", '(lda-zp! TEMP1) (cmp-imm! 24) (bcs! invalid)',
                   '(lda-zp! TEMP1) (cmp-imm! 23) (bcs! invalid)'),

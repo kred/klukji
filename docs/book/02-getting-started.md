@@ -131,10 +131,14 @@ trampoline jumps over the procedure bodies to these executable top-level forms.
 
 ## Make a tiny change
 
-Change the starting gravity from 48 to 24:
+Change the level-0 gravity from 48 to 24. The global initializer is
+overwritten by `start-game`/`reset-game`, so edit the final `(return 48)` in
+`gravity-for` (or the `(call gravity-for 0)` assignment in those procedures):
 
 ```scheme
-(define tick 0) (define grav 24)
+(define (gravity-for lvl)
+  ...
+  (return 24))
 ```
 
 Rebuild and run:
@@ -198,9 +202,10 @@ or a zero-page exhaustion.
 OS ROM is enough.
 
 **The game is too fast or too slow** — the emulator's TV mode matters. The
-project is tested in PAL mode (the default configuration on many setups) and
-also works in NTSC. Gravity is measured in frames, so 48 frames is about 0.96 s
-at 50 Hz and 0.8 s at 60 Hz.
+probes launch atari800 without forcing PAL or NTSC, so they use the local
+configuration; set the TV mode explicitly when timing or colors matter.
+Gravity is measured in frames, so 48 frames is about 0.96 s at 50 Hz and 0.8 s
+at 60 Hz.
 
 ## What you learned
 

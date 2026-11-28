@@ -47,8 +47,8 @@ forms and follows:
   global zero-page slot in this compiler).
 
 Unreachable definitions are dropped. The compiler then recomputes parameter
-slots, let arenas, closure IDs, and recursion cycles for the live program. This
-removed 41 definitions from the Tetris build.
+slots, let arenas, closure IDs, and recursion cycles for the live program. At the optimizer
+milestone this removed 41 definitions; the current feature build removes 59.
 
 Because this is whole-program, a procedure entered by a hard-coded address from
 outside the XEX is not supported.
@@ -102,9 +102,9 @@ range.
 The Tetris source did not change.
 
 ```text
-before:                 19,503 bytes, $2000-$6C2E, 204/206 zero page
+before:                 19,503 bytes, $2000-$6C2E, 73/75 zero page
 dead procedure pass:    16,254 bytes (41 definitions removed)
-second pass:            14,217 bytes, $2000-$5788, 198/206 zero page
+second pass:            14,217 bytes, $2000-$5788, 67/75 zero page
 saved:                   5,286 bytes (27.1%)
 ```
 
@@ -113,10 +113,23 @@ builder and interrupt-driven sequencer changed the game. With those features
 the current build is:
 
 ```text
-before:                 21,472 bytes
+before:                 22,807 bytes
 dead procedure pass:    59 definitions removed
-second pass:            18,655 bytes, $2000-$68DE, 203/206 zero page
-saved:                   2,817 bytes
+second pass:            19,629 bytes, $2000-$6CAC, 73/75 zero page
+saved:                   3,178 bytes
+```
+
+Current second-pass details:
+
+```text
+789 branches relaxed
+ 34 jumps threaded
+  1 jump removed
+ 23 tail calls (JSR+RTS -> JMP)
+ 76 jump-to-return rewrites
+348 peepholes
+ 28 dead instructions
+3,178 bytes saved
 ```
 
 Second-pass details from the optimizer milestone:

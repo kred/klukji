@@ -29,7 +29,7 @@ executable is written by `build-game`:
 | `compiler.scm` | Reader, validator, macro expansion, code generator, XEX writer |
 | `hw-lib.scm` | ANTIC/GTIA/POKEY library: all display modes, display-list DSL, interrupt-driven sequencer |
 | `tetris-atari.scm` | Complete seven-piece Tetris example |
-| `build-game.scm` | Host driver; reads multiple source files and writes a XEX |
+| `build-game.scm` | Host driver; reads the library and program source and writes an XEX |
 | `compiler-tests.scm` | Compiler byte/unit/negative tests |
 | `tests/` | Semantic, game, hardware, and mutation test harnesses |
 
@@ -38,11 +38,11 @@ harnesses.
 
 ## Memory and budgets
 
-The generated code starts at `$2000` and must end below `$8000`. The game uses:
+The generated code starts at `$2000` and must end below the `$7000` heap when heap features are used (otherwise below `$8000`). The game uses:
 
 ```text
-code:      $2000-$68DE, 18,655 bytes
-zero page: 203 / 206 bytes
+code:      $2000-$6CAC, 19,629 bytes
+zero page: 73 / 75 bytes
 ```
 
 The visible screen, font, display list, bank map, and PMG memory live above
@@ -74,9 +74,9 @@ relative, absolute, low-byte, and high-byte fixups from symbolic labels. See
 ## Verification
 
 ```text
-compiler-tests.scm:        129 passed, 0 failed
-run_semantic_tests.py:      47 passed, 0 failed
-game probes:                27 passed, 0 failed
-hardware probes:            25 passed, 0 failed
+compiler-tests.scm:        140 passed, 0 failed
+run_semantic_tests.py:      50 passed, 0 failed
+game probes:                30 passed, 0 failed
+hardware probes:            28 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```

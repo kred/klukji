@@ -109,7 +109,7 @@ allocates a new heap float for the result. Float programs therefore require
 the Atari OS; the small semantic-test CPU does not have the FP ROM.
 
 When the compiler uses heap features, generated code must end below `$7000`.
-The linker checks this. The current Tetris build ends at `$68DE` and does not
+The linker checks this. The current Tetris build ends at `$6CAC` and does not
 use the heap.
 
 ## Computed addresses: `mem-read` and `mem-write`
@@ -167,7 +167,8 @@ Zero page is the fast 256-byte region at `$0000-$00FF`. The compiler reserves:
 
 The exact user range is an allocation detail; the compiler reports how many
 bytes are used and fails if it runs out. Word variables and word parameters
-consume two bytes. The current game uses 203 of 206 available bytes.
+consume two bytes. The current game uses 73 of 75 user bytes (`$84-$CE`, last
+byte `$CC`).
 Zero-page exhaustion is a real design constraint, not a theoretical one.
 
 Word-expression scratch and the heap pointer live outside zero page at
@@ -175,8 +176,9 @@ Word-expression scratch and the heap pointer live outside zero page at
 
 When you add a feature, prefer reusing a small set of scratch globals over
 declaring many new ones. The game uses `si`, `sj`, `bx`, `by`, and `t0`-`t7`
-for short-lived work; those names are shared because the compiler's call-graph
-coloring guarantees they are not live across certain calls.
+for short-lived work. These are ordinary globals shared by convention: only
+leaf loops use them, or the caller resets them before the next use. Call-graph
+coloring applies to parameter slots and `let` arenas, not globals.
 
 ## Banked memory
 
@@ -221,10 +223,11 @@ the bank state.
 ## The `$8000` boundary
 
 The generated code starts at `$2000`. The screen, font, display list, bank
-map, and PMG memory live above `$8000`. The linker rejects code that grows
-past `$8000`. The current game ends at `$68DE`, leaving about 6 KB for future
-work. Watch this budget when adding features; a few hundred bytes per feature
-adds up quickly.
+map, and PMG memory live above `$8000`; heap-using programs also reserve
+`$7000-$7FFF`. The linker rejects code that grows into those regions. The
+current game ends at `$6CAC`, leaving 851 bytes before the heap and about
+4.8 KB before `$8000`. Watch this budget when adding features; a few hundred
+bytes per feature adds up quickly.
 
 Part of that headroom comes from the compiler's late passes. Whole-program
 dead procedure elimination removes library routines the game never reaches.

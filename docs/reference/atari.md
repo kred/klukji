@@ -16,13 +16,14 @@ and [Library Reference](library.md).
 | `$0000-$007F` | 128 B | OS zero page (do not use) |
 | `$0080-$0083` | 4 B | compiler expression temporaries |
 | `$0084-$00CE` | 75 B | compiler user allocation |
-| `$00CF-$00D0` | 2 B | runtime screen pointer (high byte, low byte always 0) |
+| `$00CF-$00D0` | 2 B | runtime screen pointer (`$CF` low byte always 0, `$D0` page byte) |
 | `$00D1-$00D3` | 3 B | closure runtime (next ID, pointer, argument pointer) |
 | `$00D4-$00E5` | 18 B | OS FP registers FR0/FR1 (float programs) |
 | `$00E6-$00FF` | 26 B | OS FP workspace (avoid unless using floats) |
 | `$0100-$01FF` | 256 B | 6502 stack |
 | `$0800-$08C7` | 200 B | Tetris board (10×20 cells) |
 | `$08D0-$08D6` | 7 B | shuffled seven-bag |
+| `$08DA-$08DC` | 3 B | keyboard scan/repeat state |
 | `$08DE-$08E1` | 4 B | pause, last key, repaint, soft-drop state |
 | `$0900-$0937` | 56 B | Tetris shape table (7×4×4 packed nibbles) |
 | `$0940-$094F` | 16 B | sequencer note table |
@@ -34,12 +35,12 @@ and [Library Reference](library.md).
 | `$0AD0-$0AEF` | 32 B | closure call id, argument block, saved pointer |
 | `$0B00-$1AFF` | 4 KB | 256-entry closure table (16 B each) |
 | `$1B00-$1B0B` | 12 B | word-expression and heap-pointer scratch |
-| `$2000-$68DE` | 18,655 B | current generated code |
+| `$2000-$6CAC` | 19,629 B | current generated code |
 | `$7000-$7FFF` | 4 KB | Klukji heap (when heap features are used) |
 | `$8000-$83BF` | 960 B | visible screen (40×24) |
 | `$8400-$87BF` | 960 B | double-buffer draw page |
 | `$8800-$8BFF` | 1 KB | custom mode-4 font |
-| `$8C00-$8CFF` | 256 B max | ANTIC display list area (current list is 32 B) |
+| `$8C00-$8CFF` | 255 B usable | ANTIC display list area (current list is 32 B; JVB needs 3 bytes) |
 | `$8D00-$8D7F` | 128 B | bank-page allocation bitmap |
 | `$8D80-$8D87` | 8 B | bank-page masks |
 | `$9000-$97FF` | 2 KB | player/missile graphics |
@@ -69,9 +70,9 @@ $D4-$E5   Atari OS FP registers FR0/FR1 (float programs)
 $E6-$FF   OS FP workspace (float programs)
 ```
 
-The allocator reports exhaustion as a compile-time error. The current game uses
-203 of 206 available bytes. Word variables and word parameters consume two
-bytes each.
+The allocator reports exhaustion as a compile-time error. The current game
+uses 73 of 75 user bytes (`$84-$CE`, last byte `$CC`; two free). Word
+variables and word parameters consume two bytes each.
 
 ## Floating point
 
@@ -131,8 +132,9 @@ The display-list builder supports every text and map mode:
 | 15 | map | 40 | 1 | 1.5 |
 
 Modes 2-7 are character modes; modes 8-15 are map/bitmap modes. Mode 0 is a
-blank line and mode 1 is a jump, so they are represented by `blank` and `jvb`
-clauses rather than `mode`.
+blank line and mode 1 is a jump. `display-list` has a `blank` clause and
+appends the JVB automatically; when building manually, call `dl-jvb!`. There
+is no `jvb` macro clause.
 
 ### Display list
 
@@ -145,7 +147,7 @@ $04 × 23             remaining mode-4 rows, no new LMS
 $41 $00 $8C          JVB: jump to $8C00, wait for VBLANK
 ```
 
-`$44` is a mode-4 line with an LMS address; `$04` continues with the next 40
+```$44` is a mode-4 line with an LMS address; `$04` continues with the next 40
 bytes; `$41` is a JVB instruction. The `display-list` macro and the `dl-*`
 procedures in `hw-lib.scm` generate this pattern for any mix of modes, with
 automatic LMS placement and optional DLI bits.
@@ -223,7 +225,7 @@ The roles are more important than the exact hue.
 | GRACTL | `$D01D` / 53277 | enable players/missiles |
 | HITCLR | `$D01E` / 53278 | clear collisions |
 | PMBASE | `$D407` / 54279 | PM memory page |
-| SDMCTL | `$02F0` / 559 | OS shadow of DMACTL |
+| SDMCTL | `$022F` / 559 | OS shadow of DMACTL |
 
 ### DMACTL
 
@@ -289,8 +291,10 @@ POKEY has four channels. Each channel has:
 - `AUDCTL`: `$D208` (53768).
 
 A pure tone uses `AUDC = $A0 | volume`. Volume is 0-15; higher is louder.
-Distortion bits 4-7 select the waveform: 10 and 14 are pure tones, 8 is 9-bit
-noise, 0 is 17-bit noise, and the other values give buzzy/noisy timbres.
+Distortion bits 4-7 select the waveform: 10 and 14 are pure tones, 8 is
+17-bit polynomial noise, and 0 is also noise; the other values give
+buzzy/noisy timbres. 9-bit polynomial noise requires AUDCTL bit 7, which the
+sequencer does not set.
 
 POKEY channels are numbered 0–3 in the API. Musicians often call them
 voices 1–4. The game's interrupt-driven sequencer uses:
@@ -303,7 +307,8 @@ voices 1–4. The game's interrupt-driven sequencer uses:
 The sequencer tick uses timer 2:
 
 - `AUDCTL` bit 0 = 1 selects the 15 kHz clock;
-- `AUDF2 = $7F` gives 15000/128 = 117.19 Hz;
+- `AUDF2 = $7F` gives a nominal 15000/128 = 117.19 Hz; the real 15.7 kHz
+  clock gives about 122.65 Hz (about 121.5 Hz on PAL);
 - `IRQEN` bit 1 enables the timer 2 interrupt;
 - the OS dispatches it through `VTIMR2` at `$0212/$0213`;
 - the handler must finish with `RTI` and preserve A, X, Y, and the
@@ -311,6 +316,8 @@ The sequencer tick uses timer 2:
 
 The library installs its handler at `$0212`, not at the DLI vector `$0200`, so
 DLIs can run at the same time. `music-stop` restores the previous vector.
+A DLI that uses compiled expressions while music plays must preserve `$80-$83`
+and X/Y, because the NMI can interrupt the timer tick.
 
 POKEY timer interrupts are level-sensitive. The OS clears the timer status
 before jumping to the vector. The handler runs with interrupts disabled and
@@ -338,13 +345,14 @@ The bank API supports:
 | Model | Build flag | Hardware |
 |---|---|---|
 | 64 KB | `xl` / `atari800` | no banking |
-| 130XE | `xe` | 130XE |
-| RAMBO | `rambo` | RAMBO expansion |
-| Compy 320XE | `320xe` | Compy-Shop 320XE |
+| 130XE | `xe` | 4 extended banks |
+| RAMBO | `rambo` | 16 extended banks |
+| Compy 320XE | `320xe` | 16 extended banks |
 
 `bank!` selects a bank in `$4000-$7FFF`; `bank-base!` restores the base bank. On
-a 64 KB machine `bank!` is a documented no-op. The compiler rejects direct
-`bank!` at or above `$4000`.
+a 64 KB machine `bank!` is a documented no-op. The compiler rejects a direct
+`bank!` when the 24-byte PORTB sequence would cross `$4000` (roughly `$3FE8`
+and above). Valid bank numbers are 0..3 on a 130XE and 0..15 on RAMBO/320XE.
 
 Safe API:
 
@@ -356,8 +364,8 @@ Safe API:
 - `bank-fill bank page off count value` fills bytes.
 - `peek-page`/`poke-page` provide raw `$4000+page*256+off` access.
 
-The map is at `$8D00`, masks at `$8D80`. Pages are 256 bytes; 16 banks × 64
-pages.
+The map is at `$8D00`, masks at `$8D80`. Pages are 256 bytes; a 130XE has
+4 banks × 64 pages, RAMBO/320XE have 16 × 64.
 
 ## XEX and code layout
 
@@ -365,19 +373,21 @@ The compiler emits a standard Atari executable:
 
 - load segment starting at `$2000`;
 - entry trampoline at `$2000` jumps over procedure bodies;
-- procedure bodies follow;
+- procedure bodies follow, then re-entrant wrappers and initialization;
 - executable top-level forms run in source order;
 - an `RTS` follows them;
 - RUNAD is `$2000`.
 
-The code must end before `$8000` (the screen). The current game ends at
-`$68DE`, about 6 KB below the boundary.
+Literal string/vector/float data is emitted inline where it is used. The code
+must end before the `$7000` heap when heap features are used, or before the
+`$8000` screen otherwise. The current game ends at `$6CAC`: 851 bytes below
+the heap and about 4.8 KB below `$8000`.
 
 ## Current budgets
 
 ```text
-code:           $2000-$68DE, 18,655 bytes
-zero page:      203 / 206 bytes used
+code:           $2000-$6CAC, 19,629 bytes
+zero page:      73 / 75 bytes used
 screen:         960 bytes
 font:           1024 bytes
 PMG:            2048 bytes reserved

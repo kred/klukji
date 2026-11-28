@@ -35,13 +35,18 @@ The game data is deliberately placed in fixed, readable regions:
 |---|---|
 | `$0800-$08C7` | board, 200 bytes |
 | `$08D0-$08D6` | seven-bag |
+| `$08DA-$08DC` | keyboard scan/repeat state |
 | `$08DE-$08E1` | pause/key/soft-drop state |
 | `$0900-$0937` | shape table |
-| `$0940-$09FF` | sequencer state, display builder, effects |
+| `$0940-$094F` | sequencer note table |
+| `$0950-$096F` | voice records |
+| `$0970-$097F` | sequencer globals and saved vector |
+| `$0980-$098F` | display-list builder state |
+| `$0990-$099F` | effect overlay and IRQ scratch |
 | `$0A00-$0ACF` | packed music score (208 bytes) |
 | `$0AD0-$0AEF` | closure call state |
 | `$0B00-$1AFF` | closure table |
-| `$2000-$68DE` | code |
+| `$2000-$6CAC` | code |
 | `$8000-$83BF` | visible screen |
 | `$8400-$87BF` | draw buffer |
 | `$8800-$8BFF` | font |
@@ -211,7 +216,7 @@ The game loads a packed three-voice score in `init-music` and starts it with
 - voice 2: bass;
 - voice 3: short effects.
 
-The sequencer runs from the POKEY timer-2 interrupt at 117.19 Hz. The title,
+The sequencer runs from the POKEY timer-2 interrupt at 122.65 Hz. The title,
 game, pause, and game-over loops do **not** call an audio procedure; the
 interrupt advances the score while they draw, read input, or wait. The handler
 saves the registers and compiler temporaries it uses, so it is safe to preempt
@@ -240,7 +245,7 @@ The state loops are zero-argument procedures connected by tail calls:
 ```scheme
 (define (title-loop) ... (return (call title-loop)))
 (define (game-loop) ... (return (call game-loop)))
-(define (over-loop) ... (return (call wait-loop)))
+(define (over-loop) ... (return (call over-wait)))
 ```
 
 The 6502 stack stays flat across transitions.
@@ -253,12 +258,12 @@ The 6502 stack stays flat across transitions.
 - The seven-bag pre-shuffles at the seventh piece so NEXT is accurate.
 - Dirty rendering and VBLANK pacing keep the frame cheap.
 - PMG players provide a black well without a DLI or a fifth playfield color.
-- Closures and tail calls are used sparingly where they improve structure.
+- Tail calls connect the state loops; the game uses no closures.
 
 ## Try it
 
 1. Change the gravity table and feel the difference.
 2. Change the score values in `score-for`.
 3. Add a new visual state: flash the frame when a line clears.
-4. Add a level-up chime with `(call music-sfx! 84 6 10 11)`.
+4. Add a level-up chime with `(call music-sfx! 84 6 10 11)` while music is playing.
 5. Run `make test-emulator` and find the `well-mask` and `next-preview` probes.

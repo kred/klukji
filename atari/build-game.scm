@@ -54,8 +54,10 @@
         (print "Memory model: " memory-model)
         (if (compile-program forms out)
             (begin
-              (print "Zero page used: " (- zp-next 1)
-                     " bytes (limit " ZP-LIMIT ")")
+              (print "Zero page: " (- zp-next ZP-START) " of "
+                     (+ 1 (- ZP-LIMIT ZP-START)) " bytes used (last "
+                     (- zp-next 1) ", limit " ZP-LIMIT "), "
+                     (+ 1 (- ZP-LIMIT zp-next)) " free")
               (exit 0))
             (begin
               (print "BUILD FAILED")

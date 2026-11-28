@@ -48,7 +48,7 @@ The compiler has clear extension points:
 - a register allocator beyond the expression temporaries;
 - more structured optimizations (branch folding, call-argument staging
   reductions);
-- a direct bitmap/display-list builder.
+- higher-level bitmap drawing/text helpers (the display-list builder already exists).
 
 Each one is a serious project. Start with a precise semantic definition and a
 test, then change the compiler. The mutation suite is a useful guardrail.

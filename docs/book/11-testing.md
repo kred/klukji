@@ -8,9 +8,9 @@ expires. This project uses several layers of tests so you do not have to guess.
 
 ```text
 compiler-tests.scm       byte-level and negative tests
-run_semantic_tests.py    47 tiny programs executed by a 6502 interpreter
-run_game_tests.py        27 game probes in atari800
-run_hw_tests.py          25 hardware probes in atari800
+run_semantic_tests.py    50 tiny programs executed by a 6502 interpreter
+run_game_tests.py        30 game probes in atari800
+run_hw_tests.py          28 hardware probes in atari800
 run_mutation_tests.py    deliberate compiler mutations
 ```
 
@@ -38,10 +38,10 @@ make test-all           # all three
 Current results:
 
 ```text
-compiler-tests.scm:        129 passed, 0 failed
-run_semantic_tests.py:      47 passed, 0 failed
-game probes:                27 passed, 0 failed
-hardware probes:            25 passed, 0 failed
+compiler-tests.scm:        140 passed, 0 failed
+run_semantic_tests.py:      50 passed, 0 failed
+game probes:                30 passed, 0 failed
+hardware probes:            28 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```
 
@@ -63,7 +63,7 @@ atari800, and read the **POKEY recording** at the end. The recording is a
 sequence of 9-byte records:
 
 ```text
-8 bytes of POKEY registers $D200-$D207 + 1 checksum byte
+8 bytes of POKEY registers $D200-$D207 + AUDCTL at $D208
 ```
 
 A probe writes its results to `53760` (`$D200`) and the next registers, then

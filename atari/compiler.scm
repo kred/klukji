@@ -155,22 +155,28 @@
 (define (exact-int? x)
   (and (integer? x) (not (flonum? x))))
 
+(define (describe-value value)
+  (if (exact-int? value) (number->string value) "?"))
+
 (define (check-byte! value context)
   (unless (and (exact-int? value) (>= value 0) (<= value 255))
     (fail (string-append context ": byte out of range: "
-                         (number->string value))))
+                         (describe-value value))))
   value)
 
 (define (check-word! value context)
   (unless (and (exact-int? value) (>= value 0) (<= value 65535))
     (fail (string-append context ": word out of range: "
-                         (number->string value))))
+                         (describe-value value))))
   value)
 
 (define (check-symbol! value context)
   (unless (symbol? value)
     (fail (string-append context ": expected a symbol")))
   value)
+
+(define (safe-op-name op)
+  (if (symbol? op) (symbol->string op) "?"))
 
 (define (char-code value context)
   (let ((n (char->integer value)))
@@ -1351,7 +1357,7 @@
          (byte (opcode-number op)))
     (unless byte
       (fail (string-append "optimizer: unknown opcode name: "
-                           (symbol->string op))))
+                           (safe-op-name op))))
     (vector-set! out pos (or byte 0))
     (cond
      ((= len 1) #f)
@@ -2231,8 +2237,8 @@
   (let ((after (fresh-label "vecafter"))
         (data (fresh-label "vecdata"))
         (len (vector-length v)))
-    (when (> len 32767)
-      (fail "vector literal is too long"))
+    (when (> len 126)
+      (fail "vector literal is limited to 126 elements (8-bit Y index)"))
     (jmp! after)
     (define-label! data)
     (let ((data-start (here)))
@@ -2261,8 +2267,8 @@
     (sta-abs! (+ WACC 1))))
 
 (define (compile-vector-construct! args)
-  (when (> (length args) 32766)
-    (fail "vector has too many elements"))
+  (when (> (length args) 126)
+    (fail "vector is limited to 126 elements (8-bit Y index)"))
   (let ((fail (fresh-label "vecallocfail"))
         (done (fresh-label "vecallocdone")))
     (for-each (lambda (arg)
@@ -3119,7 +3125,7 @@
                     (pla!) (ora-zp! TEMP2)))))
           (else
            (fail (string-append "unknown operator: "
-                                (symbol->string op))))))))
+                                (safe-op-name op))))))))
    (else (fail "bad expression"))))
 
 ;; ---------------------------------------------------------------------
@@ -3298,9 +3304,11 @@
              (let ((e (cadr stmt)))
                (cond ((and current-procedure
                            (pair? e) (eq? (car e) 'call))
+                      (emit-capture-writeback!)
                       (emit-tail-call! e))
                      ((and current-procedure first-class-used?
                            (pair? e) (eq? (car e) 'funcall))
+                      (emit-capture-writeback!)
                       (compile-funcall! e #t))
                      (else
                       (compile-expr e)
@@ -3329,7 +3337,7 @@
          (if (expression-form? stmt)
              (compile-expr stmt)
              (fail (string-append "unknown statement: "
-                                  (symbol->string op))))))))))
+                                  (safe-op-name op))))))))))
 
 ;; ---------------------------------------------------------------------
 ;; Validation
@@ -3371,8 +3379,8 @@
                              "")))))
 
 (define (validate-string-literal! s context)
-  (when (> (string-length s) 65535)
-    (fail (string-append context ": string literal is too long")))
+  (when (> (string-length s) 252)
+    (fail (string-append context ": string literal is limited to 252 bytes")))
   (for-each
    (lambda (ch)
      (unless (<= 0 (char->integer ch) 255)
@@ -3380,6 +3388,8 @@
    (string->list s)))
 
 (define (validate-vector-literal! v context)
+  (when (> (vector-length v) 126)
+    (fail (string-append context ": vector literal is limited to 126 elements")))
   (let loop ((i 0))
     (when (< i (vector-length v))
       (let ((e (vector-ref v i)))
@@ -3405,16 +3415,16 @@
     (let ((op (car expr)))
       (case op
         ((w+ w- w* w/ wmod wband wbor wxor wshl wshr)
-         (arity! expr 2 2 (symbol->string op))
+         (arity! expr 2 2 (safe-op-name op))
          (for-each (lambda (e) (validate-word-expr! e context)) (cdr expr)))
         ((wbytes)
          (arity! expr 2 2 "wbytes")
          (for-each (lambda (e) (validate-expr! e context)) (cdr expr)))
         ((f+ f- f* f/)
-         (arity! expr 2 2 (symbol->string op))
+         (arity! expr 2 2 (safe-op-name op))
          (for-each (lambda (e) (validate-word-expr! e context)) (cdr expr)))
         ((int->f f->int)
-         (arity! expr 1 1 (symbol->string op))
+         (arity! expr 1 1 (safe-op-name op))
          (validate-word-expr! (cadr expr) context))
         ((wlow whigh w= w< w> w<= w>= w<>)
          (validate-expr! expr context))
@@ -3438,17 +3448,22 @@
          (arity! expr 2 2 "cons")
          (for-each (lambda (e) (validate-word-expr! e context)) (cdr expr)))
         ((car cdr)
-         (arity! expr 1 1 (symbol->string op))
+         (arity! expr 1 1 (safe-op-name op))
          (validate-word-expr! (cadr expr) context))
         ((vector)
+         (when (> (length (cdr expr)) 126)
+           (fail "vector is limited to 126 elements (8-bit Y index)"))
          (for-each (lambda (e) (validate-word-expr! e context)) (cdr expr)))
         ((vector-ref)
          (arity! expr 2 2 "vector-ref")
          (validate-word-expr! (cadr expr) context)
-         (validate-expr! (caddr expr) context))
+         (let ((idx (arg-at expr 2)))
+           (when (and (exact-int? idx) (> idx 125))
+             (fail "vector-ref: literal index must be 0..125"))
+           (validate-expr! idx context)))
         (else
          (fail (string-append "unknown word expression operator: "
-                              (symbol->string op)))))))
+                              (safe-op-name op)))))))
    (else (fail (string-append context ": malformed word expression")))))
 
 (define (validate-addr! v context)
@@ -3462,19 +3477,21 @@
   (arity! expr 1 #f context)
   (let ((name (arg-at expr 1))
         (args (cddr expr)))
-    (when name
-      (check-symbol! name context)
-      (for-each (lambda (a) (validate-expr! a "call argument")) args)
-      (let ((params (alist-ref-default name procedures #f)))
-        (cond
-         ((not params)
-          (fail (string-append "unknown procedure: " (symbol->string name))))
-         ((word-procedure? name)
-          (fail (string-append "use call-word for word procedure: "
-                               (symbol->string name))))
-         ((not (= (length params) (length args)))
-          (fail (string-append "argument count mismatch for "
-                               (symbol->string name)))))))))
+    (if (not (symbol? name))
+        (fail (string-append context ": procedure name must be a symbol"))
+        (begin
+          (check-symbol! name context)
+          (for-each (lambda (a) (validate-expr! a "call argument")) args)
+          (let ((params (alist-ref-default name procedures #f)))
+            (cond
+             ((not params)
+              (fail (string-append "unknown procedure: " (symbol->string name))))
+             ((word-procedure? name)
+              (fail (string-append "use call-word for word procedure: "
+                                   (symbol->string name))))
+             ((not (= (length params) (length args)))
+              (fail (string-append "argument count mismatch for "
+                                   (symbol->string name))))))))))
 
 (define (validate-expr! expr context)
   (cond
@@ -3491,9 +3508,8 @@
          (arity! expr 0 #f "or")
          (for-each (lambda (e) (validate-expr! e context)) (cdr expr)))
         ((not zero? even? odd? 1+ 1-)
-         (arity! expr 1 1 (symbol->string op))
-         (let ((a (arg-at expr 1)))
-           (when a (validate-expr! a context))))
+         (arity! expr 1 1 (safe-op-name op))
+         (validate-expr! (arg-at expr 1) context))
         ((if)
          (arity! expr 2 3 "if expression")
          (let ((c (arg-at expr 1)))
@@ -3515,37 +3531,43 @@
          (for-each (lambda (e) (validate-expr! e "mem-read"))
                    (cdr expr)))
         ((wlow whigh)
-         (arity! expr 1 1 (symbol->string op))
-         (validate-word-expr! (cadr expr) context))
+         (arity! expr 1 1 (safe-op-name op))
+         (validate-word-expr! (arg-at expr 1) context))
         ((w= w< w> w<= w>= w<>)
-         (arity! expr 2 2 (symbol->string op))
+         (arity! expr 2 2 (safe-op-name op))
          (for-each (lambda (e) (validate-word-expr! e context))
                    (cdr expr)))
         ((pair? null? string? vector? float?
           string-length vector-length)
-         (arity! expr 1 1 (symbol->string op))
-         (validate-word-expr! (cadr expr) context))
+         (arity! expr 1 1 (safe-op-name op))
+         (validate-word-expr! (arg-at expr 1) context))
         ((f= f< f> f<= f>= f<>)
-         (arity! expr 2 2 (symbol->string op))
+         (arity! expr 2 2 (safe-op-name op))
          (for-each (lambda (e) (validate-word-expr! e context))
                    (cdr expr)))
         ((string-ref)
          (arity! expr 2 2 "string-ref")
          (validate-word-expr! (cadr expr) context)
-         (validate-expr! (caddr expr) context))
+         (let ((idx (arg-at expr 2)))
+           (when (and (exact-int? idx) (> idx 251))
+             (fail "string-ref: literal index must be 0..251"))
+           (validate-expr! idx context)))
         ((string=?)
          (arity! expr 2 2 "string=?")
          (for-each (lambda (e) (validate-word-expr! e context))
                    (cdr expr)))
         ((make-closure)
          (arity! expr 1 #f "make-closure")
-         (check-symbol! (cadr expr) "make-closure")
-         (unless (assoc (cadr expr) lambda-info)
-           (fail "unknown lambda closure"))
+         (let ((name (arg-at expr 1)))
+           (check-symbol! name "make-closure")
+           (when (symbol? name)
+             (unless (assoc name lambda-info)
+               (fail "unknown lambda closure"))))
          (for-each (lambda (e) (validate-expr! e "closure capture"))
                    (cddr expr)))
         ((lambda)
-         (unless (and (list? (cadr expr))
+         (unless (and (pair? (cdr expr))
+                      (list? (cadr expr))
                       (all? symbol? (cadr expr))
                       (pair? (cddr expr)))
            (fail "malformed lambda"))
@@ -3553,24 +3575,32 @@
                    (cddr expr)))
         ((peek)
          (arity! expr 1 1 "peek")
-         (let ((a (arg-at expr 1))) (when a (validate-addr! a "peek address"))))
+         (validate-addr! (arg-at expr 1) "peek address"))
         ((peek-page)
          (arity! expr 2 2 "peek-page")
          (for-each (lambda (e) (validate-expr! e "peek-page")) (cdr expr)))
         ((abyte)
          (arity! expr 2 2 "abyte")
-         (let ((base (arg-at expr 1)) (idx (arg-at expr 2)))
-           (when base (validate-addr! base "abyte base"))
-           (when idx (validate-expr! idx context))))
+         (validate-addr! (arg-at expr 1) "abyte base")
+         (validate-expr! (arg-at expr 2) context))
         (else
          (fail (string-append "unknown expression operator: "
-                              (symbol->string op)))))))
+                              (safe-op-name op)))))))
    (else (fail (string-append context ": malformed expression")))))
 
 (define (validate-value! expr context)
   (if (or (exact-int? expr) (char? expr) (symbol? expr) (expression-form? expr))
       (validate-expr! expr context)
       (validate-stmt! expr context)))
+
+(define (check-distinct-bindings! bindings context)
+  (let loop ((bs bindings) (seen '()))
+    (when (pair? bs)
+      (let ((name (if (pair? (car bs)) (car (car bs)) #f)))
+        (when (and (symbol? name) (memv name seen))
+          (fail (string-append context ": duplicate binding: "
+                               (symbol->string name))))
+        (loop (cdr bs) (if (symbol? name) (cons name seen) seen))))))
 
 (define (validate-let! expr context value?)
   (arity! expr 2 #f "let")
@@ -3584,6 +3614,8 @@
            (check-symbol! (car binding) "let binding")
            (validate-expr! (cadr binding) "let init"))))
    (cadr expr))
+  (when (list? (cadr expr))
+    (check-distinct-bindings! (cadr expr) "let"))
   (if value?
       (for-each (lambda (b) (validate-value! b context)) (cddr expr))
       (for-each (lambda (b) (validate-stmt! b context)) (cddr expr))))
@@ -3600,6 +3632,8 @@
            (check-symbol! (car binding) "word let binding")
            (validate-word-expr! (cadr binding) "word let init"))))
    (cadr expr))
+  (when (list? (cadr expr))
+    (check-distinct-bindings! (cadr expr) "let-word"))
   (for-each (lambda (b) (validate-stmt! b context)) (cddr expr)))
 
 (define (validate-bank! expr base?)
@@ -3634,72 +3668,88 @@
              (begin
                (arity! stmt 2 2 "define")
                (let ((name (arg-at stmt 1)) (init (arg-at stmt 2)))
-                 (when name (check-symbol! name context))
-                 (when init (validate-expr! init context))))))
+                 (check-symbol! name context)
+                 (validate-expr! init context)))) )
         ((define-word)
          (if (pair? (arg-at stmt 1))
              (fail "word procedure definitions are only supported at top level")
              (begin
                (arity! stmt 2 2 "define-word")
                (let ((name (arg-at stmt 1)) (init (arg-at stmt 2)))
-                 (when name (check-symbol! name context))
-                 (when init (validate-word-expr! init context))))))
+                 (check-symbol! name context)
+                 (validate-word-expr! init context)))) )
         ((set!)
          (arity! stmt 2 2 "set!")
          (let ((name (arg-at stmt 1)) (value (arg-at stmt 2)))
-           (when name (check-symbol! name context))
-           (when value (validate-expr! value context))))
+           (check-symbol! name context)
+           (validate-expr! value context)))
         ((set-word!)
          (arity! stmt 2 2 "set-word!")
          (let ((name (arg-at stmt 1)) (value (arg-at stmt 2)))
-           (when name (check-symbol! name context))
-           (when value (validate-word-expr! value context))))
+           (check-symbol! name context)
+           (validate-word-expr! value context)))
         ((set-car! set-cdr!)
-         (arity! stmt 2 2 (symbol->string op))
-         (validate-word-expr! (cadr stmt) context)
-         (validate-word-expr! (caddr stmt) context))
+         (arity! stmt 2 2 (safe-op-name op))
+         (validate-word-expr! (arg-at stmt 1) context)
+         (validate-word-expr! (arg-at stmt 2) context))
         ((vector-set!)
          (arity! stmt 3 3 "vector-set!")
          (validate-word-expr! (cadr stmt) context)
-         (validate-expr! (caddr stmt) context)
+         (let ((idx (arg-at stmt 2)))
+           (when (and (exact-int? idx) (> idx 125))
+             (fail "vector-set!: literal index must be 0..125"))
+           (validate-expr! idx context))
          (validate-word-expr! (cadddr stmt) context))
         ((if)
          (arity! stmt 2 3 "if")
-         (let ((c (arg-at stmt 1)))
-           (when c (validate-expr! c context)))
+         (validate-expr! (arg-at stmt 1) context)
          (for-each (lambda (s) (validate-stmt! s context)) (cddr stmt)))
         ((while)
          (arity! stmt 1 #f "while")
-         (let ((c (arg-at stmt 1)))
-           (when c (validate-expr! c context)))
+         (validate-expr! (arg-at stmt 1) context)
          (for-each (lambda (s) (validate-stmt! s context)) (cddr stmt)))
         ((begin) (for-each (lambda (s) (validate-stmt! s context)) (cdr stmt)))
         ((screen-page!)
          (arity! stmt 1 1 "screen-page!")
          (validate-expr! (cadr stmt) "screen-page!"))
         ((lda sta ldx ldy stx sty)
-         (arity! stmt 1 1 (symbol->string op))
-         (let ((addr (arg-at stmt 1)))
-           (when addr (validate-addr! addr (symbol->string op)))))
+         (arity! stmt 1 1 (safe-op-name op))
+         (validate-addr! (arg-at stmt 1) (safe-op-name op)))
         ((php plp rti pha pla tax tay txa tya sei cli brk)
-         (arity! stmt 0 0 (symbol->string op)))
+         (arity! stmt 0 0 (safe-op-name op)))
         ((dli!)
          (arity! stmt 1 1 "dli!")
          (let ((name (arg-at stmt 1)))
-           (when name
-             (check-symbol! name "dli! handler")
-             (unless (assoc name procedures)
-               (fail (string-append "unknown DLI handler: "
-                                    (symbol->string name)))))))
+           (check-symbol! name "dli! handler")
+           (when (symbol? name)
+             (let ((params (alist-ref-default name procedures #f)))
+               (unless params
+                 (fail (string-append "unknown DLI handler: "
+                                      (symbol->string name))))
+               (when (and params (pair? params))
+                 (fail "DLI handler must take no parameters"))
+               (when (word-procedure? name)
+                 (fail "DLI handler must be a byte procedure"))
+               (when (memv name cyclic-procedures)
+                 (fail "DLI handler must not be recursive"))))))
         ((vector!)
          (arity! stmt 2 2 "vector!")
          (let ((addr (arg-at stmt 1)) (name (arg-at stmt 2)))
-           (when addr (validate-addr! addr "vector! address"))
-           (when name
-             (check-symbol! name "vector! handler")
-             (unless (assoc name procedures)
-               (fail (string-append "unknown interrupt handler: "
-                                    (symbol->string name)))))))
+           (validate-addr! addr "vector! address")
+           (when (and (exact-int? addr) (= addr 65535))
+             (fail "vector!: address must be at most 65534"))
+           (check-symbol! name "vector! handler")
+           (when (symbol? name)
+             (let ((params (alist-ref-default name procedures #f)))
+               (unless params
+                 (fail (string-append "unknown interrupt handler: "
+                                      (symbol->string name))))
+               (when (and params (pair? params))
+                 (fail "interrupt handler must take no parameters"))
+               (when (word-procedure? name)
+                 (fail "interrupt handler must be a byte procedure"))
+               (when (memv name cyclic-procedures)
+                 (fail "interrupt handler must not be recursive"))))))
         ((bank!) (validate-bank! stmt #f))
         ((bank-base!) (validate-bank! stmt #t))
         ((poke-page)
@@ -3708,8 +3758,8 @@
         ((poke)
          (arity! stmt 2 2 "poke")
          (let ((addr (arg-at stmt 1)) (value (arg-at stmt 2)))
-           (when addr (validate-addr! addr "poke address"))
-           (when value (validate-expr! value "poke value"))))
+           (validate-addr! addr "poke address")
+           (validate-expr! value "poke value")))
         ((mem-write)
          (arity! stmt 3 3 "mem-write")
          (for-each (lambda (e) (validate-expr! e "mem-write")) (cdr stmt)))
@@ -3719,41 +3769,40 @@
         ((aset!)
          (arity! stmt 3 3 "aset!")
          (let ((base (arg-at stmt 1)) (idx (arg-at stmt 2)) (val (arg-at stmt 3)))
-           (when base (validate-addr! base "aset! base"))
-           (when idx (validate-expr! idx "aset! index"))
-           (when val (validate-expr! val "aset! value"))))
+           (validate-addr! base "aset! base")
+           (validate-expr! idx "aset! index")
+           (validate-expr! val "aset! value")))
         ((abyte)
          (arity! stmt 2 2 "abyte")
          (let ((base (arg-at stmt 1)) (idx (arg-at stmt 2)))
-           (when base (validate-addr! base "abyte base"))
-           (when idx (validate-expr! idx "abyte index"))))
+           (validate-addr! base "abyte base")
+           (validate-expr! idx "abyte index")))
         ((return)
          (when validating-word-procedure?
            (fail "use return-word in a word procedure"))
          (arity! stmt 1 1 "return")
-         (let ((e (arg-at stmt 1))) (when e (validate-expr! e context))))
+         (validate-expr! (arg-at stmt 1) context))
         ((return-word)
          (unless validating-word-procedure?
            (fail "return-word outside a word procedure"))
          (arity! stmt 1 1 "return-word")
-         (validate-word-expr! (cadr stmt) context))
+         (validate-word-expr! (arg-at stmt 1) context))
         ((jsr)
          (arity! stmt 1 1 "jsr")
-         (validate-addr! (cadr stmt) "jsr address"))
+         (validate-addr! (arg-at stmt 1) "jsr address"))
         ((label goto)
-         (arity! stmt 1 1 (symbol->string op))
+         (arity! stmt 1 1 (safe-op-name op))
          (let ((name (arg-at stmt 1)))
-           (when name
-             (check-symbol! name context)
-             (when (reserved-label? name)
-               (fail (string-append "reserved label prefix: "
-                                    (symbol->string name)))))))
+           (check-symbol! name context)
+           (when (reserved-label? name)
+             (fail (string-append "reserved label prefix: "
+                                  (symbol->string name))))))
         ((call) (validate-procedure-call! stmt context))
         (else
          (if (expression-form? stmt)
              (validate-expr! stmt context)
              (fail (string-append "unknown statement operator: "
-                                  (symbol->string op))))))))))
+                                  (safe-op-name op))))))))))
 
 (define (collect-tag form tag acc)
   (if (pair? form)
@@ -3835,14 +3884,26 @@
       (let ((name (car head))
             (params (cdr head))
             (body (cddr form)))
-        (let ((transformer (eval `(lambda ,params ,@body)
-                                 (interaction-environment))))
-          (set! macro-defs (alist-set! name transformer macro-defs)))))
+        (let ((transformer
+               (handle-exceptions exn
+                 (begin (fail "define-macro: transformer could not be built")
+                        #f)
+                 (eval `(lambda ,params ,@body)
+                       (interaction-environment)))))
+          (if (procedure? transformer)
+              (set! macro-defs (alist-set! name transformer macro-defs))
+              (fail "define-macro: transformer is not a procedure")))))
      ((and (symbol? head) (pair? (cddr form)))
       (let ((name head)
             (transformer-expr (caddr form)))
-        (let ((transformer (eval transformer-expr (interaction-environment))))
-          (set! macro-defs (alist-set! name transformer macro-defs)))))
+        (let ((transformer
+               (handle-exceptions exn
+                 (begin (fail "define-macro: transformer could not be built")
+                        #f)
+                 (eval transformer-expr (interaction-environment)))))
+          (if (procedure? transformer)
+              (set! macro-defs (alist-set! name transformer macro-defs))
+              (fail "define-macro: transformer is not a procedure")))))
      (else (fail "malformed define-macro")))))
 
 (define (macro-call? form)
@@ -3855,10 +3916,14 @@
    ((and (pair? form) (eq? (car form) 'quote)) form)
    ((macro-call? form)
     (set! macro-expansions (+ macro-expansions 1))
-    (when (> macro-expansions 10000)
-      (fail "macro expansion limit exceeded"))
-    (let ((transformer (cdr (assoc (car form) macro-defs))))
-      (expand-macros-in-form (apply transformer (cdr form)))))
+    (if (> macro-expansions 10000)
+        (begin (fail "macro expansion limit exceeded") form)
+        (let ((transformer (cdr (assoc (car form) macro-defs))))
+          (let ((result
+                 (handle-exceptions exn
+                   (begin (fail "macro expansion failed") #f)
+                   (apply transformer (cdr form)))))
+            (if result (expand-macros-in-form result) form)))))
    ((pair? form)
     (case (car form)
       ((define define-word)
@@ -3877,7 +3942,8 @@
        (if (and (pair? (cdr form)) (list? (cadr form)))
            (cons (car form)
                  (cons (map (lambda (b)
-                              (if (and (pair? b) (pair? (cdr b)))
+                              (if (and (pair? b) (pair? (cdr b))
+                                       (null? (cddr b)))
                                   (list (car b)
                                         (expand-macros-in-form (cadr b)))
                                   b))
@@ -4062,8 +4128,29 @@
                     (begin)
                     (begin ,@(map expand-form (cddr form))))
                (begin (fail "malformed unless") form)))
-          (else (map expand-form form))))
+          (else (map-preserving expand-form form))))
       form))
+
+(define (check-proper-shapes! forms)
+  ;; After macro expansion there is no dotted-pair syntax in the language;
+  ;; a dotted application or parameter list is malformed source.
+  (define (walk x)
+    (cond ((null? x) #t)
+          ((not (pair? x)) #f)
+          (else (walk (car x)) (walk (cdr x)))))
+  (for-each
+   (lambda (form)
+     (cond ((null? form) #t)
+           ((not (pair? form)) (fail "improper list in source form"))
+           (else (walk form))))
+   forms))
+
+(define (map-preserving f form)
+  ;; Apply f to every element, preserving an improper tail instead of
+  ;; silently dropping it.  The validator then rejects the malformed form.
+  (cond ((null? form) '())
+        ((pair? form) (cons (f (car form)) (map-preserving f (cdr form))))
+        (else (f form))))
 
 (define (expand-forms! forms)
   (map expand-form forms))
@@ -4219,7 +4306,8 @@
                                      (expand-lambda-form a bound))
                                    (cddr form)))))
         (else
-         (map (lambda (e) (expand-lambda-form e bound)) form)))))))
+         (map-preserving (lambda (e) (expand-lambda-form e bound))
+                         form)))))))
 
 (define (expand-lambdas! forms)
   (set! lambda-defs '())
@@ -4385,12 +4473,25 @@
               (loop (cdr fs) acc))))))
 
 (define (procedure-call-graph forms)
-  (map (lambda (p)
-         (let ((name (car p)))
-           (cons name
-                 (filter-list (lambda (t) (assoc t procedures))
-                              (procedure-call-targets name forms)))))
-       procedures))
+  (let ((graph
+         (map (lambda (p)
+                (let ((name (car p)))
+                  (cons name
+                        (filter-list (lambda (t) (assoc t procedures))
+                                     (procedure-call-targets name forms)))))
+              procedures)))
+    ;; A funcall can reach any procedure used as a value.  Adding those
+    ;; conservative edges makes cycle detection and frame saves safe.
+    (if (null? funcall-procedures)
+        graph
+        (map (lambda (p)
+               (if (memv (car p) funcall-procedures)
+                   (cons (car p)
+                         (unique-symbols
+                          (append (cdr p)
+                                  (map car used-procedure-ids))))
+                   p))
+             graph))))
 
 (define (reachable? from to graph)
   (let loop ((todo (list from)) (seen '()))
@@ -4407,10 +4508,12 @@
 
 (define (call-conflict? a b graph)
   (or (reachable? a b graph) (reachable? b a graph)
-      ;; Dynamic funcall may target any procedure, so its caller's parameter
-      ;; slots must not alias any other procedure's slots.
+      ;; Dynamic funcall may target any procedure used as a value, so both
+      ;; the caller and the target must not alias any other procedure.
       (memv a funcall-procedures)
-      (memv b funcall-procedures)))
+      (memv b funcall-procedures)
+      (assoc a used-procedure-ids)
+      (assoc b used-procedure-ids)))
 
 (define (assign-parameter-slots! graph)
   (let* ((procs (map car graph))
@@ -5000,12 +5103,24 @@
   (set! second-pass-returns 0)
   (set! dead-procedures 0)
   ;; PASS 0: expand user macros, then built-ins, then lift lambdas.
-  (set! forms (expand-macros! forms))
-  (set! forms (expand-forms! forms))
-  (set! forms (expand-lambdas! forms))
+  (set! forms
+        (handle-exceptions exn
+          (begin
+            (fail "malformed source form rejected during expansion")
+            forms)
+          (begin
+            (set! forms (expand-macros! forms))
+            (set! forms (expand-forms! forms))
+            (set! forms (expand-lambdas! forms))
+            forms)))
+  ;; Reject dotted lists before whole-program analysis can walk them.
+  (check-proper-shapes! forms)
+  (when (pair? errors) (set! forms '()))
   ;; PASS 1: analyze the full source and validate every definition.
   (analyze-program! forms)
-  (validate-forms! forms)
+  (handle-exceptions exn
+    (fail "malformed source form rejected by validator")
+    (validate-forms! forms))
   (if (pair? errors)
       (begin
         (for-each (lambda (e) (print "VALIDATION ERROR: " e))
@@ -5054,6 +5169,11 @@
               (sta-abs! (+ WACC 1))
               (rts!)
               (define-label! fail)
+              ;; A failed allocation must not consume heap space.
+              (lda-abs! WTMP)
+              (sta-abs! HEAP-PTR)
+              (lda-abs! (+ WTMP 1))
+              (sta-abs! (+ HEAP-PTR 1))
               (lda-imm! 0)
               (sta-abs! WACC)
               (sta-abs! (+ WACC 1))

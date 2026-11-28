@@ -223,20 +223,23 @@ rest of the program runs:
 (call music-play)
 ```
 
-- `(inst n)` selects the distortion: 10 is a pure tone, 8 is noise.
+- `(inst n)` selects the distortion: 10 is a pure tone, 8 is 17-bit noise.
 - `(vol n)` sets the starting volume, 0..15.
 - `(decay n)` drops the volume by one every `n` ticks; 0 sustains.
+- `(trans n)` shifts following notes by semitones at compile time.
 - `(loop)` repeats the voice from its first event.
 - Notes are `c`, `cs`, `d`, ..., `b` plus an octave. Durations are ticks, or
   `s` (16th), `e` (8th), `q` (quarter), `h` (half), `w` (whole).
 
-The sequencer uses POKEY timer 2 at 117.19 Hz and reserves channel 1 for
-percussion. Melody, bass, and effects use the other channels. `music-play`
+The sequencer uses POKEY timer 2 at about 122.65 Hz (about 121.5 Hz on PAL)
+and reserves channel 1 for percussion. Melody, bass, and effects use the other
+channels. The note table is tuned for the real 15.7 kHz clock. `music-play`
 installs the timer vector; `music-stop` removes it. The handler saves the
 registers and compiler temporaries, so a long main-loop frame cannot delay a
 note and a DLI can still run.
 
-For a short effect, call `music-sfx!`; it borrows voice 3 for a few ticks:
+For a short effect while the sequencer is installed, call `music-sfx!`; it
+borrows voice 3 for a few ticks and is ignored when music is not playing:
 
 ```scheme
 (call music-sfx! 89 2 10 8)

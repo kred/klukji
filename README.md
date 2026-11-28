@@ -10,8 +10,9 @@ Klukji is a self-contained 8-bit development stack:
   deliberately readable subset and emits ordinary Atari executable files.
 - **A real optimizing back end**: whole-program dead procedure elimination,
   branch relaxation, jump threading, tail calls, and safe instruction-level
-  peepholes. The optimizer removed 5,286 bytes (27.1%) from the pre-optimization
-  Tetris build; the current feature-rich build is 18,655 bytes.
+  peepholes. The current feature build is 22,807 bytes before the second pass
+  and 19,629 bytes after it, a saving of 3,178 bytes (13.9%). An earlier
+  optimizer milestone cut a smaller build from 19,503 to 14,217 bytes.
 - **A practical teaching language**: byte and 16-bit word arithmetic, lists,
   strings, vectors, characters, Atari OS floats, user macros, non-tail
   recursion, and re-entrant procedures.
@@ -130,7 +131,7 @@ Short effects temporarily use the fourth voice.
 │   ├── compiler.scm        Scheme reader, validator, code generator, XEX writer
 │   ├── hw-lib.scm          Atari hardware library written in the subset
 │   ├── tetris-atari.scm    The example game
-│   ├── build-game.scm      Build driver (reads multiple source files)
+│   ├── build-game.scm      Build driver (reads exactly two source files)
 │   ├── compiler-tests.scm  Compiler byte/unit/negative tests
 │   ├── Makefile
 │   └── tests/              Semantic, game, hardware, and mutation tests
@@ -144,25 +145,25 @@ Short effects temporarily use the fourth voice.
 ## Verification
 
 ```sh
-make test              # 120 compiler tests + 47 executable 6502 semantics
-make test-emulator     # 27 game probes + 25 hardware probes in atari800
+make test              # 140 compiler tests + 50 executable 6502 semantics
+make test-emulator     # 30 game probes + 28 hardware probes in atari800
 make test-mutation     # compiler mutation suite
 ```
 
 Current results:
 
 ```text
-compiler-tests.scm:        129 passed, 0 failed
-run_semantic_tests.py:      47 passed, 0 failed
-game probes:                27 passed, 0 failed
-hardware probes:            25 passed, 0 failed
+compiler-tests.scm:        140 passed, 0 failed
+run_semantic_tests.py:      50 passed, 0 failed
+game probes:                30 passed, 0 failed
+hardware probes:            28 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```
 
 The emulator suites require `atari800` on `PATH`; the compiler and semantic
 suites do not. Float tests run under atari800 because they call the Atari OS
-floating-point ROM. The current game build is code `$2000-$68DE` (18,655
-bytes) with 203 of 206 zero-page bytes used.
+floating-point ROM. The current game build is code `$2000-$6CAC` (19,629
+bytes) with 73 of 75 zero-page bytes used.
 
 ## Scope and limits
 
@@ -178,13 +179,17 @@ Scheme. The important limits are:
 - The heap is 4 KB at `$7000-$7FFF` and has no garbage collector. Heap-using
   programs must end below `$7000`. Lists/vectors use 16-bit elements.
 - Strings are immutable. There is no `string-append`, `string-set!`, or
-  string-to-list conversion. `string-length`, `string=?`, and
+  string-to-list conversion. String literals are limited to 252 bytes and
+  literal `string-ref` indices to 251; these forms use an 8-bit Y offset.
+  Vector literals/constructors are limited to 126 elements and literal indices
+  to 125 for the same reason. `string-length`, `string=?`, and
   `vector-length` expose only the low length byte.
 - Floats use the Atari OS decimal floating-point package, not IEEE binary
   floats. `f->int` rounds to nearest and does not check overflow.
 - Word procedures are not first-class values. Byte procedures can be used as
-  values; closures capture by value, with mutable captures written back on a
-  normal return. Up to 12 arguments/captures and 256 closure IDs.
+  values; closures capture by value, with mutable captures written back before
+  every return, including a tail call. Up to 12 arguments/captures and 256
+  closure IDs.
 - Recursion and re-entrancy are supported by saving zero-page frames. The
   6502 stack is only 256 bytes, so very deep non-tail recursion can overflow.
   Tail-only cycles remain constant-space; tail calls in other cycles become
@@ -195,9 +200,10 @@ Scheme. The important limits are:
   hard-coded address from outside the XEX is not supported.
 - `peek`, `poke`, `abyte`, `aset!`, and `screen!` use literal bases.
   `mem-read`/`mem-write` accept computed page/offset pairs.
-- Zero page is a finite resource: 206 bytes, with 204 used by the current
-  game build. Exhaustion is a compile-time error.
-- Code is linked at `$2000` and must stay below the `$8000` video boundary.
+- Zero page is a finite resource: 75 user bytes (`$84-$CE`), with 73 used by
+  the current game build (last byte `$CC`). Exhaustion is a compile-time error.
+- Code is linked at `$2000` and must stay below the `$7000` heap when heap
+  features are used, or the `$8000` video boundary otherwise.
 
 The full list is in the [Language Reference](docs/reference/language.md) and
 the [Atari Reference](docs/reference/atari.md).

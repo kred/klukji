@@ -18,13 +18,15 @@ atari/compiler-tests.scm byte/negative tests
 atari/Makefile           build/test targets
 ```
 
-`build-game.scm` accepts one or more source files and an output path:
+`build-game.scm` accepts a library source, a program source, and an output
+path:
 
 ```sh
-./build-game [-m MODEL] source... output.xex
+./build-game [-m MODEL] library.scm program.scm output.xex
 ```
 
-It reads every form from every file, appends them, and calls the compiler.
+It reads both files in order and calls the compiler. Extra source arguments are
+not supported.
 
 ## Memory layout constants
 
@@ -92,8 +94,8 @@ The compiler is a batch tool. It does not expose an interactive API.
 ### 1. Read forms
 
 The reader accepts either a legacy single outer list or a normal sequence of
-top-level forms. `build-game.scm` reads all files and passes the combined form
-list to `compile-program`.
+top-level forms. `build-game.scm` reads the two source files and passes the
+combined form list to `compile-program`.
 
 ### 2. Macro expansion
 
@@ -113,19 +115,23 @@ unhygienic and must be defined before use.
 The expansion is recursive and happens before validation, so the validator and
 code generator only see core forms.
 
-### 3. Validation
+### 3. Initial analysis and validation
 
-`validate-forms!` walks the expanded forms and checks:
+`analyze-program!` runs before `validate-forms!`: it pre-scans procedures,
+assigns closure IDs, builds the call graph, colors parameter slots, and sizes
+let arenas. Validation then walks the expanded forms and checks:
 
 - integer literal ranges (bytes, addresses);
 - form shapes and arities;
 - procedure existence and call arity;
-- duplicate procedures, parameters, and labels;
+- duplicate procedures, parameters, labels, and `let` binding names;
 - `set!` targets;
-- `let` shape and lexical binding;
+- `let` shape and lexical binding, including improper lists;
+- vector/string literal and literal-index limits;
 - first-class procedure limits;
 - bank form placement;
-- `dli!` and `vector!` handler existence and vector addresses.
+- `dli!` and `vector!` handler existence, zero-parameter non-recursive
+  byte-procedure shape, and vector addresses.
 
 Validation errors call `fail`, which records a message and aborts the build with
 a nonzero exit code.
@@ -182,12 +188,14 @@ against `let-limit`.
 `compile-program` emits:
 
 1. the entry trampoline at `$2000`;
-2. the `%%alloc` heap routine when heap features are used;
-3. re-entrant wrappers for recursive first-class procedures and closures;
-4. procedure bodies via `compile-procedure!`;
+2. procedure bodies via `compile-procedure!` (and the `%%alloc` heap routine
+   when heap features are used);
+3. re-entrant wrappers for recursive first-class procedures;
+4. initialization, closure-entry setup, and static data as needed;
 5. executable top-level forms in source order;
-6. an `RTS`;
-7. closure entries and static data as needed.
+6. an `RTS`.
+
+Literal string/vector data is emitted inline where it is used.
 
 Statements are compiled by `compile-stmt`; byte expressions by `compile-expr`
 and `compile-value`; word expressions by `compile-word-expr` and
@@ -229,10 +237,13 @@ high-byte fixups are then rebuilt from the new layout, and branch displacements
 are range-checked. If no pattern matches, the original fixup tables are left
 untouched.
 
-Measured on the Tetris build: 508 branches relaxed, 29 jump-to-return
+At the optimizer milestone: 508 branches relaxed, 29 jump-to-return
 rewrites, 22 tail calls, 231 peepholes, and 21 dead instructions, saving 2,037
-bytes after dead procedure elimination. The optimizer does not use liveness
-analysis or reorder basic blocks; patterns that need either (for example
+bytes after dead procedure elimination. The current feature build reports 789
+branches relaxed, 34 jumps threaded, 1 jump removed, 23 tail calls, 76
+jump-to-return rewrites, 348 peepholes, and 28 dead instructions, saving 3,178
+bytes (22,807 -> 19,629). The optimizer does not use liveness analysis or
+reorder basic blocks; patterns that need either (for example
 `LDA; CLC; ADC #1; STA` → `INC`) are deliberately left alone. See
 [Optimization](optimization.md) for the research background and the remaining
 opportunities.
@@ -364,9 +375,9 @@ so very deep non-tail recursion can overflow.
 but the graph guarantees that a parameter slot is not used by a procedure that
 can be active concurrently. Globals are never assigned to parameter slots.
 
-The current game reaches 203 of 206 bytes. Adding a global or a parameter can
-push the build over; the compiler reports the name of the allocation that
-failed.
+The current game uses 73 of 75 user bytes (`$84-$CE`, last byte `$CC`).
+Adding a global or a parameter can push the build over; the compiler reports
+the name of the allocation that failed.
 
 ## First-class functions
 
@@ -383,8 +394,14 @@ values (`used-procedure-ids`). A function value is an 8-bit ID. `funcall`:
 4. looks up the table entry at `CLOSURE-BASE + id*16`;
 5. loads the code pointer and jumps.
 
-Mutable captures are written back to the entry on return. There is no GC and
-no shared by-reference environment. The table has 256 entries.
+Mutable captures are written back to the entry before every return, including
+a tail call. There is no GC and no shared by-reference environment. The table
+has 256 entries.
+
+Because a `funcall` can reach any procedure used as a value, those procedures
+are conservatively connected to every `funcall`-containing procedure in the
+conflict graph. Their parameter slots do not alias unrelated procedures, and
+the extra edges make recursion/frame-save analysis safe.
 
 A named recursive procedure used as a value, or a hidden lambda whose body
 calls `funcall`, gets a re-entrant wrapper. The wrapper saves the static frame,

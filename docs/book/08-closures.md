@@ -80,14 +80,10 @@ entry when the lambda returns. That makes independent counters work:
 (funcall c2)   ; 1
 ```
 
-Each closure has its own copy of `n`. The write-back happens on a normal return
-or fallthrough, so the next call sees the updated value. Two closures created
-by the same factory do not share the counter; that is the documented
-limitation.
-
-A closure that exits via a tail call does not perform the capture write-back.
-If a counter closure is tail-called, its last increment may not be saved.
-Use a normal `return` for closures with mutable captures.
+Each closure has its own copy of `n`. The write-back happens before every
+return, including a tail call or fallthrough, so the next call sees the
+updated value. Two closures created by the same factory do not share the
+counter; that is the documented limitation.
 
 ## The closure runtime
 
@@ -115,7 +111,9 @@ program.
 - At most **256 closure IDs**, including named procedures used as values.
 - Captures are copied at creation; mutable captures are written back on return.
 - No shared by-reference environments and no garbage collection.
-- A closure cannot be reentered; the same non-reentrancy rules apply.
+- A non-recursive closure is not safe to re-enter from an interrupt. Recursive
+  closures receive a re-entrant wrapper; ordinary non-reentrancy rules still
+  apply to their parameter slots.
 
 These limits are checked at compile time where possible. If a lambda captures
 too many variables, the build fails with a diagnostic.
@@ -131,7 +129,8 @@ Closures are a good fit for:
 
 They are a poor fit for per-cell drawing or other hot loops. A `funcall` costs
 a table lookup and an indirect jump; a direct `call` is smaller and faster. The
-game uses a closure only for the audio hook, not for the board renderer.
+game no longer uses closures: the audio sequencer runs from the timer
+interrupt, and the state loops are ordinary tail calls.
 
 ## Tail calls through `funcall`
 
@@ -143,8 +142,8 @@ A tail call can go through a function value:
 ```
 
 The same tail-call rules apply: the call must be the direct argument of
-`return`. This is how the game's state loops and audio hook fit together
-without growing the stack.
+`return`. Mutable captures are written back before the indirect jump, so a
+tail-called closure still sees updated state.
 
 ## A small dispatch example
 

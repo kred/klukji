@@ -71,7 +71,20 @@
  ;; an octave 0..7.  Durations are ticks, or s/e/q/h/w for 15/30/60/120/240.
  (define-macro (song . voices)
    (letrec
-       ((note-number
+       ((check-nibble
+         (lambda (x what)
+           (unless (and (integer? x) (<= 0 x 15))
+             (error (string-append "song: " (symbol->string what)
+                                   " must be 0..15")))
+           x))
+        (shift-note
+         (lambda (note n)
+           (let ((lin (+ (* 12 (quotient note 16))
+                         (modulo note 16) n)))
+             (if (or (< lin 0) (> lin 95))
+                 (error "song: transposed note out of range" note n))
+             (+ (* 16 (quotient lin 12)) (modulo lin 12)))))
+        (note-number
          (lambda (s)
            (let* ((text (symbol->string s))
                   (n (string-length text)))
@@ -106,21 +119,21 @@
                  (else (error "song: bad duration" x)))))
         (compile-events
          (lambda (events start)
-           (let loop ((es events) (out '()))
+           (let loop ((es events) (out '()) (trans 0))
              (cond
               ((null? es) (reverse (cons #x86 out)))
               ((and (symbol? (car es)) (note-number (car es)))
                (if (null? (cdr es))
                    (error "song: note needs a duration" (car es))
-                   (let ((note (note-number (car es)))
+                   (let ((note (shift-note (note-number (car es)) trans))
                          (ticks (duration (cadr es))))
-                     (loop (cddr es) (cons ticks (cons note out))))))
+                     (loop (cddr es) (cons ticks (cons note out)) trans))))
               ((and (pair? (car es))
                     (symbol? (car (car es)))
                     (note-number (car (car es))))
-               (let ((note (note-number (car (car es))))
+               (let ((note (shift-note (note-number (car (car es))) trans))
                      (ticks (duration (cadr (car es)))))
-                 (loop (cdr es) (cons ticks (cons note out)))))
+                 (loop (cdr es) (cons ticks (cons note out)) trans)))
               ((or (eq? (car es) 'r)
                    (and (pair? (car es)) (eq? (car (car es)) 'r)))
                (let ((ticks (if (pair? (car es))
@@ -130,21 +143,22 @@
                                       (error "song: rest needs a duration"))
                                   (duration (cadr es))))))
                  (loop (if (pair? (car es)) (cdr es) (cddr es))
-                       (cons ticks (cons #x80 out)))))
+                       (cons ticks (cons #x80 out)) trans)))
               ((pair? (car es))
                (let ((cmd (car (car es))))
                  (case cmd
                    ((inst) (loop (cdr es)
-                                 (cons (cadr (car es)) (cons #x81 out))))
+                                 (cons (check-nibble (cadr (car es)) 'inst)
+                                       (cons #x81 out)) trans))
                    ((vol) (loop (cdr es)
-                                (cons (cadr (car es)) (cons #x82 out))))
+                                (cons (check-nibble (cadr (car es)) 'vol)
+                                      (cons #x82 out)) trans))
                    ((decay) (loop (cdr es)
-                                  (cons (cadr (car es)) (cons #x83 out))))
-                   ((trans) (loop (cdr es)
-                                  (cons (modulo (cadr (car es)) 256)
-                                        (cons #x84 out))))
-                   ((loop) (loop (cdr es) (cons start (cons #x85 out))))
-                   ((end) (loop (cdr es) (cons #x86 out)))
+                                  (cons (check-nibble (cadr (car es)) 'decay)
+                                        (cons #x83 out)) trans))
+                   ((trans) (loop (cdr es) out (cadr (car es))))
+                   ((loop) (loop (cdr es) (cons start (cons #x85 out)) trans))
+                   ((end) (loop (cdr es) (cons #x86 out) trans))
                    (else (error "song: unknown command" (car es))))))
               (else (error "song: bad event" (car es)))))))
         (compile-voice
@@ -158,7 +172,7 @@
      (let loop ((vs voices) (offset 0) (starts '()) (bytes '()))
        (if (null? vs)
            (let ((data (list->string (map integer->char (reverse bytes)))))
-             (if (> (string-length data) 255)
+             (if (> (string-length data) 208)
                  (error "song: score exceeds 208 bytes (closure call block starts at $0AD0)")
                  `(begin
                     (wlow (call-word music-load ,data))
@@ -500,7 +514,13 @@
    (aset! 2432 3 255)
    (aset! 2432 4 1)
    (aset! 2432 5 0)
-   (aset! 2432 6 0))
+   (aset! 2432 6 0)
+   (aset! 2432 7 0))
+
+ ;; True after an overflow or a layout error; dl-install! then refuses to
+ ;; publish the malformed list.
+ (define (dl-error?) (return (abyte 2432 6)))
+ (define (dl-scanlines) (return (abyte 2432 7)))
 
  (define (dl-emit! byte)
    (when (zero? (abyte 2432 6))
@@ -549,24 +569,41 @@
      (aset! 2432 2 (+ (abyte 2432 2) (if (> lo 255) 1 0)))))
 
  (define (dl-mode-flags! mode rows dli-last)
+   (when (or (< mode 2) (> mode 15))
+     (aset! 2432 6 1)
+     (return 0))
    (let ((bytes (call dl-antic-bytes mode))
          (n 0))
      (while (< n rows)
        (let ((op mode)
              (lms (abyte 2432 4))
              (last (= (1+ n) rows)))
-         ;; ANTIC's 4K window wraps unless a new LMS is loaded.
+         ;; A line may not straddle a 4K boundary: ANTIC's 12-bit screen
+         ;; counter wraps inside the block, and an LMS cannot repair it.
          (when (and (= (band (abyte 2432 2) 15) 15)
-                    (> (+ (abyte 2432 1) bytes) 255))
+                    (> (abyte 2432 1) (- 255 bytes)))
+           (aset! 2432 6 1)
+           (return 0))
+         ;; A line that starts exactly on a 4K boundary needs an LMS because
+         ;; the previous line's counter wrapped to the start of the block.
+         (when (and (= (band (abyte 2432 2) 15) 0)
+                    (= (abyte 2432 1) 0))
            (set! lms 1))
+         (when (> (abyte 2432 7)
+                  (- 255 (call dl-antic-scanlines mode)))
+           (aset! 2432 6 1)
+           (return 0))
+         (aset! 2432 7 (+ (abyte 2432 7)
+                          (call dl-antic-scanlines mode)))
          (when (not (zero? lms))
            (set! op (+ op 64))
            (when (= (abyte 2432 3) 255)
              (aset! 2432 3 (abyte 2432 0)))
            (aset! 2432 4 0))
-         (when (and dli-last last) (set! op (+ op 128)))
+         (when (or (and dli-last last)
+                   (not (zero? (abyte 2432 5))))
+           (set! op (bor op 128)))
          (when (not (zero? (abyte 2432 5)))
-           (set! op (+ op 128))
            (aset! 2432 5 0))
          (call dl-emit! op)
          (when (not (zero? (band op 64)))
@@ -582,14 +619,19 @@
    (call dl-mode-flags! mode rows 1))
 
  (define (dl-blank! count)
-   (let ((n count) (dli (abyte 2432 5)))
-     (aset! 2432 5 0)
-     (while (> n 0)
-       (let ((k (if (> n 8) 8 n))
-             (last (<= n 8)))
-         (call dl-emit! (+ (* (- k 1) 16)
-                           (if (and dli last) 128 0)))
-         (set! n (- n k))))))
+   (when (> count 0)
+     (when (> (abyte 2432 7) (- 255 count))
+       (aset! 2432 6 1)
+       (return 0))
+     (aset! 2432 7 (+ (abyte 2432 7) count))
+     (let ((n count) (dli (abyte 2432 5)))
+       (aset! 2432 5 0)
+       (while (> n 0)
+         (let ((k (if (> n 8) 8 n))
+               (last (<= n 8)))
+           (call dl-emit! (+ (* (- k 1) 16)
+                             (if (and dli last) 128 0)))
+           (set! n (- n k)))))))
 
  (define (dl-blank-dli! count)
    (aset! 2432 5 1)
@@ -611,21 +653,27 @@
 
  (define (dl-jvb!)
    (when (zero? (abyte 2432 6))
-     (call dl-emit! 65)
-     (call dl-emit! 0)
-     (call dl-emit! 140)))
+     (if (<= (abyte 2432 0) 252)
+         (begin
+           (call dl-emit! 65)
+           (call dl-emit! 0)
+           (call dl-emit! 140))
+         (aset! 2432 6 1))))
 
  (define (dl-install!)
-   (poke 560 0) (poke 561 140)
-   (poke 54274 0) (poke 54275 140))
+   (when (zero? (abyte 2432 6))
+     (poke 560 0) (poke 561 140)
+     (poke 54274 0) (poke 54275 140)))
 
  (define (dl-first-lms) (abyte 2432 3))
 
  (define (dl-patch-lms! page)
    (let ((off (abyte 2432 3)))
-     (when (= off 255) (set! off 4))
-     (aset! 35840 (+ off 1) 0)
-     (aset! 35840 (+ off 2) page)))
+     (when (and (zero? (abyte 2432 6))
+                (not (= off 255))
+                (<= (+ off 2) 255))
+       (aset! 35840 (+ off 1) 0)
+       (aset! 35840 (+ off 2) page))))
 
  ;; Set up ANTIC mode-4 display list, multicolor font, screen and palette.
  (define (init-video)
@@ -675,9 +723,9 @@
  (define (show-screen!)
    (call dl-patch-lms! 128))
 
- (define (set-hscroll! n) (poke 54276 n) (poke 35872 n))
- (define (set-vscroll! n) (poke 54277 n) (poke 35873 n))
- (define (set-chactl! n) (poke 54273 n) (poke 35874 n))
+ (define (set-hscroll! n) (poke 54276 n))
+ (define (set-vscroll! n) (poke 54277 n))
+ (define (set-chactl! n) (poke 54273 n) (poke 755 n))
  (define (set-chbase! page) (poke 54281 page) (poke 756 page))
  (define (set-dmactl! value) (poke 559 value) (poke 54272 value))
  (define (set-nmien! value) (poke 54286 value))
@@ -856,11 +904,11 @@
  ;; --------------------------------------------------------------------
  ;; POKEY channels 0..3.  Channel 1 (AUDF2/AUDC2) is also timer 2, so
  ;; the sequencer reserves it for percussion and never writes AUDF2
- ;; while the timer is running.  The timer runs at 15 kHz / 128 =
- ;; 117.19 Hz, giving 8.53 ms per sequencer tick.
+ ;; while the timer is running.  The timer runs at 15.7 kHz / 128 =
+ ;; about 122.65 Hz on NTSC, giving 8.15 ms per sequencer tick.
  ;;
  ;; State layout:
- ;;   $0940-$094F  note table (octave-3 AUDF+1 for C..B)
+ ;;   $0940-$094F  note table (octave-3 AUDF+1 for C..B, 15.7 kHz)
  ;;   $0950-$096F  four voices, 8 bytes each
  ;;   $0970-$097F  sequencer globals
  ;;   $0980-$098F  display-list builder (see video section)
@@ -874,6 +922,7 @@
  ;; event guard, IRQ counter, saved timer vector low/high.
 
  (define audctl 0)
+ (define music-installed 0)
 
  (define (sound-init)
    (set! audctl 0)
@@ -896,7 +945,7 @@
    (set! ctrl (+ 160 (band volume 15)))
    (if (= pair 0)
        (begin
-         (set! audctl (bor audctl 4))
+         (set! audctl (bor audctl 16))
          (poke 53768 audctl)
          (poke 53760 lo) (poke 53762 hi)
          (poke 53761 ctrl) (poke 53763 0)))
@@ -910,7 +959,7 @@
  (define (clear-tone16! pair)
    (if (= pair 0)
        (begin
-         (set! audctl (band audctl 251))
+         (set! audctl (band audctl 239))
          (poke 53768 audctl)
          (poke 53761 0) (poke 53763 0)))
    (if (= pair 1)
@@ -949,19 +998,23 @@
  ;; Reset the note table, voices, and sequencer globals.  Safe to call
  ;; before music-play; it does not install the timer vector.
  (define (music-init)
+   ;; Clearing $0950-$097F while the timer is installed would lose the saved
+   ;; vector and leave IRQEN enabled.  The flag is initialized to 0 at load.
+   (when (not (zero? music-installed)) (call music-stop))
    (call sound-init)
-   (aset! 2368 0 244)
-   (aset! 2368 1 230)
-   (aset! 2368 2 217)
-   (aset! 2368 3 205)
-   (aset! 2368 4 193)
-   (aset! 2368 5 182)
-   (aset! 2368 6 172)
-   (aset! 2368 7 162)
-   (aset! 2368 8 153)
-   (aset! 2368 9 144)
-   (aset! 2368 10 136)
-   (aset! 2368 11 129)
+   ;; AUDF+1 for C3..B3 tuned to the real 15.7 kHz clock.
+   (aset! 2368 0 120)
+   (aset! 2368 1 114)
+   (aset! 2368 2 106)
+   (aset! 2368 3 100)
+   (aset! 2368 4 96)
+   (aset! 2368 5 90)
+   (aset! 2368 6 84)
+   (aset! 2368 7 80)
+   (aset! 2368 8 76)
+   (aset! 2368 9 72)
+   (aset! 2368 10 68)
+   (aset! 2368 11 64)
    (aset! 2368 12 0)
    (aset! 2368 13 0)
    (aset! 2368 14 0)
@@ -980,17 +1033,22 @@
  ;; Copy a packed score (up to 208 bytes) into the song page.  The closure
  ;; call block at $0AD0-$0AEF must not be overwritten.
  (define-word (music-load score)
+   (php) (sei)
    (let ((i 0)
          (n (string-length score)))
      ;; Never cross into the closure call block at $0AD0.
      (when (> n 208) (set! n 208))
      (while (< i n)
        (aset! 2560 i (string-ref score i))
-       (set! i (1+ i))))
+       (set! i (1+ i)))
+     (aset! 2416 9 n))
+   (plp)
    (return-word 0))
 
  ;; Start one voice at a byte offset in the song page.
  (define (music-start voice offset)
+   (when (or (> voice 3) (>= offset (abyte 2416 9))) (return 0))
+   (php) (sei)
    (let ((base (+ 80 (* voice 8))))
      (mem-write 9 base offset)
      (mem-write 9 (+ base 1) 0)
@@ -1006,26 +1064,29 @@
                           ((= voice 1) 2)
                           ((= voice 2) 4)
                           (else 8)))))
+   (plp)
    (return 0))
 
  (define (music-playing?) (return (abyte 2416 0)))
  (define (music-irq-count) (return (abyte 2416 6)))
 
- ;; Install the timer-2 vector and enable the 117 Hz tick.  The old
+ ;; Install the timer-2 vector and enable the ~123 Hz tick.  The old
  ;; vector is saved so music-stop can restore it.
  (define (music-play)
    (when (zero? (abyte 2416 0))
+     (php) (sei)
      (aset! 2416 7 (peek 530))
      (aset! 2416 8 (peek 531))
      (vector! 530 music-irq)
      (aset! 2416 0 1)
+     (set! music-installed 1)
      (mem-write 210 8 (if (zero? (abyte 2419 0)) 1 9)) ; 15 kHz + optional pair
      (mem-write 210 2 127)        ; AUDF2 timer divisor
      (mem-write 210 3 0)          ; keep percussion silent for now
      (poke 16 (bor (peek 16) 2))  ; POKMSK shadow: timer 2
      (mem-write 210 14 (peek 16)) ; IRQEN
      (mem-write 210 9 0)          ; STIMER starts all dividers
-     (cli))
+     (plp))
    (return 0))
 
  ;; Pair channels 2+3 (zero-based) into a 16-bit voice on track 2.
@@ -1038,15 +1099,16 @@
 
  (define (music-stop)
    (when (not (zero? (abyte 2416 0)))
-     (sei)
+     (php) (sei)
      (aset! 2416 0 0)
+     (set! music-installed 0)
      (poke 16 (band (peek 16) 253))
      (mem-write 210 14 (peek 16))
      (mem-write 210 8 0)
      (poke 530 (abyte 2416 7))
      (poke 531 (abyte 2416 8))
      (call sound-init)
-     (cli))
+     (plp))
    (return 0))
 
  ;; IRQ entry: the OS has already pushed A.  Save X/Y and the four
@@ -1190,11 +1252,6 @@
                                         15))))
                (mem-write 9 (abyte 2460 0) (+ (abyte 2456 0) 2))
                (aset! 2461 0 (1+ (abyte 2461 0))))
-              ((= (abyte 2457 0) 132)
-               (mem-write 9 (+ (abyte 2460 0) 5)
-                          (mem-read 10 (+ (abyte 2456 0) 1)))
-               (mem-write 9 (abyte 2460 0) (+ (abyte 2456 0) 2))
-               (aset! 2461 0 (1+ (abyte 2461 0))))
               ((= (abyte 2457 0) 133)
                (mem-write 9 (abyte 2460 0)
                           (mem-read 10 (+ (abyte 2456 0) 1)))
@@ -1219,9 +1276,10 @@
              (call music-silence-current))))))
 
  ;; Current voice in 2416/4, base in 2460, note in 2462.
+ ;; The song macro applies (trans n) when it packs notes, so this routine
+ ;; only validates the packed note code and looks up the 15 kHz table.
  ;; The note table is indexed by semitone; octave 3 is the base.
  (define (music-note-on)
-   (aset! 2462 0 (+ (abyte 2462 0) (mem-read 9 (+ (abyte 2460 0) 5))))
    (if (or (>= (abyte 2462 0) 128)
            (>= (band (abyte 2462 0) 15) 12))
        (call music-silence-current)
@@ -1296,9 +1354,11 @@
 
  ;; Effect overlay on channel 3.  ticks is in sequencer ticks.
  (define (music-sfx! note ticks distortion volume)
-   (when (not (zero? (abyte 2419 0))) (return 0))
-   (sei)
-   (aset! 2448 0 ticks)
+   (when (or (not (zero? (abyte 2419 0)))
+             (zero? music-installed))
+     (return 0))
+   (php) (sei)
+   (aset! 2448 0 (if (zero? ticks) 1 ticks))
    (aset! 2448 1 note)
    (aset! 2448 2 distortion)
    (aset! 2448 3 volume)
@@ -1321,7 +1381,7 @@
      (mem-write 210 6 (1- (abyte 2459 0)))
      (mem-write 210 7 (bor (* 16 (band distortion 15))
                            (band volume 15))))
-   (cli)
+   (plp)
    (return 0))
 
  ;; --------------------------------------------------------------------

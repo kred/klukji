@@ -565,6 +565,40 @@ PROGRAMS = [
  (poke 1540 (string? (quote "x")))
  (label DONE) (goto DONE))
 ''', {0x600: [1, 2, 3, 1, 1]}),
+    ("tail-capture-writeback", None, '''
+(
+ (define (make-counter)
+   (let ((n 0))
+     (lambda ()
+       (set! n (+ n 1))
+       (return (call identity n)))))
+ (define (identity x) (return x))
+ (define c (call make-counter))
+ (label START)
+ (poke 1536 (funcall c))
+ (poke 1537 (funcall c))
+ (label DONE) (goto DONE))
+''', {0x600: [1, 2]}),
+    ("funcall-param-alias", None, '''
+(
+ (define (bump y) (set! y (+ y 1)) (return y))
+ (define (apply-one f x) (return (funcall f x)))
+ (define (outer z) (call apply-one bump z) (return z))
+ (label START)
+ (poke 1536 (call outer 5))
+ (label DONE) (goto DONE))
+''', {0x600: [5]}),
+    ("funcall-frame-save", None, '''
+(
+ (define (b y) (return (call a b y)))
+ (define (a f x)
+   (if (= x 0) (return 42))
+   (funcall f (- x 1))
+   (return x))
+ (label START)
+ (poke 1536 (call b 3))
+ (label DONE) (goto DONE))
+''', {0x600: [3]}),
     ("recursive-closure", None, '''
 (
  (define f 0)

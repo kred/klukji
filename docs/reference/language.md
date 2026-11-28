@@ -435,8 +435,8 @@ actually used as values receive static closure entries.
 - Function values are 8-bit IDs; the closure table has 256 entries.
 - Up to 12 arguments/captures per closure.
 - Captures are copied by value at creation.
-- Mutable captures are written back to the closure entry on a normal return or
-  fallthrough.
+- Mutable captures are written back to the closure entry before every return,
+  including a tail call or fallthrough.
 - No shared by-reference environments and no garbage collector.
 - Recursive procedures and recursive closures receive re-entrant wrappers.
 
@@ -446,10 +446,11 @@ pointer.
 
 Caveats:
 
-- Mutable captures are written back on a normal `return` or fallthrough, but
-  **not** when the closure exits via a tail call.
 - `funcall` performs no runtime arity or type check. Wrong argument counts use
   stale argument-block bytes; an invalid ID jumps to arbitrary memory.
+- Because a `funcall` can reach any procedure used as a value, those
+  procedures are treated conservatively for parameter-slot coloring and
+  recursion/frame analysis.
 - Dynamic IDs wrap after 256 allocations; there is no garbage collector.
 - A named procedure used as a value is recognized only when the program uses
   first-class features somewhere (a lambda or `funcall`); otherwise the symbol
@@ -533,8 +534,9 @@ String literals are tagged objects in the code segment. They are immutable.
 ```
 
 String lengths are stored as 16-bit values, but `string-length` and `string=?`
-use the low byte. Keep strings at 255 bytes or fewer when using those forms.
-`string-ref` does not bounds-check.
+use the low byte. String literals are limited to 252 bytes and literal
+`string-ref` indices to 251; the index is added to an 8-bit Y offset. Dynamic
+indices are not bounds-checked, so keep them in 0..251.
 
 There is no string mutation, `string-append`, or string-to-list conversion yet.
 
@@ -560,9 +562,11 @@ Vector literals are tagged objects in the code segment and are immutable.
 (poke 1538 (wlow (vector-ref v 1)))  ; 99
 ```
 
-`vector-ref` and `vector-set!` do not bounds-check. `vector-set!` on a static
-`#(...)` literal writes into the code segment; only mutate vectors created with
-`(vector ...)`.
+Vector literals and `(vector ...)` constructors are limited to 126 elements;
+literal `vector-ref`/`vector-set!` indices are limited to 125 because the
+element offset is an 8-bit Y value. Dynamic indices are not bounds-checked, so
+keep them in 0..125. `vector-set!` on a static `#(...)` literal writes into the
+code segment; only mutate vectors created with `(vector ...)`.
 
 ## Floating point
 
@@ -718,11 +722,16 @@ These are intended for library/DLI work and advanced code:
 | `(rti)` | return from interrupt |
 
 `dli!` takes a procedure name; the handler must end with `rti`. `vector!` takes
-a literal address and a procedure name; it writes the handler's low/high bytes
-to `address` and `address+1`. Use it for POKEY timer vectors such as `$0212`
-(timer 2) or an OS vector you have saved. The handler must preserve A/X/Y and
-any compiler temporaries it uses; the library's `music-irq` is a worked
-example. See the [Atari Reference](atari.md) and the library's DLI examples.
+a literal address (0..65534) and a procedure name; it writes the handler's
+low/high bytes to `address` and `address+1`. Use it for POKEY timer vectors
+such as `$0212` (timer 2) or an OS vector you have saved. The write is two
+separate stores, so mask the interrupt source (or disable interrupts) while
+installing it. The handler must be a non-recursive byte procedure with no
+parameters; it should preserve A/X/Y and any compiler temporaries it uses. Avoid `let`/word
+expressions in handlers unless their slots cannot alias the interrupted
+mainline. The library's `music-irq`
+is a worked example. See the [Atari Reference](atari.md) and the library's
+DLI examples.
 `jsr` is an escape hatch for OS routines and hand-written assembly; it does not
 save or restore compiler frames.
 
@@ -754,22 +763,23 @@ $1B00-$1B0B word/heap scratch
 ```
 
 The compiler reports zero-page exhaustion as a compile-time error. The current
-game uses 203 of 206 available bytes. Word variables and word procedures
-consume two bytes per binding/parameter.
+game uses 73 of 75 user bytes (`$84-$CC`; two free). Word variables and word
+procedures consume two bytes per binding/parameter.
 
 ### Entry and XEX
 
 Generated code is linked at `$2000`:
 
 1. a trampoline at `$2000` jumps over procedure bodies;
-2. runtime helpers (`%%alloc`, re-entrant wrappers) follow;
-3. procedure bodies follow;
+2. procedure bodies follow (plus `%%alloc` when heap features are used);
+3. re-entrant wrappers and closure-entry initialization follow;
 4. executable top-level forms run in source order;
 5. an `RTS` follows them;
 6. the XEX run address is `$2000`.
 
-The segment must end below `$8000`; heap-using programs must end below `$7000`.
-The current game ends at `$68DE`.
+Literal data is emitted inline where it is used. The segment must end below the
+`$7000` heap when heap features are used, or below `$8000` otherwise. The
+current game ends at `$6CAC`, 851 bytes below the heap.
 
 ### Optimization
 
@@ -795,8 +805,8 @@ Two late passes then run over the whole program:
   byte-exact. The pass does not reorder basic blocks, use liveness analysis, or
   touch hardware registers.
 
-The current Tetris build uses these passes to fit in 18,655 bytes instead of
-21,472 (2,817 bytes saved). See [Compiler Internals](../compiler.md) for the exact rules.
+The current Tetris build uses these passes to fit in 19,629 bytes instead of
+22,807 (3,178 bytes saved). See [Compiler Internals](../compiler.md) for the exact rules.
 
 ## Diagnostics
 
@@ -804,15 +814,16 @@ The compiler reports:
 
 - unknown variables and procedures;
 - wrong arity;
-- invalid form shapes;
-- literal/address range errors;
-- duplicate labels, procedures, parameters;
+- invalid form shapes, including dotted/improper lists;
+- literal/address range errors, including `vector!` above `$FFFE`;
+- duplicate labels, procedures, parameters, and `let` binding names;
+- vector/string literal and literal-index limits;
 - unknown or invalid `set!`/`set-word!` targets;
 - byte/word representation mismatches;
 - first-class procedure limits;
 - zero-page exhaustion;
 - code/heap overlap;
-- bank switches at/above `$4000`;
+- direct bank switches whose 24-byte PORTB sequence would cross `$4000`;
 - malformed macros and macro-expansion loops.
 
 The build exits nonzero on the first failed program; fix the first error before
@@ -828,6 +839,9 @@ reading later ones.
 - `string-length`/`string=?`/`vector-length` expose only the low length byte.
 - No bounds checks in `string-ref`, `vector-ref`, or `vector-set!`.
 - `vector-set!` on a static `#(...)` literal writes into the code segment.
+- `(vector ...)` stages two stack bytes per element. The 126-element limit is
+  the 8-bit-index format limit, not a guarantee that a deeply nested
+  constructor fits the 256-byte 6502 stack.
 - Floats require the Atari OS FP ROM and are decimal, not IEEE binary floats.
 - `f->int` rounds; there is no overflow check.
 - Word procedures are not first-class values.

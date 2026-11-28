@@ -57,8 +57,8 @@ The compiler added safe structured reductions:
 - shifts/masks for power-of-two multiply/divide/modulo;
 - screen-pointer stores with clipping.
 
-The game shrank substantially while gaining features. The current build is
-14,217 bytes, down from 24,102 in the pre-optimization snapshot.
+The game shrank substantially while gaining features. At this optimizer
+milestone the build was 14,217 bytes, down from 19,503 before the second pass.
 
 ## 5. First-class functions, closures, and tail calls
 
@@ -71,9 +71,10 @@ The compiler added:
 - direct tail calls via `JMP`, including mutual tail recursion;
 - `mem-read`/`mem-write` for computed page/offset addresses.
 
-Only procedures actually used as values receive static closure entries. The
-game uses a closure for its per-frame audio hook and tail-called state loops,
-but keeps closures out of hot per-cell paths.
+Only procedures actually used as values receive static closure entries. At
+that milestone the game used a closure for its per-frame audio hook and
+tail-called state loops; the current game uses a timer interrupt and no
+closures.
 
 ## 6. Speed and level curve
 
@@ -147,14 +148,14 @@ and reset `bagidx` to 0:
 ## 10. Current state
 
 ```text
-compiler-tests.scm:        129 passed, 0 failed
-run_semantic_tests.py:      47 passed, 0 failed
-game probes:                27 passed, 0 failed
-hardware probes:            25 passed, 0 failed
+compiler-tests.scm:        140 passed, 0 failed
+run_semantic_tests.py:      50 passed, 0 failed
+game probes:                30 passed, 0 failed
+hardware probes:            28 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 
-code:                       $2000-$68DE, 18,655 bytes
-zero page:                  203 / 206 bytes
+code:                       $2000-$6CAC, 19,629 bytes
+zero page:                  73 / 75 bytes
 ```
 
 The language expansion added explicit 16-bit words and word procedures,
@@ -221,11 +222,12 @@ The hardware library originally hard-coded one mode-4 display list and a
 per-frame tone table. A later pass made both layers general:
 
 - `display-list` is a compile-time form over the `dl-*` builder. It supports
-  every ANTIC text and map mode, mixed regions, LMS placement, DLI bits,
-  scrolling, and double-buffer patching.
+  every ANTIC text and map mode, mixed regions, LMS placement, DLI bits, and
+  single-LMS double-buffer patching. A line that would cross a 4K boundary is
+  rejected rather than silently wrapped.
 - The sound layer grew a four-track sequencer with a readable `song` notation,
   note/instrument/volume/decay events, looping, effects, and 16-bit paired
-  bass. It runs from POKEY timer 2 at 117.19 Hz, not from the game loop.
+  bass. It runs from POKEY timer 2 at 122.65 Hz, not from the game loop.
 - The compiler gained `(vector! address handler)` and absolute
   `lda`/`sta`/`ldx`/`ldy`/`stx`/`sty` forms so an interrupt handler can save
   and restore compiler temporaries. Macro expansion was also made syntax-aware:
@@ -234,10 +236,13 @@ per-frame tone table. A later pass made both layers general:
 
 Tetris now loads a packed three-voice score and starts the timer once. The
 music continues through title, play, pause, and game-over screens, and a DLI
-can run at the same time. The build is 18,655 bytes with 203 of 206 zero-page
+can run at the same time. The build is 19,629 bytes with 73 of 75 zero-page
 bytes used; the extra size buys the generic display builder and the sequencer.
-The emulator suite grew display-list byte checks, an interrupt-during-spin
-test, a DLI+music coexistence test, and a 16-bit bass test.
+The emulator suite grew display-list byte checks, 4K/overflow guard probes, a
+pitch/transpose probe, an interrupt-during-spin test, a DLI+music coexistence
+test, and a 16-bit bass test. A later review pass fixed capture write-back
+through tail calls, funcall slot/frame analysis, semitone transpose, the 15 kHz
+note table, scroll-shadow placement, and several validator bounds.
 
 ## 13. Publication
 

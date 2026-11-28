@@ -393,6 +393,63 @@ CASES = {
  (poke 53767 (peek 32908))
  (label DONE) (goto DONE))
 ''', [0, 0, 5, 8, 3, 3, 3, 3]),
+ "ghost-landing": ('''
+ (label START)
+ (call init-shapes)
+ (call clear-board)
+ ;; O is one row above its landing square; its ghost overlaps the lower row.
+ (set! pt 0) (set! px 4) (set! py 17) (set! prot 0)
+ (call draw-piece-at pt prot px py 3)
+ (call set-old-piece)
+ (set! t6 255)
+ (call draw-ghost)
+ ;; Landing frame: the piece must remain visible, not be erased by the ghost.
+ (set! py 18)
+ (call sync-piece)
+ (poke 53760 (peek 33587))
+ (poke 53761 (peek 33588))
+ (poke 53762 (peek 33627))
+ (poke 53763 (peek 33628))
+ (label DONE) (goto DONE))
+''', [3, 3, 3, 3]),
+ "lock-bevel": ('''
+ (label START)
+ (call init-shapes)
+ (call init-bag)
+ (call clear-board)
+ (set! t6 255)
+ ;; A landed block at row 10 is exposed (code 5).
+ (aset! 2048 104 1)
+ (call draw-board)
+ ;; Lock an O on rows 8-9, covering row 10.
+ (set! pt 0) (set! px 4) (set! py 8) (set! prot 0)
+ (call lock-piece)
+ (poke 53760 (peek 33267))
+ (poke 53761 (peek 33268))
+ (poke 53762 (peek 33307))
+ (poke 53763 (peek 33308))
+ (label DONE) (goto DONE))
+''', [8, 0, 0, 0]),
+ "counter-saturate": ('''
+ (label START)
+ (call init-shapes)
+ (call init-bag)
+ (call clear-board)
+ (set! si 0)
+ (while (< si 10)
+   (when (or (< si 4) (> si 5))
+     (aset! 2048 (+ 180 si) 1)
+     (aset! 2048 (+ 190 si) 1))
+   (set! si (1+ si)))
+ (set! lines 254) (set! score 250) (set! level 25)
+ (set! px 4) (set! py 0) (set! pt 0) (set! prot 0) (set! bagidx 0)
+ (call hard-drop)
+ (poke 53760 score)
+ (poke 53761 lines)
+ (poke 53762 level)
+ (poke 53763 highscore)
+ (label DONE) (goto DONE))
+''', [255, 255, 25, 255]),
  "music-state": ('''
  (label START)
  (call init-system)
@@ -415,19 +472,20 @@ CASES = {
  "tone-sfx": ('''
  (label START)
  (call music-init)
- (call music-sfx! 60 5 10 9)
+ ;; No timer installed yet: the effect is refused, not left stuck.
+ (call music-sfx! 64 5 10 9)
  (poke 53760 (abyte 2448 0))
  (poke 53761 (abyte 2448 1))
- (poke 53762 (abyte 2448 2))
- (poke 53763 (abyte 2448 3))
- (call music-sfx-tick)
- (call music-sfx-tick)
- (call music-sfx-tick)
- (call music-sfx-tick)
- (call music-sfx-tick)
- (poke 53764 (abyte 2448 0))
+ ;; With the timer installed the effect fields are recorded.
+ (call music-play)
+ (call music-sfx! 64 5 10 9)
+ (call music-stop)
+ (poke 53762 (abyte 2448 0))
+ (poke 53763 (abyte 2448 1))
+ (poke 53764 (abyte 2448 2))
+ (poke 53765 (abyte 2448 3))
  (label DONE) (goto DONE))
-''', [5, 60, 10, 9, 0, 0, 0, 0]),
+''', [0, 0, 5, 64, 10, 9]),
  "title-layout": ('''
  (label START)
  (call init-system)

@@ -416,6 +416,88 @@
                (label START)
                (call f))))
 
+(check "vector! rejects address 65535"
+       (begin
+         (reset-emitter!)
+         (compile-errors '((define (h) (rti))
+                           (label START)
+                           (vector! 65535 h)))
+         (pair? errors))
+       #t)
+(check "duplicate let binding rejected"
+       (begin
+         (reset-emitter!)
+         (compile-errors '((label START)
+                           (return (let ((x 1) (x 2)) x))))
+         (pair? errors))
+       #t)
+(check "let binding with extra element rejected"
+       (begin
+         (reset-emitter!)
+         (compile-errors '((label START)
+                           (return (let ((x 1 2)) x))))
+         (pair? errors))
+       #t)
+
+(check "call with #f name is rejected"
+       (begin
+         (reset-emitter!)
+         (compile-errors '((label START) (call #f)))
+         (pair? errors))
+       #t)
+(check "lda #f is rejected"
+       (begin
+         (reset-emitter!)
+         (compile-errors '((label START) (lda #f)))
+         (pair? errors))
+       #t)
+(check "goto #f is rejected"
+       (begin
+         (reset-emitter!)
+         (compile-errors '((label START) (goto #f)))
+         (pair? errors))
+       #t)
+(check "vector! with #f handler is rejected"
+       (begin
+         (reset-emitter!)
+         (compile-errors '((label START) (vector! 530 #f)))
+         (pair? errors))
+       #t)
+
+(check "improper argument list is rejected"
+       (begin
+         (reset-emitter!)
+         (compile-errors '((define (f x) (return x))
+                           (label START)
+                           (return (call f 1 . 2))))
+         (pair? errors))
+       #t)
+
+(check "macro wrong arity is rejected"
+       (begin
+         (reset-emitter!)
+         (compile-errors '((define-macro (m a) a)
+                           (label START)
+                           (return (m))))
+         (pair? errors))
+       #t)
+(check "macro transformer exception is rejected"
+       (begin
+         (reset-emitter!)
+         (compile-errors '((define-macro (m) (error "boom"))
+                           (label START)
+                           (return (m))))
+         (pair? errors))
+       #t)
+(check "macro expansion loop is rejected"
+       (begin
+         (reset-emitter!)
+         (compile-errors '((define-macro (m) (list 'm))
+                           (label START)
+                           (return (m))))
+         (pair? errors))
+       #t)
+
 (reset-emitter!)
 (set! memory-model 'xe)
 (set! code-len #x2000)          ; here = $4000
