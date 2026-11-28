@@ -28,8 +28,8 @@ MUTANTS = [
   (or (reachable? a b graph) (reachable? b a graph)
       ;; Dynamic funcall may target any procedure, so its caller's parameter
       ;; slots must not alias any other procedure's slots.
-      (memq a funcall-procedures)
-      (memq b funcall-procedures)))''',
+      (memv a funcall-procedures)
+      (memv b funcall-procedures)))''',
                     '(define (call-conflict? a b graph) #f)'),
  ("screen-bound", '(lda-zp! TEMP1) (cmp-imm! 24) (bcs! invalid)',
                   '(lda-zp! TEMP1) (cmp-imm! 23) (bcs! invalid)'),

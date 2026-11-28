@@ -107,7 +107,7 @@
 (define memory-model 'xl)
 
 (define (bank-supported? model)
-  (memq model '(xe 130xe rambo 320xe)))
+  (memv model '(xe 130xe rambo 320xe)))
 
 (define (bank-limit model)
   (case model
@@ -329,7 +329,7 @@
         addr)))))
 
 (define (word-procedure? name)
-  (memq name word-procedures))
+  (memv name word-procedures))
 
 (define (procedure-param-width name)
   (if (word-procedure? name) 2 1))
@@ -557,25 +557,180 @@
 (define second-pass-returns 0)
 (define dead-procedures 0)
 
-(define (opcode-length op)
-  (cond
-   ((memq op '(#x00 #x08 #x0A #x18 #x28 #x2A #x38 #x40 #x48 #x4A
-               #x58 #x60 #x68 #x6A #x78 #x88 #x8A #x98 #x9A #xA8
-               #xAA #xB8 #xBA #xC8 #xCA #xD8 #xE8 #xEA #xF8)) 1)
-   ((memq op '(#x01 #x05 #x06 #x09 #x10 #x11 #x15 #x16 #x21 #x24
-               #x25 #x26 #x29 #x30 #x31 #x35 #x36 #x41 #x45 #x46
-               #x49 #x50 #x51 #x55 #x56 #x61 #x65 #x66 #x69 #x70
-               #x71 #x75 #x76 #x81 #x84 #x85 #x86 #x90 #x91 #x94
-               #x95 #x96 #xA0 #xA1 #xA2 #xA4 #xA5 #xA6 #xA9 #xB0
-               #xB1 #xB4 #xB5 #xB6 #xC0 #xC1 #xC4 #xC5 #xC6 #xC9
-               #xD0 #xD1 #xD5 #xD6 #xE0 #xE1 #xE4 #xE5 #xE6 #xE9
-               #xF0 #xF1 #xF5 #xF6)) 2)
-   ((memq op '(#x0D #x0E #x19 #x1D #x1E #x20 #x2C #x2D #x2E #x39
-               #x3D #x3E #x4C #x4D #x4E #x59 #x5D #x5E #x6C #x6D
-               #x6E #x79 #x7D #x7E #x8C #x8D #x8E #x99 #x9D #xAC
-               #xAD #xAE #xB9 #xBC #xBD #xBE #xCC #xCD #xCE #xD9
-               #xDD #xDE #xEC #xED #xEE #xF9 #xFD #xFE)) 3)
-   (else #f)))
+(define opcode-table
+  ;; Symbolic names for the documented 6502 opcodes used by the assembler.
+  ;; The optimizer works with these names; only encode/decode touch bytes.
+  '(
+    (BRK #x00 1)
+    (ORA-INDX #x01 2)
+    (ORA-ZP #x05 2)
+    (ASL-ZP #x06 2)
+    (PHP #x08 1)
+    (ORA-IMM #x09 2)
+    (ASL-A #x0A 1)
+    (ORA-ABS #x0D 3)
+    (ASL-ABS #x0E 3)
+    (BPL #x10 2)
+    (ORA-INDY #x11 2)
+    (ORA-ZPX #x15 2)
+    (ASL-ZPX #x16 2)
+    (CLC #x18 1)
+    (ORA-ABSY #x19 3)
+    (ORA-ABSX #x1D 3)
+    (ASL-ABSX #x1E 3)
+    (JSR-ABS #x20 3)
+    (AND-INDX #x21 2)
+    (BIT-ZP #x24 2)
+    (AND-ZP #x25 2)
+    (ROL-ZP #x26 2)
+    (PLP #x28 1)
+    (AND-IMM #x29 2)
+    (ROL-A #x2A 1)
+    (BIT-ABS #x2C 3)
+    (AND-ABS #x2D 3)
+    (ROL-ABS #x2E 3)
+    (BMI #x30 2)
+    (AND-INDY #x31 2)
+    (AND-ZPX #x35 2)
+    (ROL-ZPX #x36 2)
+    (SEC #x38 1)
+    (AND-ABSY #x39 3)
+    (AND-ABSX #x3D 3)
+    (ROL-ABSX #x3E 3)
+    (RTI #x40 1)
+    (EOR-INDX #x41 2)
+    (EOR-ZP #x45 2)
+    (LSR-ZP #x46 2)
+    (PHA #x48 1)
+    (EOR-IMM #x49 2)
+    (LSR-A #x4A 1)
+    (JMP-ABS #x4C 3)
+    (EOR-ABS #x4D 3)
+    (LSR-ABS #x4E 3)
+    (BVC #x50 2)
+    (EOR-INDY #x51 2)
+    (EOR-ZPX #x55 2)
+    (LSR-ZPX #x56 2)
+    (CLI #x58 1)
+    (EOR-ABSY #x59 3)
+    (EOR-ABSX #x5D 3)
+    (LSR-ABSX #x5E 3)
+    (RTS #x60 1)
+    (ADC-INDX #x61 2)
+    (ADC-ZP #x65 2)
+    (ROR-ZP #x66 2)
+    (PLA #x68 1)
+    (ADC-IMM #x69 2)
+    (ROR-A #x6A 1)
+    (JMP-IND #x6C 3)
+    (ADC-ABS #x6D 3)
+    (ROR-ABS #x6E 3)
+    (BVS #x70 2)
+    (ADC-INDY #x71 2)
+    (ADC-ZPX #x75 2)
+    (ROR-ZPX #x76 2)
+    (SEI #x78 1)
+    (ADC-ABSY #x79 3)
+    (ADC-ABSX #x7D 3)
+    (ROR-ABSX #x7E 3)
+    (STA-INDX #x81 2)
+    (STY-ZP #x84 2)
+    (STA-ZP #x85 2)
+    (STX-ZP #x86 2)
+    (DEY #x88 1)
+    (TXA #x8A 1)
+    (STY-ABS #x8C 3)
+    (STA-ABS #x8D 3)
+    (STX-ABS #x8E 3)
+    (BCC #x90 2)
+    (STA-INDY #x91 2)
+    (STY-ZPX #x94 2)
+    (STA-ZPX #x95 2)
+    (STX-ZPY #x96 2)
+    (TYA #x98 1)
+    (STA-ABSY #x99 3)
+    (TXS #x9A 1)
+    (STA-ABSX #x9D 3)
+    (LDY-IMM #xA0 2)
+    (LDA-INDX #xA1 2)
+    (LDX-IMM #xA2 2)
+    (LDY-ZP #xA4 2)
+    (LDA-ZP #xA5 2)
+    (LDX-ZP #xA6 2)
+    (TAY #xA8 1)
+    (LDA-IMM #xA9 2)
+    (TAX #xAA 1)
+    (LDY-ABS #xAC 3)
+    (LDA-ABS #xAD 3)
+    (LDX-ABS #xAE 3)
+    (BCS #xB0 2)
+    (LDA-INDY #xB1 2)
+    (LDY-ZPX #xB4 2)
+    (LDA-ZPX #xB5 2)
+    (LDX-ZPY #xB6 2)
+    (CLV #xB8 1)
+    (LDA-ABSY #xB9 3)
+    (TSX #xBA 1)
+    (LDY-ABSX #xBC 3)
+    (LDA-ABSX #xBD 3)
+    (LDX-ABSY #xBE 3)
+    (CPY-IMM #xC0 2)
+    (CMP-INDX #xC1 2)
+    (CPY-ZP #xC4 2)
+    (CMP-ZP #xC5 2)
+    (DEC-ZP #xC6 2)
+    (INY #xC8 1)
+    (CMP-IMM #xC9 2)
+    (DEX #xCA 1)
+    (CPY-ABS #xCC 3)
+    (CMP-ABS #xCD 3)
+    (DEC-ABS #xCE 3)
+    (BNE #xD0 2)
+    (CMP-INDY #xD1 2)
+    (CMP-ZPX #xD5 2)
+    (DEC-ZPX #xD6 2)
+    (CLD #xD8 1)
+    (CMP-ABSY #xD9 3)
+    (CMP-ABSX #xDD 3)
+    (DEC-ABSX #xDE 3)
+    (CPX-IMM #xE0 2)
+    (SBC-INDX #xE1 2)
+    (CPX-ZP #xE4 2)
+    (SBC-ZP #xE5 2)
+    (INC-ZP #xE6 2)
+    (INX #xE8 1)
+    (SBC-IMM #xE9 2)
+    (NOP #xEA 1)
+    (CPX-ABS #xEC 3)
+    (SBC-ABS #xED 3)
+    (INC-ABS #xEE 3)
+    (BEQ #xF0 2)
+    (SBC-INDY #xF1 2)
+    (SBC-ZPX #xF5 2)
+    (INC-ZPX #xF6 2)
+    (SED #xF8 1)
+    (SBC-ABSY #xF9 3)
+    (SBC-ABSX #xFD 3)
+    (INC-ABSX #xFE 3)))
+
+(define opcode-name-vector (make-vector 256 #f))
+(define opcode-length-vector (make-vector 256 #f))
+(for-each
+ (lambda (entry)
+   (let ((name (car entry))
+         (code (cadr entry))
+         (len (caddr entry)))
+     (vector-set! opcode-name-vector code name)
+     (vector-set! opcode-length-vector code len)))
+ opcode-table)
+
+(define (opcode-number name)
+  (let ((hit (assv name opcode-table)))
+    (and hit (cadr hit))))
+
+(define (opcode-length name)
+  (let ((hit (assv name opcode-table)))
+    (and hit (caddr hit))))
 
 (define (make-insn op arg labels start)
   (vector op arg labels start))
@@ -590,19 +745,19 @@
       (opcode-length (insn-op insn))))
 
 (define (conditional-branch? op)
-  (memq op '(#x10 #x30 #x50 #x70 #x90 #xB0 #xD0 #xF0)))
+  (memv op '(BPL BMI BVC BVS BCC BCS BNE BEQ)))
 
 (define (invert-branch-op op)
   (case op
-    ((#x10) #x30)
-    ((#x30) #x10)
-    ((#x50) #x70)
-    ((#x70) #x50)
-    ((#x90) #xB0)
-    ((#xB0) #x90)
-    ((#xD0) #xF0)
-    ((#xF0) #xD0)
-    (else (fail "optimizer: not a conditional branch") #xEA)))
+    ((BPL) 'BMI)
+    ((BMI) 'BPL)
+    ((BVC) 'BVS)
+    ((BVS) 'BVC)
+    ((BCC) 'BCS)
+    ((BCS) 'BCC)
+    ((BNE) 'BEQ)
+    ((BEQ) 'BNE)
+    (else (fail "optimizer: not a conditional branch") 'NOP)))
 
 (define (fixup-position-map fs)
   ;; (label . byte-position) -> (byte-position . label)
@@ -690,12 +845,13 @@
               (fail "optimizer: instruction splits an inline data blob")
               #f)
              (else
-          (let* ((op (vector-ref old-code off))
-                 (len (opcode-length op)))
+          (let* ((byte (vector-ref old-code off))
+                 (op (vector-ref opcode-name-vector byte))
+                 (len (vector-ref opcode-length-vector byte)))
             (cond
-             ((not len)
+             ((not op)
               (fail (string-append "optimizer: unsupported opcode $"
-                                   (number->string op 16)))
+                                   (number->string byte 16)))
               #f)
              ((> (+ off len) old-len)
               (fail "optimizer: truncated final instruction")
@@ -786,31 +942,37 @@
           (else j))))
 
 (define (sets-nz-from-a? op)
-  (memq op '(#xA9 #xA5 #xAD #xBD #xB9 #xB1 #xA1
-             #x68 #x8A #x98 #xAA #xA8
-             #x69 #x65 #x6D #x7D #x79 #x71 #x61
-             #xE9 #xE5 #xED #xFD #xF9 #xF1 #xE1
-             #x29 #x25 #x2D #x3D #x39 #x31 #x21
-             #x09 #x05 #x0D #x1D #x19 #x11 #x01
-             #x49 #x45 #x4D #x5D #x59 #x51 #x41
-             #x0A #x4A #x2A #x6A)))
+  (memv op '(LDA-IMM LDA-ZP LDA-ABS LDA-ABSX LDA-ABSY LDA-INDY LDA-INDX
+             PLA TXA TYA TAX TAY
+             ADC-IMM ADC-ZP ADC-ABS ADC-ABSX ADC-ABSY ADC-INDY ADC-INDX
+             SBC-IMM SBC-ZP SBC-ABS SBC-ABSX SBC-ABSY SBC-INDY SBC-INDX
+             AND-IMM AND-ZP AND-ABS AND-ABSX AND-ABSY AND-INDY AND-INDX
+             ORA-IMM ORA-ZP ORA-ABS ORA-ABSX ORA-ABSY ORA-INDY ORA-INDX
+             EOR-IMM EOR-ZP EOR-ABS EOR-ABSX EOR-ABSY EOR-INDY EOR-INDX
+             ASL-A LSR-A ROL-A ROR-A)))
 
 (define (sets-nz-from-x? op)
-  (memq op '(#xA2 #xA6 #xAE #xB6 #xBE #xAA #xE8 #xCA #xBA)))
+  (memv op '(LDX-IMM LDX-ZP LDX-ABS LDX-ZPY LDX-ABSY
+             TAX INX DEX TSX)))
 
 (define (sets-nz-from-y? op)
-  (memq op '(#xA0 #xA4 #xAC #xB4 #xBC #xA8 #xC8 #x88)))
+  (memv op '(LDY-IMM LDY-ZP LDY-ABS LDY-ZPX LDY-ABSX
+             TAY INY DEY)))
 
 (define (sets-nz? op)
   (or (sets-nz-from-a? op)
       (sets-nz-from-x? op)
       (sets-nz-from-y? op)
-      (memq op '(#xC9 #xC5 #xCD #xDD #xD9 #xD1 #xC1
-                 #xE0 #xE4 #xEC #xC0 #xC4 #xCC
-                 #x06 #x0E #x1E #x46 #x4E #x5E
-                 #x26 #x2E #x3E #x66 #x6E #x7E
-                 #xE6 #xC6 #xEE #xCE #xFE #xDE
-                 #x28 #x24 #x2C #x40))))
+      (memv op '(CMP-IMM CMP-ZP CMP-ABS CMP-ABSX CMP-ABSY CMP-INDY CMP-INDX
+                 CPX-IMM CPX-ZP CPX-ABS
+                 CPY-IMM CPY-ZP CPY-ABS
+                 ASL-ZP ASL-ABS ASL-ABSX
+                 LSR-ZP LSR-ABS LSR-ABSX
+                 ROL-ZP ROL-ABS ROL-ABSX
+                 ROR-ZP ROR-ABS ROR-ABSX
+                 INC-ZP INC-ABS INC-ABSX
+                 DEC-ZP DEC-ABS DEC-ABSX
+                 PLP BIT-ZP BIT-ABS RTI))))
 
 (define (entry-map insns deleted)
   ;; Labels on deleted instructions move to the next live instruction.  A
@@ -847,10 +1009,10 @@
                  (prv (prev-live insns deleted i))
                  (prv-op (if prv (insn-op (vector-ref insns prv)) #f)))
             ;; PHA; PLA is a no-op except for N/Z from A.
-            (when (and (eq? op #x48)
+            (when (and (eq? op 'PHA)
                        (< (+ i 1) n)
                        (not (vector-ref deleted (+ i 1)))
-                       (eq? (insn-op (vector-ref insns (+ i 1))) #x68)
+                       (eq? (insn-op (vector-ref insns (+ i 1))) 'PLA)
                        (label-free? i) (label-free? (+ i 1)))
               (let ((after (next-live insns deleted (+ i 2))))
                 (when (or (and (< after n)
@@ -862,10 +1024,10 @@
                   (set! second-pass-peepholes
                         (+ second-pass-peepholes 1)))))
             ;; LDA zp a; STA zp a writes the value back unchanged.
-            (when (and (eq? op #xA5) (integer? arg)
+            (when (and (eq? op 'LDA-ZP) (integer? arg)
                        (< (+ i 1) n)
                        (not (vector-ref deleted (+ i 1)))
-                       (eq? (insn-op (vector-ref insns (+ i 1))) #x85)
+                       (eq? (insn-op (vector-ref insns (+ i 1))) 'STA-ZP)
                        (= arg (insn-arg (vector-ref insns (+ i 1))))
                        (label-free? (+ i 1)))
               (vector-set! deleted (+ i 1) #t)
@@ -873,18 +1035,18 @@
               (set! second-pass-peepholes
                     (+ second-pass-peepholes 1)))
             ;; LDA #k; STA zp; LDA #k or LDA zp same slot.
-            (when (and (eq? op #xA9) (integer? arg)
+            (when (and (eq? op 'LDA-IMM) (integer? arg)
                        (< (+ i 2) n)
                        (not (vector-ref deleted (+ i 1)))
                        (not (vector-ref deleted (+ i 2)))
-                       (eq? (insn-op (vector-ref insns (+ i 1))) #x85)
+                       (eq? (insn-op (vector-ref insns (+ i 1))) 'STA-ZP)
                        (label-free? (+ i 2)))
               (let* ((third (vector-ref insns (+ i 2)))
                      (top (insn-op third))
                      (targ (insn-arg third)))
-                (when (or (and (eq? top #xA9) (integer? targ)
+                (when (or (and (eq? top 'LDA-IMM) (integer? targ)
                                (= targ arg))
-                          (and (eq? top #xA5) (integer? targ)
+                          (and (eq? top 'LDA-ZP) (integer? targ)
                                (= targ
                                   (insn-arg (vector-ref insns (+ i 1))))))
                   (vector-set! deleted (+ i 2) #t)
@@ -892,12 +1054,12 @@
                   (set! second-pass-peepholes
                         (+ second-pass-peepholes 1)))))
             ;; LDA a; STA b; LDA a  (zero page, b must not alias a).
-            (when (and (eq? op #xA5) (< (+ i 2) n)
+            (when (and (eq? op 'LDA-ZP) (< (+ i 2) n)
                        (not (vector-ref deleted (+ i 1)))
                        (not (vector-ref deleted (+ i 2)))
-                       (eq? (insn-op (vector-ref insns (+ i 1))) #x85)
+                       (eq? (insn-op (vector-ref insns (+ i 1))) 'STA-ZP)
                        (not (= arg (insn-arg (vector-ref insns (+ i 1)))))
-                       (eq? (insn-op (vector-ref insns (+ i 2))) #xA5)
+                       (eq? (insn-op (vector-ref insns (+ i 2))) 'LDA-ZP)
                        (= arg (insn-arg (vector-ref insns (+ i 2))))
                        (label-free? (+ i 2)))
               (vector-set! deleted (+ i 2) #t)
@@ -906,9 +1068,9 @@
                     (+ second-pass-peepholes 1)))
             ;; STA zp a; LDA zp a  ->  drop the reload when flags are
             ;; replenished by the next real instruction, or already match A.
-            (when (and (eq? op #x85) (< (+ i 1) n)
+            (when (and (eq? op 'STA-ZP) (< (+ i 1) n)
                        (not (vector-ref deleted (+ i 1)))
-                       (eq? (insn-op (vector-ref insns (+ i 1))) #xA5)
+                       (eq? (insn-op (vector-ref insns (+ i 1))) 'LDA-ZP)
                        (= arg (insn-arg (vector-ref insns (+ i 1))))
                        (label-free? (+ i 1)))
               (let ((after (next-live insns deleted (+ i 2))))
@@ -920,21 +1082,21 @@
                   (set! second-pass-peepholes
                         (+ second-pass-peepholes 1)))))
             ;; CMP/CPX/CPY #0 after a matching N/Z producer.
-            (when (and (memq op '(#xC9 #xE0 #xC0))
+            (when (and (memv op '(CMP-IMM CPX-IMM CPY-IMM))
                        (integer? arg)
                        (= arg 0)
                        (label-free? i)
                        (case op
-                         ((#xC9) (and prv (sets-nz-from-a? prv-op)))
-                         ((#xE0) (and prv (sets-nz-from-x? prv-op)))
-                         ((#xC0) (and prv (sets-nz-from-y? prv-op)))
+                         ((CMP-IMM) (and prv (sets-nz-from-a? prv-op)))
+                         ((CPX-IMM) (and prv (sets-nz-from-x? prv-op)))
+                         ((CPY-IMM) (and prv (sets-nz-from-y? prv-op)))
                          (else #f)))
               ;; SEC preserves N/Z and supplies the C=1 that CMP #0 sets,
               ;; for one byte instead of two.  Do not delete CMP entirely:
               ;; the following condition may use carry as well as Z (for
               ;; example the two-branch greater-than sequence).
               (vector-set! insns i
-                           (make-insn #x38 #f (insn-labels ins)
+                           (make-insn 'SEC #f (insn-labels ins)
                                       (insn-start ins)))
               (set! changed (+ changed 1))
               (set! second-pass-peepholes
@@ -963,7 +1125,7 @@
                          (< jmp-idx n)
                          (not (vector-ref deleted jmp-idx))
                          (not (vector-ref entries jmp-idx))
-                         (eq? (insn-op (vector-ref insns jmp-idx)) #x4C)
+                         (eq? (insn-op (vector-ref insns jmp-idx)) 'JMP-ABS)
                          (pair? (insn-arg (vector-ref insns jmp-idx)))
                          (eq? (car (insn-arg (vector-ref insns jmp-idx))) 'abs))
                 (let* ((jmp-arg (insn-arg (vector-ref insns jmp-idx)))
@@ -1026,7 +1188,7 @@
       (when (< i n)
         (let ((ins (vector-ref insns i)))
           (when (and (not (vector-ref deleted i))
-                     (eq? (insn-op ins) #x4C)
+                     (eq? (insn-op ins) 'JMP-ABS)
                      (pair? (insn-arg ins))
                      (eq? (car (insn-arg ins)) 'abs))
             (let* ((sym (cdr (insn-arg ins)))
@@ -1035,13 +1197,13 @@
                          (< tidx n)
                          (not (= tidx i))
                          (not (vector-ref deleted tidx))
-                         (eq? (insn-op (vector-ref insns tidx)) #x4C)
+                         (eq? (insn-op (vector-ref insns tidx)) 'JMP-ABS)
                          (pair? (insn-arg (vector-ref insns tidx)))
                          (eq? (car (insn-arg (vector-ref insns tidx))) 'abs)
                          (not (eq? (cdr (insn-arg (vector-ref insns tidx)))
                                    sym)))
                 (vector-set! insns i
-                             (make-insn #x4C
+                             (make-insn 'JMP-ABS
                                         (cons 'abs
                                               (cdr (insn-arg
                                                     (vector-ref insns tidx))))
@@ -1061,7 +1223,7 @@
       (when (< i n)
         (let ((ins (vector-ref insns i)))
           (when (and (not (vector-ref deleted i))
-                     (eq? (insn-op ins) #x4C)
+                     (eq? (insn-op ins) 'JMP-ABS)
                      (pair? (insn-arg ins))
                      (eq? (car (insn-arg ins)) 'abs))
             (let* ((target-idx (label-target-index
@@ -1086,15 +1248,15 @@
       (when (< i n)
         (let ((ins (vector-ref insns i)))
           (when (and (not (vector-ref deleted i))
-                     (eq? (insn-op ins) #x4C)
+                     (eq? (insn-op ins) 'JMP-ABS)
                      (pair? (insn-arg ins))
                      (eq? (car (insn-arg ins)) 'abs))
             (let ((tidx (label-target-index (cdr (insn-arg ins))
                                             label-index)))
               (when (and (integer? tidx) (< tidx n)
                          (not (vector-ref deleted tidx))
-                         (memq (insn-op (vector-ref insns tidx))
-                               '(#x60 #x40)))
+                         (memv (insn-op (vector-ref insns tidx))
+                               '(RTS RTI)))
                 (vector-set! insns i
                              (make-insn (insn-op (vector-ref insns tidx))
                                         #f (insn-labels ins)
@@ -1116,13 +1278,13 @@
               (next (vector-ref insns (+ i 1))))
           (when (and (not (vector-ref deleted i))
                      (not (vector-ref deleted (+ i 1)))
-                     (eq? (insn-op ins) #x20)
+                     (eq? (insn-op ins) 'JSR-ABS)
                      (pair? (insn-arg ins))
                      (eq? (car (insn-arg ins)) 'abs)
-                     (eq? (insn-op next) #x60)
+                     (eq? (insn-op next) 'RTS)
                      (not (vector-ref entries (+ i 1))))
             (vector-set! insns i
-                         (make-insn #x4C (insn-arg ins)
+                         (make-insn 'JMP-ABS (insn-arg ins)
                                     (insn-labels ins) (insn-start ins)))
             (vector-set! deleted (+ i 1) #t)
             (set! changed (+ changed 1))
@@ -1139,7 +1301,7 @@
       (when (< i n)
         (let ((op (and (not (vector-ref deleted i))
                        (insn-op (vector-ref insns i)))))
-          (if (memq op '(#x4C #x60 #x40))
+          (if (memv op '(JMP-ABS RTS RTI))
               (let inner ((j (+ i 1)))
                 (cond
                  ((>= j n) #f)
@@ -1181,8 +1343,12 @@
             (loop (+ i 1)))))
   (let* ((op (insn-op ins))
          (arg (insn-arg ins))
-         (len (opcode-length op)))
-    (vector-set! out pos op)
+         (len (opcode-length op))
+         (byte (opcode-number op)))
+    (unless byte
+      (fail (string-append "optimizer: unknown opcode name: "
+                           (symbol->string op))))
+    (vector-set! out pos (or byte 0))
     (cond
      ((= len 1) #f)
      ((= len 2)
@@ -1322,7 +1488,7 @@
 
 (define (expression-form? form)
   (and (pair? form)
-       (memq (car form)
+       (memv (car form)
              '(+ - * = < > band bor or quotient modulo remainder
                if begin let call funcall make-closure
                peek abyte mem-read
@@ -1398,7 +1564,7 @@
             (reverse (procedure-frame-ranges name))))
 
 (define (cyclic-call-needs-frame? name)
-  (and (memq name cyclic-procedures)
+  (and (memv name cyclic-procedures)
        (pair? (procedure-frame-ranges name))))
 
 (define (literal-byte x)
@@ -1457,9 +1623,9 @@
   ;; not recursively live, or when the whole cycle consists of tail calls.
   (or (not from)
       (eq? from to)
-      (not (memq to cyclic-procedures))
-      (and (memq from tail-only-cycles)
-           (memq to tail-only-cycles)
+      (not (memv to cyclic-procedures))
+      (and (memv from tail-only-cycles)
+           (memv to tail-only-cycles)
            (same-scc? from to call-graph))))
 
 (define (emit-tail-call! stmt)
@@ -1853,10 +2019,10 @@
    ((vector? expr) #t)
    ((symbol? expr) (word-variable? expr))
    ((pair? expr)
-    (or (memq (car expr)
+    (or (memv (car expr)
               '(w+ w- w* w/ wmod wband wbor wxor wshl wshr wbytes
                   f+ f- f* f/ int->f f->int))
-        (memq (car expr) '(cons car cdr vector vector-ref call-word))))
+        (memv (car expr) '(cons car cdr vector vector-ref call-word))))
    (else #f)))
 
 (define (compile-word-operand expr)
@@ -3609,14 +3775,14 @@
 (define (validate-forms! forms)
   (let ((top (filter-list (lambda (f)
                             (not (and (pair? f)
-                                      (memq (car f) '(define define-word))
+                                      (memv (car f) '(define define-word))
                                       (pair? (cadr f)))))
                           forms)))
     (check-gotos! top "top level")
     (for-each
      (lambda (form)
        (if (and (pair? form)
-                (memq (car form) '(define define-word))
+                (memv (car form) '(define define-word))
                 (pair? (cadr form)))
            (validate-procedure-def! form)
            (validate-stmt! form "top level")))
@@ -3842,7 +4008,7 @@
 (define (unique-symbols lst)
   (let loop ((xs lst) (seen '()) (out '()))
     (cond ((null? xs) (reverse out))
-          ((memq (car xs) seen) (loop (cdr xs) seen out))
+          ((memv (car xs) seen) (loop (cdr xs) seen out))
           (else (loop (cdr xs) (cons (car xs) seen)
                       (cons (car xs) out))))))
 
@@ -3855,7 +4021,7 @@
 
 (define (free-vars form bound)
   (cond
-   ((symbol? form) (if (memq form bound) '() (list form)))
+   ((symbol? form) (if (memv form bound) '() (list form)))
    ((not (pair? form)) '())
    (else
     (let ((op (car form)))
@@ -3874,7 +4040,7 @@
          (if (pair? (cadr form)) '()
              (free-vars (caddr form) bound)))
         ((set! set-word!)
-         (append (if (memq (cadr form) bound) '() (list (cadr form)))
+         (append (if (memv (cadr form) bound) '() (list (cadr form)))
                  (free-vars (caddr form) bound)))
         ((call call-word)
          (apply append
@@ -3923,7 +4089,7 @@
                 (raw-body (cddr form))
                 (free (free-vars-body raw-body params))
                 (captures (unique-symbols
-                           (filter-list (lambda (v) (memq v bound)) free)))
+                           (filter-list (lambda (v) (memv v bound)) free)))
                 (hidden (fresh-lambda-name))
                 (hidden-params (append params captures))
                 (expanded-body
@@ -4010,7 +4176,7 @@
    ((flonum? form) #t)
    ((not (pair? form)) #f)
    (else
-    (or (memq (car form)
+    (or (memv (car form)
               '(cons list car cdr pair? null? set-car! set-cdr!
                      vector vector-ref vector-set! vector-length vector?
                      string-length string-ref string=? string-append
@@ -4033,12 +4199,12 @@
 (define (collect-value-procedure-refs form names acc)
   (cond
    ((symbol? form)
-    (if (memq form names) (cons form acc) acc))
+    (if (memv form names) (cons form acc) acc))
    ((not (pair? form)) acc)
    (else
     (let ((op (car form)))
       (cond
-       ((memq op '(define define-word))
+       ((memv op '(define define-word))
         (if (and (pair? (cdr form)) (pair? (cadr form)))
             (collect-value-procedure-refs
              `(begin ,@(cddr form)) names acc)
@@ -4062,12 +4228,12 @@
                              (cadr (car bs)) names acc)
                             acc))))
             acc))
-       ((memq op '(call call-word))
+       ((memv op '(call call-word))
         (if (>= (length form) 2)
             (collect-value-procedure-refs
              `(begin ,@(cddr form)) names acc)
             acc))
-       ((memq op '(label goto dli!)) acc)
+       ((memv op '(label goto dli!)) acc)
        (else
         (let loop ((xs (cdr form)) (acc acc))
           (if (null? xs) acc
@@ -4083,7 +4249,7 @@
     (if (null? fs)
         (reverse out)
         (let ((f (car fs)))
-          (if (and (pair? f) (memq (car f) '(define define-word))
+          (if (and (pair? f) (memv (car f) '(define define-word))
                    (pair? (cadr f))
                    (form-contains-op? (cddr f) 'funcall))
               (loop (cdr fs) (cons (car (cadr f)) out))
@@ -4096,7 +4262,7 @@
 (define (pre-scan-procedures! forms)
   (for-each
    (lambda (form)
-     (when (and (pair? form) (memq (car form) '(define define-word))
+     (when (and (pair? form) (memv (car form) '(define define-word))
                 (pair? (cadr form)))
        (let ((name (car (cadr form)))
              (params (cdr (cadr form)))
@@ -4128,7 +4294,7 @@
 (define (calls-in-form form)
   (cond
    ((pair? form)
-    (if (and (memq (car form) '(call call-word)) (pair? (cdr form)))
+    (if (and (memv (car form) '(call call-word)) (pair? (cdr form)))
         (cons (cadr form)
               (let loop ((args (cddr form)) (acc '()))
                 (if (null? args) acc
@@ -4144,7 +4310,7 @@
   (let loop ((fs forms) (acc '()))
     (if (null? fs) acc
         (let ((f (car fs)))
-          (if (and (pair? f) (memq (car f) '(define define-word))
+          (if (and (pair? f) (memv (car f) '(define define-word))
                    (pair? (cadr f)) (eq? (car (cadr f)) proc))
               (loop (cdr fs)
                     (append (apply append (map calls-in-form (cddr f))) acc))
@@ -4175,8 +4341,8 @@
   (or (reachable? a b graph) (reachable? b a graph)
       ;; Dynamic funcall may target any procedure, so its caller's parameter
       ;; slots must not alias any other procedure's slots.
-      (memq a funcall-procedures)
-      (memq b funcall-procedures)))
+      (memv a funcall-procedures)
+      (memv b funcall-procedures)))
 
 (define (assign-parameter-slots! graph)
   (let* ((procs (map car graph))
@@ -4242,7 +4408,7 @@
 
 (define (max-let-demand form)
   (if (pair? form)
-      (if (memq (car form) '(let let-word))
+      (if (memv (car form) '(let let-word))
           (let* ((word? (eq? (car form) 'let-word))
                  (width (if word? 2 1))
                  (bindings (if (list? (cadr form)) (cadr form) '()))
@@ -4264,7 +4430,7 @@
   (let loop ((fs forms))
     (cond ((null? fs) 0)
           ((and (pair? (car fs))
-                (memq (car (car fs)) '(define define-word))
+                (memv (car (car fs)) '(define define-word))
                 (pair? (cadr (car fs)))
                 (eq? (car (cadr (car fs))) name))
            (list-let-demand (cddr (car fs))))
@@ -4275,7 +4441,7 @@
    (filter-list
     (lambda (f)
       (not (and (pair? f)
-                (memq (car f) '(define define-word))
+                (memv (car f) '(define define-word))
                 (pair? (cadr f)))))
     forms)))
 
@@ -4318,7 +4484,7 @@
   (let loop ((fs forms))
     (cond ((null? fs) '())
           ((and (pair? (car fs))
-                (memq (car (car fs)) '(define define-word))
+                (memv (car (car fs)) '(define define-word))
                 (pair? (cadr (car fs)))
                 (eq? (car (cadr (car fs))) name))
            (cddr (car fs)))
@@ -4337,7 +4503,7 @@
       (cons (cons (cadr call) #t)
             (apply append
                    (map call-edges (cddr call))))))
-   ((and (memq (car form) '(call call-word))
+   ((and (memv (car form) '(call call-word))
          (pair? (cdr form))
          (symbol? (cadr form)))
     (cons (cons (cadr form) #f)
@@ -4378,7 +4544,7 @@
           (lambda (p)
             (let ((edges (procedure-call-edges p forms)))
               (all? (lambda (q)
-                      (or (not (memq q members))
+                      (or (not (memv q members))
                           (let ((edge (assoc q edges)))
                             (and edge (cdr edge)))))
                     (alist-ref-default p graph '()))))
@@ -4420,7 +4586,7 @@
 
 (define (procedure-definition? form)
   (and (pair? form)
-       (memq (car form) '(define define-word))
+       (memv (car form) '(define define-word))
        (pair? (cadr form))))
 
 (define (closure-label name)
@@ -4433,7 +4599,7 @@
   ;; Recursive procedures used as first-class values go through a wrapper
   ;; that preserves the target's static frame across the dynamic call.
   (cond
-   ((and (memq name cyclic-procedures)
+   ((and (memv name cyclic-procedures)
          (pair? (procedure-frame-ranges name)))
     (string->symbol (string-append (symbol->string name) "$reentrant")))
    ((assoc name lambda-info) name)
@@ -4592,7 +4758,7 @@
                         (collect-used-procedures forms user-procedure-order)
                         '())))
     (set! used-procedure-ids
-          (filter-list (lambda (entry) (memq (car entry) used-names))
+          (filter-list (lambda (entry) (memv (car entry) used-names))
                        user-procedure-ids)))
   (set! funcall-procedures (collect-funcall-procedures forms))
   (pre-scan-procedures! forms)
@@ -4620,7 +4786,7 @@
 
 (define (definition-form-name form)
   (and (pair? form)
-       (memq (car form) '(define define-word))
+       (memv (car form) '(define define-word))
        (pair? (cadr form))
        (car (cadr form))))
 
@@ -4631,7 +4797,7 @@
    ((not (pair? form)) acc)
    (else
     (let ((acc
-           (if (and (memq (car form) '(define define-word))
+           (if (and (memv (car form) '(define define-word))
                     (pair? (cdr form))
                     (symbol? (cadr form)))
                (cons (cadr form) acc)
@@ -4644,7 +4810,7 @@
   ;; Procedure references plus the definers of shared global variables.
   (cond
    ((symbol? form)
-    (append (if (memq form names) (list form) '())
+    (append (if (memv form names) (list form) '())
             (alist-ref-default form var-definers '())))
    ((not (pair? form)) '())
    (else
@@ -4697,7 +4863,7 @@
           (let loop ((todo roots) (seen '()))
             (cond
              ((null? todo) seen)
-             ((memq (car todo) seen) (loop (cdr todo) seen))
+             ((memv (car todo) seen) (loop (cdr todo) seen))
              (else
               (let* ((name (car todo))
                      (def (assoc name defs))
@@ -4709,7 +4875,7 @@
          (kept (filter-list
                 (lambda (f)
                   (let ((name (definition-form-name f)))
-                    (or (not name) (memq name reachable))))
+                    (or (not name) (memv name reachable))))
                 forms)))
     (cons kept (- (length forms) (length kept)))))
 
@@ -4832,7 +4998,7 @@
             (for-each
              (lambda (entry)
                (let ((name (car entry)))
-                 (when (and (memq name cyclic-procedures)
+                 (when (and (memv name cyclic-procedures)
                             (pair? (procedure-frame-ranges name)))
                    (let ((params (alist-ref-default name procedures '())))
                      (define-label! (closure-entry-label name))
@@ -4846,7 +5012,7 @@
              used-procedure-ids)
             (for-each
              (lambda (name)
-               (when (and (memq name cyclic-procedures)
+               (when (and (memv name cyclic-procedures)
                           (pair? (procedure-frame-ranges name)))
                  (let ((params (alist-ref-default name procedures '())))
                    (define-label! (closure-entry-label name))

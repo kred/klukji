@@ -199,10 +199,12 @@ and `compile-value`; word expressions by `compile-word-expr` and
 ### 9. Second-pass instruction optimizer
 
 After code generation, `optimize-code!` decodes the emitted bytes into
-instruction records. Each record keeps its opcode, operand (numeric or
-symbolic), attached labels, and original offset. Inline string, vector, and
-float data is recorded in `data-ranges` during emission and is copied through
-as opaque blobs; it is never decoded as instructions.
+instruction records. Each record keeps a symbolic opcode name (`LDA-IMM`,
+`JMP-ABS`, `RTS`, ...), an operand (numeric or symbolic), attached labels, and
+its original offset. The numeric opcode byte exists only in `opcode-table` and
+at the decode/encode boundary. Inline string, vector, and float data is
+recorded in `data-ranges` during emission and is copied through as opaque
+blobs; it is never decoded as instructions.
 
 The pass runs to a fixed point:
 

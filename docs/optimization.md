@@ -58,8 +58,21 @@ outside the XEX is not supported.
 `optimize-code!` decodes the emitted bytes into records:
 
 ```text
-opcode | operand (numeric or symbolic) | labels | original offset
+opcode name | operand (numeric or symbolic) | labels | original offset
 ```
+
+Opcodes are symbolic in the optimizer (`LDA-IMM`, `STA-ZP`, `JMP-ABS`, `RTS`,
+...). Numeric bytes exist only in the single `opcode-table` and at the
+decode/encode boundary. Membership tests use `memv`, and opcode-table lookups
+use `assv`, so the pass does not depend on implementation-specific `eq?`
+behavior for numbers or symbols. For example:
+
+```scheme
+(define (conditional-branch? op)
+  (memv op '(BPL BMI BVC BVS BCC BCS BNE BEQ)))
+```
+
+instead of a list of `#x10 #x30 ...` bytes.
 
 Inline string, vector, and float bytes are recorded in `data-ranges` during
 emission and copied through as opaque blobs. They are never decoded.
