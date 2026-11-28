@@ -119,6 +119,11 @@ block reordering. Patterns that need them are left alone:
   the pass only replaces it with `SEC`.
 - Hardware reads and writes are never forwarded or removed. POKEY `RANDOM`,
   ANTIC `VCOUNT`, GTIA collision registers, `WSYNC`, and `HITCLR` are volatile.
+- Local peepholes assume ordinary RAM and that interrupt handlers preserve
+  A and flags, the normal Atari VBI/DLI convention. They never touch zero-page
+  hardware shadows or code bytes.
+- The layout changes, so hard-coded code addresses or self-modifying patches
+  into the generated image are not supported.
 - Basic block reordering and far-branch trampolines can shorten more branches
   but require a CFG and address-taken analysis.
 
