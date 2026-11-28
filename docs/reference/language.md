@@ -743,7 +743,7 @@ $1B00-$1B0B word/heap scratch
 ```
 
 The compiler reports zero-page exhaustion as a compile-time error. The current
-game uses 204 of 206 available bytes. Word variables and word procedures
+game uses 198 of 206 available bytes. Word variables and word procedures
 consume two bytes per binding/parameter.
 
 ### Entry and XEX
@@ -758,12 +758,11 @@ Generated code is linked at `$2000`:
 6. the XEX run address is `$2000`.
 
 The segment must end below `$8000`; heap-using programs must end below `$7000`.
-The current game ends at `$6C2E`.
+The current game ends at `$5788`.
 
 ### Optimization
 
-The compiler does not use a raw-byte peephole optimizer. Safe structured
-reductions are applied during code selection:
+Safe structured reductions are applied during code selection:
 
 - literal `aset!`/`abyte`/`screen!` addressing;
 - immediate operands for constants;
@@ -771,6 +770,21 @@ reductions are applied during code selection:
 - `screen!` pointer stores and clipping;
 - constant folding modulo 256;
 - direct byte loads for word/string/vector literals.
+
+Two late passes then run over the whole program:
+
+- **Dead procedure elimination** removes definitions that no executable form,
+  call, procedure value, `dli!` handler, or shared-global user can reach. This
+  is a whole-program optimization: if an external caller enters an unused
+  procedure by a hard-coded address, it will not be present.
+- **The second pass** decodes instructions with symbolic labels and relaxes
+  branches, threads jumps, converts tail calls, removes dead tails, and applies
+  flag-safe local peepholes. Inline string/vector/float data is kept opaque and
+  byte-exact. The pass does not reorder basic blocks, use liveness analysis, or
+  touch hardware registers.
+
+The current Tetris build uses these passes to fit in 14,217 bytes instead of
+19,503. See [Compiler Internals](../compiler.md) for the exact rules.
 
 ## Diagnostics
 

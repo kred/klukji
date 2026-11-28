@@ -4,9 +4,10 @@
 CHICKEN Scheme. This document explains its architecture, its calling
 convention, and the constraints that leak into the language.
 
-The compiler is intentionally small and readable. It is not a production
-optimizer; it is a teaching implementation with explicit diagnostics and a
-test suite.
+The compiler is intentionally small and readable. It is not a full Scheme
+implementation or a research optimizer, but it now has two real late passes:
+whole-program dead procedure elimination and an instruction-record second
+pass. Both are conservative, measured, and covered by executable tests.
 
 ## Files and entry points
 
@@ -63,8 +64,12 @@ value.
 The compiler keeps straightforward global state:
 
 - `code`, `code-len`: emitted bytes.
+- `data-ranges`: byte ranges of inline string/vector/float data, kept opaque
+  by the second pass.
 - `labels`, `fixups`, `abs-fixups`, `low-fixups`, `high-fixups`: label and
   address resolution.
+- `second-pass-*`, `dead-procedures`: optimization counters reported by the
+  build.
 - `variables`, `zp-next`: global zero-page allocation.
 - `procedures`, `procedure-params`, `procedure-let-arena`,
   `procedure-let-size`: signature/ABI data.
@@ -125,7 +130,22 @@ code generator only see core forms.
 Validation errors call `fail`, which records a message and aborts the build with
 a nonzero exit code.
 
-### 4. Procedure pre-scan and re-entrancy analysis
+### 4. Whole-program dead procedure elimination
+
+After validation, `remove-unused-procedures!` computes reachability from the
+executable top-level forms. Roots include direct calls, procedure values,
+`dli!` handlers, and the definers of shared global variables. Procedure-local
+`define` forms allocate global zero-page slots in this compiler, so a procedure
+that defines a variable used elsewhere is a dependency even if it is never
+called.
+
+Every definition is validated before anything is removed. After pruning, the
+compiler resets the analysis state and recomputes procedure signatures,
+parameter slot coloring, let arenas, first-class closure IDs, and recursion
+cycles for the live program only. The Tetris build drops 41 definitions this
+way before code generation.
+
+### 5. Procedure pre-scan and re-entrancy analysis
 
 `pre-scan-procedures!` collects every top-level `(define (name ...) ...)` and
 `(define-word (name ...) ...)`, records parameter names (byte or word), checks
@@ -138,7 +158,7 @@ other tail calls are lowered to a normal call plus `RTS`.
 Forward calls are allowed because the signatures are known before code
 generation.
 
-### 5. Parameter slot coloring
+### 6. Parameter slot coloring
 
 Every procedure's parameters need addresses. `assign-parameter-slots!` performs
 graph coloring: procedures that can be active at the same time cannot share a
@@ -149,7 +169,7 @@ The result is stored in `procedure-params`. This is what makes the fixed-slot
 calling convention possible; recursion cycles add explicit save/restore around
 calls that can re-enter the same slots.
 
-### 6. Let arenas
+### 7. Let arenas
 
 `assign-let-arenas!` computes a per-procedure arena for `let` bindings. It
 stages initializers before installing bindings and colors sibling/nested lets
@@ -158,7 +178,7 @@ so their slots can be reused. `main-let-demand` handles top-level `let` forms.
 The arena is a finite zero-page region; `compile-let` checks the next slot
 against `let-limit`.
 
-### 7. Code generation
+### 8. Code generation
 
 `compile-program` emits:
 
@@ -176,11 +196,54 @@ and `compile-value`; word expressions by `compile-word-expr` and
 `compile-word-expr` leaves a 16-bit result in `WACC`. Word procedures return in
 `WACC`; byte procedures return in `A`.
 
-### 8. Fixups and XEX
+### 9. Second-pass instruction optimizer
+
+After code generation, `optimize-code!` decodes the emitted bytes into
+instruction records. Each record keeps its opcode, operand (numeric or
+symbolic), attached labels, and original offset. Inline string, vector, and
+float data is recorded in `data-ranges` during emission and is copied through
+as opaque blobs; it is never decoded as instructions.
+
+The pass runs to a fixed point:
+
+1. **Peepholes**: `PHA`/`PLA` removal, redundant `LDA` reloads after `STA` or
+   after a materialized constant, `LDA m`/`STA m` round-trip removal, and
+   `CMP`/`CPX`/`CPY #0` → `SEC`. Each rule preserves A, the stack pointer, or
+   the needed flag state; an instruction is only deleted when no label enters
+   it (including labels carried over deleted instructions).
+2. **Branch relaxation**: the generator always emits a conditional branch as
+   `inverse-branch skip; JMP target; skip`. When `target` fits in the signed
+   eight-bit range, the branch is inverted again and the `JMP` is deleted.
+   Layout is recomputed until no branch changes, so shrinking one branch can
+   bring another into range.
+3. **Jump cleanup**: thread `JMP` chains, remove `JMP` to the next instruction,
+   replace `JMP` to a bare `RTS`/`RTI` with that return, and turn
+   `JSR target; RTS` into `JMP target`.
+4. **Dead tails**: after `JMP`, `RTS`, or `RTI`, delete unlabeled instructions
+   up to the next label.
+
+Labels move with their instruction records. A deleted instruction's label is
+carried to the next live instruction. Relative, absolute, low-byte, and
+high-byte fixups are then rebuilt from the new layout, and branch displacements
+are range-checked. If no pattern matches, the original fixup tables are left
+untouched.
+
+Measured on the Tetris build: 508 branches relaxed, 29 jump-to-return
+rewrites, 22 tail calls, 231 peepholes, and 21 dead instructions, saving 2,037
+bytes after dead procedure elimination. The optimizer does not use liveness
+analysis or reorder basic blocks; patterns that need either (for example
+`LDA; CLC; ADC #1; STA` → `INC`) are deliberately left alone. See
+[Optimization](optimization.md) for the research background and the remaining
+opportunities.
+
+### 10. Fixups and XEX
 
 Relative branches use `long-branch!`, which emits an inverted branch over a
-`JMP` when the target is far. `resolve-relative-fixups!` and
-`resolve-absolute-fixups!` patch the bytes after code generation.
+`JMP` as a worst-case form. The second-pass optimizer relaxes these to short
+branches where possible. `resolve-relative-fixups!`,
+`resolve-absolute-fixups!`, and `resolve-byte-fixups!` patch the remaining
+bytes after layout; if the optimizer changed nothing, the original fixup
+tables are used unchanged.
 
 `write-xex` writes:
 
@@ -223,9 +286,11 @@ Safe structured reductions:
 - power-of-two `quotient` uses `LSR`;
 - power-of-two `modulo`/`remainder` uses `AND`.
 
-There is no raw-byte peephole optimizer. An earlier optimizer could delete
-immediate operands; it was removed. The current optimizations are applied while
-the instruction is selected, so their semantics are explicit.
+An earlier raw-byte peephole optimizer could delete immediate operands and was
+removed. It is not back: the current late pass decodes complete instruction
+records and changes layout only through symbolic labels and fixups. Inline data
+is tracked separately and copied verbatim. The pass is described in
+[Second-pass instruction optimizer](#9-second-pass-instruction-optimizer).
 
 ## Statement code generation
 
@@ -252,26 +317,32 @@ uses `emit-tail-call!`; otherwise it evaluates the value and emits `RTS`.
 A normal call:
 
 ```text
-evaluate args left-to-right
-push each arg
+evaluate non-constant args left-to-right
+push those args
+write all parameter slots in reverse order
+  (constants use LDA #k / STA; staged args use PLA / STA)
 JSR procedure
-procedure pops staged args into its parameter slots
 body runs
 return value in A (byte) or WACC (word)
 RTS
 ```
 
+Deferring every slot write until after argument evaluation matters for nested
+calls: an inner call to the same procedure may reuse the callee's slots. A
+constant argument therefore avoids a `PHA`/`PLA` pair but is still installed
+only after all argument expressions have run.
+
 For a call whose target is in a recursion cycle, the caller first saves the
-target's parameter and let slots on the 6502 stack, then stages the arguments,
-then calls. After the call, the caller restores the saved slots (keeping the
-result in a temporary). This is what makes non-tail recursion and mutual
-recursion safe.
+target's parameter and let slots on the 6502 stack, then evaluates the
+arguments, then calls. After the call, the caller restores the saved slots
+(keeping the result in a temporary). This is what makes non-tail recursion and
+mutual recursion safe.
 
 A safe tail call:
 
 ```text
 evaluate args
-stage them
+install them
 JMP target
 ```
 
@@ -291,7 +362,7 @@ so very deep non-tail recursion can overflow.
 but the graph guarantees that a parameter slot is not used by a procedure that
 can be active concurrently. Globals are never assigned to parameter slots.
 
-The current game reaches 204 of 206 bytes. Adding a global or a parameter can
+The current game reaches 198 of 206 bytes. Adding a global or a parameter can
 push the build over; the compiler reports the name of the allocation that
 failed.
 
@@ -387,7 +458,8 @@ Good extension points:
 - signed/binary floating point or a fixed-point numeric tower;
 - a software stack larger than the 256-byte hardware stack;
 - a register allocator beyond `$80-$83`;
-- more structured optimizations (branch folding, argument staging).
+- more late passes: basic-block reordering, branch islands for far targets,
+  carry/flag liveness, and `INC`/`DEC` conversion for load-add-store idioms.
 
 Each extension needs a precise semantic rule, a negative test, and a semantic
 execution test. Keep the existing zero-page and code-size budgets in mind.

@@ -36,12 +36,17 @@ and design reference. The [book](book/10-tetris.md) has the gentler version.
 | `$0A00-$0A9F` | music/sequencer/tone timers |
 | `$0AD0-$0AEF` | closure call state |
 | `$0B00-$1AFF` | closure table |
-| `$2000-$6C2E` | code |
+| `$2000-$5788` | code |
 | `$8000-$83BF` | screen |
 | `$8400-$87BF` | draw buffer |
 | `$8800-$8BFF` | font |
 | `$8C00-$8C1F` | display list |
 | `$9000-$97FF` | PMG |
+
+The final image is 14,217 bytes (`$2000-$5788`) and uses 198 of 206 zero-page
+bytes. The compiler's whole-program dead procedure elimination drops unused
+hardware-library routines, and its second pass relaxes long branches and
+applies local peepholes. The game source itself is unchanged by those passes.
 
 ## Source organization
 

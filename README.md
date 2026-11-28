@@ -8,6 +8,10 @@ Klukji is a self-contained 8-bit development stack:
 
 - **A Scheme → 6502 compiler** written in CHICKEN Scheme. It targets a
   deliberately readable subset and emits ordinary Atari executable files.
+- **A real optimizing back end**: whole-program dead procedure elimination,
+  branch relaxation, jump threading, tail calls, and safe instruction-level
+  peepholes. The Tetris image fell from 19,503 to 14,217 bytes without any
+  source changes.
 - **A practical teaching language**: byte and 16-bit word arithmetic, lists,
   strings, vectors, characters, Atari OS floats, user macros, non-tail
   recursion, and re-entrant procedures.
@@ -39,6 +43,27 @@ diagnostics.
 - `define-macro` adds compile-time macros evaluated in the host Scheme.
 - Heap objects live at `$7000-$7FFF`; there is no garbage collector, so the
   heap is deliberately small and fixed.
+
+## Compiler optimization
+
+The compiler has two late passes, both driven by explicit analysis rather than
+raw-byte pattern matching:
+
+- **Whole-program dead procedure elimination** removes procedures that no
+  executable form, call, value reference, `dli!` handler, or shared-global
+  definition can reach. It runs after full validation and recomputes parameter
+  slots, closure IDs, and recursion cycles for the live program.
+- **A second-pass instruction optimizer** decodes emitted code into instruction
+  records with symbolic labels and inline data blobs kept opaque. It then
+  relaxes long branches to short branches to a fixed point, threads jumps,
+  turns `JSR`+`RTS` into `JMP`, replaces `JMP` to a bare return with that
+  return, removes unreachable tails, and applies flag-safe peepholes such as
+  `PHA`/`PLA` removal, redundant reload removal, and `CMP #0` → `SEC`.
+
+The pass never moves an instruction across a label or call, never touches
+hardware registers, and keeps all inline string/vector/float data byte-exact.
+See [Compiler Internals](docs/compiler.md) for the safety conditions and the
+measured byte savings.
 
 ## Quick start
 
@@ -90,6 +115,7 @@ clear) so they never cut the music.
 | [Library Reference](docs/reference/library.md) | Complete API for the Atari hardware library, with parameters and examples. |
 | [Atari Reference](docs/reference/atari.md) | Memory map, display modes, font codes, palette, PMG, POKEY, and banking. |
 | [Compiler Internals](docs/compiler.md) | Pipeline, zero-page ABI, code generation, closures, tail calls, and XEX layout. |
+| [Optimization](docs/optimization.md) | Second-pass design, safety rules, measured savings, and research references. |
 | [Tetris Guide](docs/tetris.md) | Game rules, architecture, rendering, audio, PMG mask, and source tour. |
 | [Testing](docs/testing.md) | Test suites, emulator probes, monitor recipes, mutation testing, and current results. |
 | [Project History](docs/history.md) | Milestones and the design decisions behind the current implementation. |
@@ -117,7 +143,7 @@ clear) so they never cut the music.
 ## Verification
 
 ```sh
-make test              # 105 compiler tests + 47 executable 6502 semantics
+make test              # 117 compiler tests + 47 executable 6502 semantics
 make test-emulator     # 27 game probes + 19 hardware probes in atari800
 make test-mutation     # compiler mutation suite
 ```
@@ -125,7 +151,7 @@ make test-mutation     # compiler mutation suite
 Current results:
 
 ```text
-compiler-tests.scm:        105 passed, 0 failed
+compiler-tests.scm:        117 passed, 0 failed
 run_semantic_tests.py:      47 passed, 0 failed
 game probes:                27 passed, 0 failed
 hardware probes:            19 passed, 0 failed
@@ -134,8 +160,8 @@ mutation suite:             9/10 killed (90%)
 
 The emulator suites require `atari800` on `PATH`; the compiler and semantic
 suites do not. Float tests run under atari800 because they call the Atari OS
-floating-point ROM. The current game build is code `$2000-$6C2E` (19,503
-bytes) with 204 of 206 zero-page bytes used.
+floating-point ROM. The current game build is code `$2000-$5788` (14,217
+bytes) with 198 of 206 zero-page bytes used.
 
 ## Scope and limits
 
@@ -163,6 +189,9 @@ Scheme. The important limits are:
   Tail-only cycles remain constant-space; tail calls in other cycles become
   normal calls.
 - Macros are unhygienic, top-level only, and must be defined before use.
+- Compilation is whole-program: unused procedures are removed, and call
+  targets, branch layout, and fixups are rebuilt. Calling a procedure by a
+  hard-coded address from outside the XEX is not supported.
 - `peek`, `poke`, `abyte`, `aset!`, and `screen!` use literal bases.
   `mem-read`/`mem-write` accept computed page/offset pairs.
 - Zero page is a finite resource: 206 bytes, with 204 used by the current

@@ -41,12 +41,25 @@ harnesses.
 The generated code starts at `$2000` and must end below `$8000`. The game uses:
 
 ```text
-code:      $2000-$6C2E, 19,503 bytes
-zero page: 204 / 206 bytes
+code:      $2000-$5788, 14,217 bytes
+zero page: 198 / 206 bytes
 ```
 
 The visible screen, font, display list, bank map, and PMG memory live above
 `$8000`. See the [Atari Reference](../docs/reference/atari.md) for the map.
+
+## Compiler passes
+
+`build-game` runs two late passes after validation and code generation:
+
+- whole-program dead procedure elimination, with calls, procedure values,
+  `dli!` handlers, and shared-global definers as roots;
+- an instruction-record second pass that relaxes long branches, threads jumps,
+  removes dead tails, converts tail calls, and applies flag-safe peepholes.
+
+The second pass keeps inline string/vector/float data opaque and rebuilds all
+relative, absolute, low-byte, and high-byte fixups from symbolic labels. See
+[Compiler Internals](../docs/compiler.md) for the safety rules.
 
 ## Documentation
 
@@ -54,13 +67,14 @@ The visible screen, font, display list, bank map, and PMG memory live above
 - [Library Reference](../docs/reference/library.md)
 - [Atari Reference](../docs/reference/atari.md)
 - [Compiler Internals](../docs/compiler.md)
+- [Optimization](../docs/optimization.md)
 - [Tetris Guide](../docs/tetris.md)
 - [Testing](../docs/testing.md)
 
 ## Verification
 
 ```text
-compiler-tests.scm:        105 passed, 0 failed
+compiler-tests.scm:        117 passed, 0 failed
 run_semantic_tests.py:      47 passed, 0 failed
 game probes:                27 passed, 0 failed
 hardware probes:            19 passed, 0 failed

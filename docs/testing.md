@@ -23,7 +23,7 @@ Requirements:
 ## Current results
 
 ```text
-compiler-tests.scm:        105 passed, 0 failed
+compiler-tests.scm:        117 passed, 0 failed
 run_semantic_tests.py:      47 passed, 0 failed
 game probes:                27 passed, 0 failed
 hardware probes:            19 passed, 0 failed
@@ -50,6 +50,9 @@ programs, compiles them, and checks bytes/behavior. It covers:
 - lists, strings, vectors, characters, and floats;
 - `mem-read`/`mem-write`;
 - bank encodings for all models;
+- second-pass branch relaxation, jump removal, tail calls, dead tails, and
+  peepholes;
+- dead procedure elimination, including shared-global dependencies;
 - XEX framing/run address.
 
 Run directly:

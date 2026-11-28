@@ -19,11 +19,14 @@
 (define (reset-emitter!)
   (set! code '())
   (set! code-len 0)
+  (set! data-ranges '())
   (set! code-vec #f)
   (set! errors '())
   (set! labels '())
   (set! fixups '())
   (set! abs-fixups '())
+  (set! low-fixups '())
+  (set! high-fixups '())
   (set! variables '())
   (set! zp-next ZP-START)
   (set! env-stack '())
@@ -154,7 +157,124 @@
 ;; Program shape and trampoline
 ;; ---------------------------------------------------------------------
 (check-true "compile simple program" (compile-ok? '((return 42))))
-(check "trampoline plus LDA/RTS" (bytes) '(#x4C #x03 #x20 #xA9 #x80 #x85 #xD0 #xA9 #x00 #x85 #xCF #xA9 #x2A #x60 #x60))
+(check "trampoline plus LDA/RTS" (bytes) '(#xA9 #x80 #x85 #xD0 #xA9 #x00 #x85 #xCF #xA9 #x2A #x60))
+
+;; ---------------------------------------------------------------------
+;; Second-pass optimizer
+;; ---------------------------------------------------------------------
+(reset-emitter!)
+(define-label! 'LOOP)
+(lda-imm! 1)
+(bne! 'LOOP)
+(rts!)
+(check "branch relaxation shortens backward long branch"
+       (begin (optimize-code!) (bytes))
+       '(#xA9 #x01 #xD0 #xFC #x60))
+
+(reset-emitter!)
+(lda-imm! 1)
+(beq! 'FAR)
+(let loop ((i 0)) (when (< i 130) (emit! #xEA) (loop (+ i 1))))
+(define-label! 'FAR)
+(lda-imm! 9)
+(rts!)
+(optimize-code!)
+(resolve-relative-fixups!)
+(resolve-absolute-fixups!)
+(check "long forward branch stays long"
+       (take-n (list-tail (bytes) 2) 5)
+       '(#xD0 #x03 #x4C #x89 #x20))
+
+(reset-emitter!)
+(jmp! 'NEXT)
+(define-label! 'NEXT)
+(rts!)
+(check "JMP to next instruction removed"
+       (begin (optimize-code!) (bytes))
+       '(#x60))
+
+(reset-emitter!)
+(define-label! 'ENTRY)
+(jsr! 'TARGET)
+(rts!)
+(define-label! 'AFTER)
+(lda-imm! 5)
+(rts!)
+(define-label! 'TARGET)
+(lda-imm! 7)
+(rts!)
+(optimize-code!)
+(check "JSR/RTS becomes JMP"
+       (take-n (bytes) 3)
+       '(#x4C #x06 #x20))
+
+(reset-emitter!)
+(rts!)
+(emit! #xEA)
+(define-label! 'AFTER)
+(rts!)
+(check "dead bytes after RTS removed"
+       (begin (optimize-code!) (bytes))
+       '(#x60 #x60))
+
+(reset-emitter!)
+(lda-imm! 7)
+(pha!)
+(pla!)
+(sta-zp! #x90)
+(rts!)
+(check "PHA/PLA pair removed"
+       (begin (optimize-code!) (bytes))
+       '(#xA9 #x07 #x85 #x90 #x60))
+
+(reset-emitter!)
+(lda-zp! #x90)
+(cmp-imm! 0)
+(lda-imm! 0)
+(rts!)
+(check "CMP #0 becomes SEC"
+       (begin (optimize-code!) (bytes))
+       '(#xA5 #x90 #x38 #xA9 #x00 #x60))
+
+(reset-emitter!)
+(lda-zp! #x91)
+(sta-zp! #x90)
+(lda-zp! #x90)
+(lda-imm! 0)
+(rts!)
+(check "STA/LDA reload removed"
+       (begin (optimize-code!) (bytes))
+       '(#xA5 #x91 #x85 #x90 #xA9 #x00 #x60))
+
+(reset-emitter!)
+(define-label! 'RET)
+(rts!)
+(define-label! 'ENTRY)
+(jmp! 'RET)
+(define-label! 'AFTER)
+(lda-imm! 1)
+(rts!)
+(check "JMP to RTS becomes RTS"
+       (take-n (begin (optimize-code!) (bytes)) 2)
+       '(#x60 #x60))
+
+(compile-ok? '((define (unused) (return 1))
+               (return 42)))
+(check "unused procedure removed"
+       (alist-ref-default 'unused labels #f) #f)
+
+(compile-ok? '((define (used) (return 1))
+               (return (call used))))
+(check "called procedure kept"
+       (number? (alist-ref-default 'used labels #f)) #t)
+
+(compile-ok? '((define (provider)
+                 (define shared 7)
+                 (return 0))
+               (define (consumer) (return shared))
+               (return (call consumer))))
+(check "procedure defining shared global kept"
+       (number? (alist-ref-default 'provider labels #f)) #t)
 
 (compile-ok? '((return (+ 2 3))))
 (check "fold + emits 5" (bytes-contain? '(#xA9 #x05)) #t)
@@ -172,18 +292,7 @@
 (check "trailing label maps to final RTS"
        (alist-ref-default 'END labels #f)
        (- code-len 1))
-(let ((target (+ ORG (alist-ref-default 'END labels 0))))
-  (check "JMP to trailing label"
-         (let loop ((i 0))
-           (cond ((> (+ i 2) (- code-len 1)) #f)
-                 ((and (= (vector-ref (code-vector) i) #x4C)
-                       (= (vector-ref (code-vector) (+ i 1))
-                          (bitwise-and target #xFF))
-                       (= (vector-ref (code-vector) (+ i 2))
-                          (arithmetic-shift target -8)))
-                  #t)
-                 (else (loop (+ i 1)))))
-         #t))
+(check "redundant JMP to trailing label removed" (bytes-contain? '(#x4C)) #f)
 
 ;; ---------------------------------------------------------------------
 ;; Error paths / hardening
@@ -261,7 +370,7 @@
               (bytes-contain?
                (list #xA9 (bitwise-and a #xFF) #x8D 0 2
                      #xA9 (arithmetic-shift a -8) #x8D 1 2))))
-(check-true "DLI handler uses RTI" (bytes-contain? '(#x08 #x48 #x68 #x28 #x40)))
+(check-true "DLI handler uses RTI" (bytes-contain? '(#x08 #x28 #x40)))
 
 (reset-emitter!)
 (set! memory-model 'xe)

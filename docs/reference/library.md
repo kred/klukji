@@ -418,9 +418,9 @@ Tetris source or the book.
   coordinates.
 - The display list and screen addresses are fixed; moving them requires
   changing `init-video`, the linker map, and the font/PMG addresses.
-- The current code ends at `$6C2E`; the `$8000` boundary is the hard link
+- The current code ends at `$5788`; the `$8000` boundary is the hard link
   limit.
-- Zero page usage is reported by the compiler; the game uses 204 of 206 bytes.
+- Zero page usage is reported by the compiler; the game uses 198 of 206 bytes.
 
 ## See also
 

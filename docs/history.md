@@ -58,7 +58,7 @@ The compiler added safe structured reductions:
 - screen-pointer stores with clipping.
 
 The game shrank substantially while gaining features. The current build is
-19,503 bytes, down from 24,102 in the pre-optimization snapshot.
+14,217 bytes, down from 24,102 in the pre-optimization snapshot.
 
 ## 5. First-class functions, closures, and tail calls
 
@@ -147,14 +147,14 @@ and reset `bagidx` to 0:
 ## 10. Current state
 
 ```text
-compiler-tests.scm:        105 passed, 0 failed
+compiler-tests.scm:        117 passed, 0 failed
 run_semantic_tests.py:      47 passed, 0 failed
 game probes:                27 passed, 0 failed
 hardware probes:            19 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 
-code:                       $2000-$6C2E, 19,503 bytes
-zero page:                  204 / 206 bytes
+code:                       $2000-$5788, 14,217 bytes
+zero page:                  198 / 206 bytes
 ```
 
 The language expansion added explicit 16-bit words and word procedures,
@@ -188,12 +188,34 @@ Known limits:
    it does not steal a playfield color or change the HUD background.
 3. **The library owns hardware protocols.** The game should call
    `init-pm`/`player-*`/`pm-priority!`, not write GTIA registers.
-4. **Safe structured codegen beats a peephole optimizer.** The byte-level
-   optimizer was removed after it proved unsafe.
+4. **Optimize instruction records, not raw bytes.** The first byte-level
+   optimizer was removed after it deleted immediate operands. The current late
+   pass decodes complete instructions, carries labels and fixups symbolically,
+   and treats inline data as opaque.
 5. **Every hardware claim gets a probe.** The monitor, POKEY recording, and
    collision registers are the authority.
 
-## 11. Publication
+## 11. Second-pass optimizer and whole-program DCE
+
+A later review asked whether a real second pass could replace the removed
+raw-byte optimizer. The answer was yes, provided the pass works on decoded
+instruction records with symbolic labels and explicit inline-data ranges.
+
+The compiler gained two late passes:
+
+- **dead procedure elimination** after validation, with shared-global
+  dependencies and DLI handlers as roots;
+- **an instruction-record second pass** that relaxes long branches, threads
+  jumps, removes dead tails, converts tail calls, and applies safe local
+  peepholes.
+
+The Tetris image went from 19,503 to 14,217 bytes with no source changes:
+41 unused procedure definitions removed, 508 branches relaxed, 29
+jump-to-return rewrites, 22 tail calls, 231 peepholes, and 21 dead
+instructions. The new code ends at `$5788`, leaving about 10 KB below the
+`$8000` screen instead of about 5 KB.
+
+## 12. Publication
 
 The project is published as **Klukji** at
 <https://github.com/kred/klukji>. The name combines *kluk*, the cluck of a hen

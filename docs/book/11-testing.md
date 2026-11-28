@@ -38,7 +38,7 @@ make test-all           # all three
 Current results:
 
 ```text
-compiler-tests.scm:        105 passed, 0 failed
+compiler-tests.scm:        117 passed, 0 failed
 run_semantic_tests.py:      47 passed, 0 failed
 game probes:                27 passed, 0 failed
 hardware probes:            19 passed, 0 failed
@@ -47,6 +47,14 @@ mutation suite:             9/10 killed (90%)
 
 The emulator suites require `atari800` on `PATH`. The compiler and semantic
 suites do not; they run entirely on the host.
+
+The optimizer is tested at three levels: compiler tests assert the exact
+shortened byte sequences for branch relaxation, jump removal, tail calls,
+`PHA`/`PLA`, `CMP #0`, and dead procedure elimination; the semantic suite runs
+the optimized output on the 6502 interpreter; and the game/hardware probes run
+the optimized game and library on atari800. A wrong branch displacement or a
+deleted flag-producing instruction shows up as a normal semantic or emulator
+failure.
 
 ## How the emulator probes work
 

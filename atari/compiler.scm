@@ -117,6 +117,7 @@
 
 (define code (list))
 (define code-len 0)
+(define data-ranges '())        ; (start . end) inline literal bytes
 (define labels '())
 (define fixups '())
 (define abs-fixups '())
@@ -530,6 +531,792 @@
    high-fixups))
 
 ;; ---------------------------------------------------------------------
+;; Second pass: instruction-level optimizer
+;; ---------------------------------------------------------------------
+;;; The code generator deliberately emits long-form conditional branches
+;;; (an inverse branch over a JMP) and leaves small jump/dead-code tails.
+;;; This pass decodes the emitted bytes into instruction records, rewrites
+;;; only provably-safe patterns, and lays the code out again.  Every label
+;;; is attached to an instruction, so deleting bytes cannot corrupt a
+;;; target; relative and absolute fixups are rebuilt from the label table.
+;;;
+;;; Safety rules used below:
+;;;  * An instruction with a label is never deleted, except a jump/branch
+;;;    whose only effect is falling through to the next instruction.
+;;;  * Branch relaxation only rewrites the exact inverse-branch/JMP/skip
+;;;    shape, and only when the final displacement fits in one byte.
+;;;  * No arithmetic instruction is moved or deleted, so flags, A, X, Y,
+;;;    hardware reads, and page-crossing behavior are untouched.
+
+(define second-pass-relaxed 0)
+(define second-pass-threaded 0)
+(define second-pass-jmps 0)
+(define second-pass-tail-calls 0)
+(define second-pass-dead 0)
+(define second-pass-peepholes 0)
+(define second-pass-returns 0)
+(define dead-procedures 0)
+
+(define (opcode-length op)
+  (cond
+   ((memq op '(#x00 #x08 #x0A #x18 #x28 #x2A #x38 #x40 #x48 #x4A
+               #x58 #x60 #x68 #x6A #x78 #x88 #x8A #x98 #x9A #xA8
+               #xAA #xB8 #xBA #xC8 #xCA #xD8 #xE8 #xEA #xF8)) 1)
+   ((memq op '(#x01 #x05 #x06 #x09 #x10 #x11 #x15 #x16 #x21 #x24
+               #x25 #x26 #x29 #x30 #x31 #x35 #x36 #x41 #x45 #x46
+               #x49 #x50 #x51 #x55 #x56 #x61 #x65 #x66 #x69 #x70
+               #x71 #x75 #x76 #x81 #x84 #x85 #x86 #x90 #x91 #x94
+               #x95 #x96 #xA0 #xA1 #xA2 #xA4 #xA5 #xA6 #xA9 #xB0
+               #xB1 #xB4 #xB5 #xB6 #xC0 #xC1 #xC4 #xC5 #xC6 #xC9
+               #xD0 #xD1 #xD5 #xD6 #xE0 #xE1 #xE4 #xE5 #xE6 #xE9
+               #xF0 #xF1 #xF5 #xF6)) 2)
+   ((memq op '(#x0D #x0E #x19 #x1D #x1E #x20 #x2C #x2D #x2E #x39
+               #x3D #x3E #x4C #x4D #x4E #x59 #x5D #x5E #x6C #x6D
+               #x6E #x79 #x7D #x7E #x8C #x8D #x8E #x99 #x9D #xAC
+               #xAD #xAE #xB9 #xBC #xBD #xBE #xCC #xCD #xCE #xD9
+               #xDD #xDE #xEC #xED #xEE #xF9 #xFD #xFE)) 3)
+   (else #f)))
+
+(define (make-insn op arg labels start)
+  (vector op arg labels start))
+
+(define (insn-op insn) (vector-ref insn 0))
+(define (insn-arg insn) (vector-ref insn 1))
+(define (insn-labels insn) (vector-ref insn 2))
+(define (insn-start insn) (vector-ref insn 3))
+(define (insn-length insn)
+  (if (eq? (insn-op insn) 'data)
+      (vector-length (insn-arg insn))
+      (opcode-length (insn-op insn))))
+
+(define (conditional-branch? op)
+  (memq op '(#x10 #x30 #x50 #x70 #x90 #xB0 #xD0 #xF0)))
+
+(define (invert-branch-op op)
+  (case op
+    ((#x10) #x30)
+    ((#x30) #x10)
+    ((#x50) #x70)
+    ((#x70) #x50)
+    ((#x90) #xB0)
+    ((#xB0) #x90)
+    ((#xD0) #xF0)
+    ((#xF0) #xD0)
+    (else (fail "optimizer: not a conditional branch") #xEA)))
+
+(define (fixup-position-map fs)
+  ;; (label . byte-position) -> (byte-position . label)
+  (let loop ((fs fs) (out '()))
+    (if (null? fs)
+        out
+        (loop (cdr fs) (cons (cons (cdr (car fs)) (car (car fs))) out)))))
+
+(define (label-position-map)
+  (let loop ((ls labels) (out '()))
+    (if (null? ls)
+        out
+        (let* ((sym (car (car ls)))
+               (off (cdr (car ls)))
+               (old (alist-ref-default off out '())))
+          (loop (cdr ls) (alist-set! off (cons sym old) out))))))
+
+(define (build-label-index offset-index old-len)
+  (let loop ((ls labels) (out '()))
+    (if (null? ls)
+        (reverse out)
+        (let* ((sym (car (car ls)))
+               (off (cdr (car ls)))
+               (hit (assoc off offset-index)))
+          (cond
+           (hit (loop (cdr ls) (cons (cons sym (cdr hit)) out)))
+           ((= off old-len)
+            (loop (cdr ls) (cons (cons sym 'end) out)))
+           (else
+            (fail (string-append "optimizer: label not at instruction boundary: "
+                                 (symbol->string sym)))
+            (loop (cdr ls) out)))))))
+
+(define (fixups-on-boundaries? fs consumed)
+  (or (null? fs)
+      (and (memv (cdr (car fs)) consumed)
+           (fixups-on-boundaries? (cdr fs) consumed))))
+
+(define (decode-instructions old-code old-len)
+  (let* ((rel-map (fixup-position-map fixups))
+         (abs-map (fixup-position-map abs-fixups))
+         (low-map (fixup-position-map low-fixups))
+         (high-map (fixup-position-map high-fixups))
+         (labels-at (label-position-map))
+         (insns '())
+         (offset-index '())
+         (consumed '()))
+    (define (consume! pos) (set! consumed (cons pos consumed)))
+    (define (inside-data? pos)
+      (let loop ((rs data-ranges))
+        (cond ((null? rs) #f)
+              ((and (< (car (car rs)) pos) (< pos (cdr (car rs)))) #t)
+              (else (loop (cdr rs))))))
+    (let loop ((off 0) (idx 0))
+      (if (= off old-len)
+          (if (and (fixups-on-boundaries? fixups consumed)
+                   (fixups-on-boundaries? abs-fixups consumed)
+                   (fixups-on-boundaries? low-fixups consumed)
+                   (fixups-on-boundaries? high-fixups consumed))
+              (list (list->vector (reverse insns))
+                    offset-index
+                    (build-label-index offset-index old-len))
+              (begin
+                (fail "optimizer: fixup is not on an instruction boundary")
+                #f))
+          (let ((data-range (assoc off data-ranges)))
+            (cond
+             (data-range
+              (let* ((data-end (cdr data-range))
+                     (len (- data-end off)))
+                (if (or (<= len 0) (> data-end old-len))
+                    (begin
+                      (fail "optimizer: malformed data range")
+                      #f)
+                    (let ((bytes (make-vector len 0))
+                          (labs (alist-ref-default off labels-at '())))
+                      (let copy ((i 0))
+                        (when (< i len)
+                          (vector-set! bytes i (vector-ref old-code (+ off i)))
+                          (copy (+ i 1))))
+                      (set! insns (cons (make-insn 'data bytes labs off) insns))
+                      (set! offset-index (cons (cons off idx) offset-index))
+                      (loop data-end (+ idx 1))))))
+             ((inside-data? off)
+              (fail "optimizer: instruction splits an inline data blob")
+              #f)
+             (else
+          (let* ((op (vector-ref old-code off))
+                 (len (opcode-length op)))
+            (cond
+             ((not len)
+              (fail (string-append "optimizer: unsupported opcode $"
+                                   (number->string op 16)))
+              #f)
+             ((> (+ off len) old-len)
+              (fail "optimizer: truncated final instruction")
+              #f)
+             (else
+              (let ((labs (alist-ref-default off labels-at '())))
+                (let ((arg
+                       (cond
+                        ((= len 1) #f)
+                        ((= len 2)
+                         (let ((r (alist-ref-default (+ off 1) rel-map #f))
+                               (l (alist-ref-default (+ off 1) low-map #f))
+                               (h (alist-ref-default (+ off 1) high-map #f)))
+                           (cond
+                            ((and r (not l) (not h))
+                             (consume! (+ off 1)) (cons 'rel r))
+                            ((and l (not r) (not h))
+                             (consume! (+ off 1)) (cons 'lo l))
+                            ((and h (not r) (not l))
+                             (consume! (+ off 1)) (cons 'hi h))
+                            ((or r l h)
+                             (fail "optimizer: overlapping fixups")
+                             0)
+                            (else
+                             (vector-ref old-code (+ off 1))))))
+                        (else
+                         (let ((a (alist-ref-default (+ off 1) abs-map #f)))
+                           (if a
+                               (begin
+                                 (consume! (+ off 1))
+                                 (cons 'abs a))
+                               (+ (vector-ref old-code (+ off 1))
+                                  (* 256 (vector-ref old-code (+ off 2))))))))))
+                  (set! insns (cons (make-insn op arg labs off) insns))
+                  (set! offset-index (cons (cons off idx) offset-index))
+                  (loop (+ off len) (+ idx 1))))))))))))))
+
+(define (compute-code-offsets insns deleted)
+  ;; offset[i] is the address (relative to ORG) of instruction i in the new
+  ;; layout.  Instructions marked deleted map to the next live instruction;
+  ;; offset[n] is the total live length.
+  (let* ((n (vector-length insns))
+         (prefix (make-vector (+ n 1) 0))
+         (next-live (make-vector (+ n 1) n))
+         (offsets (make-vector (+ n 1) 0)))
+    (let ((total
+           (let loop ((i 0) (acc 0))
+             (if (= i n)
+                 acc
+                 (begin
+                   (vector-set! prefix i acc)
+                   (loop (+ i 1)
+                         (+ acc (if (vector-ref deleted i)
+                                    0
+                                    (insn-length (vector-ref insns i))))))))))
+      (vector-set! prefix n total)
+      (vector-set! next-live n n)
+      (let loop ((i (- n 1)))
+        (when (>= i 0)
+          (vector-set! next-live i
+                       (if (vector-ref deleted i)
+                           (vector-ref next-live (+ i 1))
+                           i))
+          (loop (- i 1))))
+      (let loop ((i 0))
+        (when (< i n)
+          (vector-set! offsets i
+                       (vector-ref prefix (vector-ref next-live i)))
+          (loop (+ i 1))))
+      (vector-set! offsets n total)
+      offsets)))
+
+(define (label-target-index sym label-index)
+  (let ((hit (assoc sym label-index)))
+    (and hit (cdr hit))))
+
+(define (next-live insns deleted i)
+  (let ((n (vector-length insns)))
+    (let loop ((j i))
+      (cond ((>= j n) n)
+            ((vector-ref deleted j) (loop (+ j 1)))
+            (else j)))))
+
+(define (prev-live insns deleted i)
+  (let loop ((j (- i 1)))
+    (cond ((< j 0) #f)
+          ((vector-ref deleted j) (loop (- j 1)))
+          (else j))))
+
+(define (sets-nz-from-a? op)
+  (memq op '(#xA9 #xA5 #xAD #xBD #xB9 #xB1 #xA1
+             #x68 #x8A #x98 #xAA #xA8
+             #x69 #x65 #x6D #x7D #x79 #x71 #x61
+             #xE9 #xE5 #xED #xFD #xF9 #xF1 #xE1
+             #x29 #x25 #x2D #x3D #x39 #x31 #x21
+             #x09 #x05 #x0D #x1D #x19 #x11 #x01
+             #x49 #x45 #x4D #x5D #x59 #x51 #x41
+             #x0A #x4A #x2A #x6A)))
+
+(define (sets-nz-from-x? op)
+  (memq op '(#xA2 #xA6 #xAE #xB6 #xBE #xAA #xE8 #xCA #xBA)))
+
+(define (sets-nz-from-y? op)
+  (memq op '(#xA0 #xA4 #xAC #xB4 #xBC #xA8 #xC8 #x88)))
+
+(define (sets-nz? op)
+  (or (sets-nz-from-a? op)
+      (sets-nz-from-x? op)
+      (sets-nz-from-y? op)
+      (memq op '(#xC9 #xC5 #xCD #xDD #xD9 #xD1 #xC1
+                 #xE0 #xE4 #xEC #xC0 #xC4 #xCC
+                 #x06 #x0E #x1E #x46 #x4E #x5E
+                 #x26 #x2E #x3E #x66 #x6E #x7E
+                 #xE6 #xC6 #xEE #xCE #xFE #xDE
+                 #x28 #x24 #x2C #x40))))
+
+(define (entry-map insns deleted)
+  ;; Labels on deleted instructions move to the next live instruction.  A
+  ;; rewrite may only delete/replace an instruction when no label (including
+  ;; one carried over a deleted gap) enters there.
+  (let* ((n (vector-length insns))
+         (entry (make-vector n #f))
+         (pending '()))
+    (let loop ((i 0))
+      (when (< i n)
+        (set! pending (append pending
+                              (insn-labels (vector-ref insns i))))
+        (unless (vector-ref deleted i)
+          (vector-set! entry i (pair? pending))
+          (set! pending '()))
+        (loop (+ i 1))))
+    entry))
+
+(define (peephole! insns deleted)
+  ;; Local rewrites that need no value numbering.  They never move code, and
+  ;; every deleted instruction must be unlabeled; flag state is preserved or
+  ;; provably dead by the checks below.
+  (let* ((n (vector-length insns))
+         (entries (entry-map insns deleted))
+         (changed 0))
+    (define (label-free? i)
+      (not (vector-ref entries i)))
+    (let loop ((i 0))
+      (when (< i n)
+        (unless (vector-ref deleted i)
+          (let* ((ins (vector-ref insns i))
+                 (op (insn-op ins))
+                 (arg (insn-arg ins))
+                 (prv (prev-live insns deleted i))
+                 (prv-op (if prv (insn-op (vector-ref insns prv)) #f)))
+            ;; PHA; PLA is a no-op except for N/Z from A.
+            (when (and (eq? op #x48)
+                       (< (+ i 1) n)
+                       (not (vector-ref deleted (+ i 1)))
+                       (eq? (insn-op (vector-ref insns (+ i 1))) #x68)
+                       (label-free? i) (label-free? (+ i 1)))
+              (let ((after (next-live insns deleted (+ i 2))))
+                (when (or (and (< after n)
+                               (sets-nz? (insn-op (vector-ref insns after))))
+                          (and prv (sets-nz-from-a? prv-op)))
+                  (vector-set! deleted i #t)
+                  (vector-set! deleted (+ i 1) #t)
+                  (set! changed (+ changed 1))
+                  (set! second-pass-peepholes
+                        (+ second-pass-peepholes 1)))))
+            ;; LDA zp a; STA zp a writes the value back unchanged.
+            (when (and (eq? op #xA5) (integer? arg)
+                       (< (+ i 1) n)
+                       (not (vector-ref deleted (+ i 1)))
+                       (eq? (insn-op (vector-ref insns (+ i 1))) #x85)
+                       (= arg (insn-arg (vector-ref insns (+ i 1))))
+                       (label-free? (+ i 1)))
+              (vector-set! deleted (+ i 1) #t)
+              (set! changed (+ changed 1))
+              (set! second-pass-peepholes
+                    (+ second-pass-peepholes 1)))
+            ;; LDA #k; STA zp; LDA #k or LDA zp same slot.
+            (when (and (eq? op #xA9) (integer? arg)
+                       (< (+ i 2) n)
+                       (not (vector-ref deleted (+ i 1)))
+                       (not (vector-ref deleted (+ i 2)))
+                       (eq? (insn-op (vector-ref insns (+ i 1))) #x85)
+                       (label-free? (+ i 2)))
+              (let* ((third (vector-ref insns (+ i 2)))
+                     (top (insn-op third))
+                     (targ (insn-arg third)))
+                (when (or (and (eq? top #xA9) (integer? targ)
+                               (= targ arg))
+                          (and (eq? top #xA5) (integer? targ)
+                               (= targ
+                                  (insn-arg (vector-ref insns (+ i 1))))))
+                  (vector-set! deleted (+ i 2) #t)
+                  (set! changed (+ changed 1))
+                  (set! second-pass-peepholes
+                        (+ second-pass-peepholes 1)))))
+            ;; LDA a; STA b; LDA a  (zero page, b must not alias a).
+            (when (and (eq? op #xA5) (< (+ i 2) n)
+                       (not (vector-ref deleted (+ i 1)))
+                       (not (vector-ref deleted (+ i 2)))
+                       (eq? (insn-op (vector-ref insns (+ i 1))) #x85)
+                       (not (= arg (insn-arg (vector-ref insns (+ i 1)))))
+                       (eq? (insn-op (vector-ref insns (+ i 2))) #xA5)
+                       (= arg (insn-arg (vector-ref insns (+ i 2))))
+                       (label-free? (+ i 2)))
+              (vector-set! deleted (+ i 2) #t)
+              (set! changed (+ changed 1))
+              (set! second-pass-peepholes
+                    (+ second-pass-peepholes 1)))
+            ;; STA zp a; LDA zp a  ->  drop the reload when flags are
+            ;; replenished by the next real instruction, or already match A.
+            (when (and (eq? op #x85) (< (+ i 1) n)
+                       (not (vector-ref deleted (+ i 1)))
+                       (eq? (insn-op (vector-ref insns (+ i 1))) #xA5)
+                       (= arg (insn-arg (vector-ref insns (+ i 1))))
+                       (label-free? (+ i 1)))
+              (let ((after (next-live insns deleted (+ i 2))))
+                (when (or (and (< after n)
+                               (sets-nz? (insn-op (vector-ref insns after))))
+                          (and prv (sets-nz-from-a? prv-op)))
+                  (vector-set! deleted (+ i 1) #t)
+                  (set! changed (+ changed 1))
+                  (set! second-pass-peepholes
+                        (+ second-pass-peepholes 1)))))
+            ;; CMP/CPX/CPY #0 after a matching N/Z producer.
+            (when (and (memq op '(#xC9 #xE0 #xC0))
+                       (integer? arg)
+                       (= arg 0)
+                       (label-free? i)
+                       (case op
+                         ((#xC9) (and prv (sets-nz-from-a? prv-op)))
+                         ((#xE0) (and prv (sets-nz-from-x? prv-op)))
+                         ((#xC0) (and prv (sets-nz-from-y? prv-op)))
+                         (else #f)))
+              ;; SEC preserves N/Z and supplies the C=1 that CMP #0 sets,
+              ;; for one byte instead of two.  Do not delete CMP entirely:
+              ;; the following condition may use carry as well as Z (for
+              ;; example the two-branch greater-than sequence).
+              (vector-set! insns i
+                           (make-insn #x38 #f (insn-labels ins)
+                                      (insn-start ins)))
+              (set! changed (+ changed 1))
+              (set! second-pass-peepholes
+                    (+ second-pass-peepholes 1)))))
+        (loop (+ i 1))))
+    changed))
+
+(define (relax-branches! insns deleted label-index)
+  ;; branch skip; JMP target; skip:  ->  inverse-branch target
+  (let* ((n (vector-length insns))
+         (offsets (compute-code-offsets insns deleted))
+         (entries (entry-map insns deleted))
+         (changed 0))
+    (let loop ((i 0))
+      (when (< i n)
+        (let ((ins (vector-ref insns i)))
+          (when (and (not (vector-ref deleted i))
+                     (conditional-branch? (insn-op ins))
+                     (pair? (insn-arg ins))
+                     (eq? (car (insn-arg ins)) 'rel))
+            (let* ((skip-sym (cdr (insn-arg ins)))
+                   (skip-idx (label-target-index skip-sym label-index))
+                   (jmp-idx (+ i 1)))
+              (when (and skip-idx
+                         (equal? skip-idx (+ i 2))
+                         (< jmp-idx n)
+                         (not (vector-ref deleted jmp-idx))
+                         (not (vector-ref entries jmp-idx))
+                         (eq? (insn-op (vector-ref insns jmp-idx)) #x4C)
+                         (pair? (insn-arg (vector-ref insns jmp-idx)))
+                         (eq? (car (insn-arg (vector-ref insns jmp-idx))) 'abs))
+                (let* ((jmp-arg (insn-arg (vector-ref insns jmp-idx)))
+                       (target-sym (cdr jmp-arg))
+                       (target-idx (label-target-index target-sym label-index))
+                       (tidx (if (eq? target-idx 'end) n target-idx)))
+                  (when (and (integer? tidx)
+                             (or (< tidx i) (> tidx (+ i 1))))
+                    (let* ((target-off (vector-ref offsets tidx))
+                           (branch-off (vector-ref offsets i))
+                           ;; Deleting the JMP shortens every address after
+                           ;; it.  For a forward target this is exactly -3.
+                           (target-off-adj (if (> tidx (+ i 1))
+                                               (- target-off 3)
+                                               target-off))
+                           (disp (- target-off-adj (+ branch-off 2))))
+                      (when (and (>= disp -128) (<= disp 127))
+                        (vector-set! insns i
+                                     (make-insn (invert-branch-op
+                                                 (insn-op ins))
+                                                (cons 'rel target-sym)
+                                                (insn-labels ins)
+                                                (insn-start ins)))
+                        (vector-set! deleted jmp-idx #t)
+                        (set! changed (+ changed 1))
+                        (set! second-pass-relaxed
+                              (+ second-pass-relaxed 1)))))))))
+          (loop (+ i 1))))
+    changed)))
+
+(define (remove-branch-to-next! insns deleted label-index)
+  (let* ((n (vector-length insns))
+         (offsets (compute-code-offsets insns deleted))
+         (changed 0))
+    (let loop ((i 0))
+      (when (< i n)
+        (let ((ins (vector-ref insns i)))
+          (when (and (not (vector-ref deleted i))
+                     (conditional-branch? (insn-op ins))
+                     (pair? (insn-arg ins))
+                     (eq? (car (insn-arg ins)) 'rel))
+            (let* ((target-idx (label-target-index
+                                (cdr (insn-arg ins)) label-index))
+                   (tidx (if (eq? target-idx 'end) n target-idx)))
+              (when (and (integer? tidx)
+                         (= (vector-ref offsets tidx)
+                            (+ (vector-ref offsets i) 2)))
+                ;; The branch goes exactly where fall-through goes; it has
+                ;; no effect on A, X, Y, or the flags.
+                (vector-set! deleted i #t)
+                (set! changed (+ changed 1))
+                (set! second-pass-jmps (+ second-pass-jmps 1))))))
+        (loop (+ i 1))))
+    changed))
+
+(define (thread-jumps! insns deleted label-index)
+  (let* ((n (vector-length insns))
+         (changed 0))
+    (let loop ((i 0))
+      (when (< i n)
+        (let ((ins (vector-ref insns i)))
+          (when (and (not (vector-ref deleted i))
+                     (eq? (insn-op ins) #x4C)
+                     (pair? (insn-arg ins))
+                     (eq? (car (insn-arg ins)) 'abs))
+            (let* ((sym (cdr (insn-arg ins)))
+                   (tidx (label-target-index sym label-index)))
+              (when (and (integer? tidx)
+                         (< tidx n)
+                         (not (= tidx i))
+                         (not (vector-ref deleted tidx))
+                         (eq? (insn-op (vector-ref insns tidx)) #x4C)
+                         (pair? (insn-arg (vector-ref insns tidx)))
+                         (eq? (car (insn-arg (vector-ref insns tidx))) 'abs)
+                         (not (eq? (cdr (insn-arg (vector-ref insns tidx)))
+                                   sym)))
+                (vector-set! insns i
+                             (make-insn #x4C
+                                        (cons 'abs
+                                              (cdr (insn-arg
+                                                    (vector-ref insns tidx))))
+                                        (insn-labels ins)
+                                        (insn-start ins)))
+                (set! changed (+ changed 1))
+                (set! second-pass-threaded
+                      (+ second-pass-threaded 1))))))
+        (loop (+ i 1))))
+    changed))
+
+(define (remove-jmp-to-next! insns deleted label-index)
+  (let* ((n (vector-length insns))
+         (offsets (compute-code-offsets insns deleted))
+         (changed 0))
+    (let loop ((i 0))
+      (when (< i n)
+        (let ((ins (vector-ref insns i)))
+          (when (and (not (vector-ref deleted i))
+                     (eq? (insn-op ins) #x4C)
+                     (pair? (insn-arg ins))
+                     (eq? (car (insn-arg ins)) 'abs))
+            (let* ((target-idx (label-target-index
+                                (cdr (insn-arg ins)) label-index))
+                   (tidx (if (eq? target-idx 'end) n target-idx)))
+              (when (and (integer? tidx)
+                         (= (vector-ref offsets tidx)
+                            (+ (vector-ref offsets i) 3)))
+                (vector-set! deleted i #t)
+                (set! changed (+ changed 1))
+                (set! second-pass-jmps (+ second-pass-jmps 1))))))
+        (loop (+ i 1))))
+    changed))
+
+(define (remove-jmp-to-return! insns deleted label-index)
+  ;; JMP to a bare RTS/RTI is itself a return: replace it with the one-byte
+  ;; instruction.  This is safe even as the JMP half of a long branch because
+  ;; both paths return exactly as before.
+  (let* ((n (vector-length insns))
+         (changed 0))
+    (let loop ((i 0))
+      (when (< i n)
+        (let ((ins (vector-ref insns i)))
+          (when (and (not (vector-ref deleted i))
+                     (eq? (insn-op ins) #x4C)
+                     (pair? (insn-arg ins))
+                     (eq? (car (insn-arg ins)) 'abs))
+            (let ((tidx (label-target-index (cdr (insn-arg ins))
+                                            label-index)))
+              (when (and (integer? tidx) (< tidx n)
+                         (not (vector-ref deleted tidx))
+                         (memq (insn-op (vector-ref insns tidx))
+                               '(#x60 #x40)))
+                (vector-set! insns i
+                             (make-insn (insn-op (vector-ref insns tidx))
+                                        #f (insn-labels ins)
+                                        (insn-start ins)))
+                (set! changed (+ changed 1))
+                (set! second-pass-returns
+                      (+ second-pass-returns 1))))))
+        (loop (+ i 1))))
+    changed))
+
+(define (remove-jsr-rts! insns deleted label-index)
+  ;; JSR f; RTS  ->  JMP f.  The callee returns directly to our caller.
+  (let* ((n (vector-length insns))
+         (entries (entry-map insns deleted))
+         (changed 0))
+    (let loop ((i 0))
+      (when (< i (- n 1))
+        (let ((ins (vector-ref insns i))
+              (next (vector-ref insns (+ i 1))))
+          (when (and (not (vector-ref deleted i))
+                     (not (vector-ref deleted (+ i 1)))
+                     (eq? (insn-op ins) #x20)
+                     (pair? (insn-arg ins))
+                     (eq? (car (insn-arg ins)) 'abs)
+                     (eq? (insn-op next) #x60)
+                     (not (vector-ref entries (+ i 1))))
+            (vector-set! insns i
+                         (make-insn #x4C (insn-arg ins)
+                                    (insn-labels ins) (insn-start ins)))
+            (vector-set! deleted (+ i 1) #t)
+            (set! changed (+ changed 1))
+            (set! second-pass-tail-calls
+                  (+ second-pass-tail-calls 1))))
+        (loop (+ i 1))))
+    changed))
+
+(define (remove-dead-runs! insns deleted)
+  ;; After an unconditional transfer, bytes with no label are unreachable.
+  (let* ((n (vector-length insns))
+         (changed 0))
+    (let loop ((i 0))
+      (when (< i n)
+        (let ((op (and (not (vector-ref deleted i))
+                       (insn-op (vector-ref insns i)))))
+          (if (memq op '(#x4C #x60 #x40))
+              (let inner ((j (+ i 1)))
+                (cond
+                 ((>= j n) #f)
+                 ((pair? (insn-labels (vector-ref insns j))) #f)
+                 (else
+                  (unless (vector-ref deleted j)
+                    (vector-set! deleted j #t)
+                    (set! changed (+ changed 1))
+                    (set! second-pass-dead (+ second-pass-dead 1)))
+                  (inner (+ j 1)))))
+              #f))
+        (loop (+ i 1)))
+    changed)))
+
+(define (build-label-addresses label-index offsets n)
+  (let loop ((ls labels) (out '()))
+    (if (null? ls)
+        (reverse out)
+        (let* ((sym (car (car ls)))
+               (idx (label-target-index sym label-index)))
+          (cond
+           ((eq? idx 'end)
+            (loop (cdr ls)
+                  (cons (cons sym (+ ORG (vector-ref offsets n))) out)))
+           ((not idx)
+            (fail (string-append "optimizer: lost label: "
+                                 (symbol->string sym)))
+            (loop (cdr ls) out))
+           (else
+            (loop (cdr ls)
+                  (cons (cons sym (+ ORG (vector-ref offsets idx))) out))))))))
+
+(define (encode-insn! out pos ins label-addresses)
+  (if (eq? (insn-op ins) 'data)
+      (let ((bytes (insn-arg ins)))
+        (let loop ((i 0))
+          (when (< i (vector-length bytes))
+            (vector-set! out (+ pos i) (vector-ref bytes i))
+            (loop (+ i 1)))))
+  (let* ((op (insn-op ins))
+         (arg (insn-arg ins))
+         (len (opcode-length op)))
+    (vector-set! out pos op)
+    (cond
+     ((= len 1) #f)
+     ((= len 2)
+      (vector-set! out (+ pos 1)
+                   (cond
+                    ((integer? arg) arg)
+                    ((and (pair? arg) (eq? (car arg) 'rel))
+                     (let ((target (alist-ref-default (cdr arg)
+                                                      label-addresses #f)))
+                       (if target
+                           (let ((disp (- target (+ ORG pos 2))))
+                             (if (and (>= disp -128) (<= disp 127))
+                                 (bitwise-and disp #xFF)
+                                 (begin
+                                   (fail "optimizer: branch out of range")
+                                   0)))
+                           (begin
+                             (fail "optimizer: unknown branch target")
+                             0))))
+                    ((and (pair? arg) (eq? (car arg) 'lo))
+                     (let ((target (alist-ref-default (cdr arg)
+                                                      label-addresses #f)))
+                       (if target
+                           (bitwise-and target #xFF)
+                           (begin
+                             (fail "optimizer: unknown low-byte target")
+                             0))))
+                    ((and (pair? arg) (eq? (car arg) 'hi))
+                     (let ((target (alist-ref-default (cdr arg)
+                                                      label-addresses #f)))
+                       (if target
+                           (arithmetic-shift target -8)
+                           (begin
+                             (fail "optimizer: unknown high-byte target")
+                             0))))
+                    (else
+                     (fail "optimizer: bad two-byte operand")
+                     0))))
+     (else
+      (let ((addr
+             (cond
+              ((integer? arg) arg)
+              ((and (pair? arg) (eq? (car arg) 'abs))
+               (let ((target (alist-ref-default (cdr arg)
+                                                label-addresses #f)))
+                 (if target
+                     target
+                     (begin
+                       (fail "optimizer: unknown absolute target")
+                       0))))
+              (else
+               (fail "optimizer: bad three-byte operand")
+               0))))
+        (vector-set! out (+ pos 1) (bitwise-and addr #xFF))
+        (vector-set! out (+ pos 2) (arithmetic-shift addr -8))))))))
+
+(define (rebuild-code! insns deleted label-index old-len)
+  (let* ((n (vector-length insns))
+         (offsets (compute-code-offsets insns deleted))
+         (new-len (vector-ref offsets n))
+         (out (make-vector new-len 0))
+         (errs (length errors))
+         (label-addresses (build-label-addresses label-index offsets n)))
+    (let loop ((i 0) (pos 0))
+      (if (= i n)
+          (if (> (length errors) errs)
+              #f
+              (begin
+                (set! code-vec out)
+                (set! code-len new-len)
+                (set! labels
+                      (map (lambda (entry)
+                             (cons (car entry) (- (cdr entry) ORG)))
+                           label-addresses))
+                (set! fixups '())
+                (set! abs-fixups '())
+                (set! low-fixups '())
+                (set! high-fixups '())
+                out))
+          (if (vector-ref deleted i)
+              (loop (+ i 1) pos)
+              (let ((ins (vector-ref insns i)))
+                (encode-insn! out pos ins label-addresses)
+                (loop (+ i 1) (+ pos (insn-length ins)))))))))
+
+(define (optimize-code!)
+  (let* ((old-code (code-vector))
+         (old-len code-len)
+         (decoded (decode-instructions old-code old-len)))
+    (if (not decoded)
+        #f
+        (let* ((insns (car decoded))
+               (label-index (caddr decoded))
+               (n (vector-length insns))
+               (deleted (make-vector n #f))
+               (changed? #f))
+          (set! second-pass-relaxed 0)
+          (set! second-pass-threaded 0)
+          (set! second-pass-jmps 0)
+          (set! second-pass-tail-calls 0)
+          (set! second-pass-dead 0)
+          (set! second-pass-peepholes 0)
+          (set! second-pass-returns 0)
+          (let loop ((round 0) (any #f))
+            (let* ((r0 (peephole! insns deleted))
+                   (r1 (relax-branches! insns deleted label-index))
+                   (r2 (remove-branch-to-next! insns deleted label-index))
+                   (r3 (thread-jumps! insns deleted label-index))
+                   (r4 (remove-jmp-to-next! insns deleted label-index))
+                   (r5 (remove-jmp-to-return! insns deleted label-index))
+                   (r6 (remove-jsr-rts! insns deleted label-index))
+                   (r7 (remove-dead-runs! insns deleted))
+                   (round-changed
+                    (or (> r0 0) (> r1 0) (> r2 0) (> r3 0)
+                        (> r4 0) (> r5 0) (> r6 0) (> r7 0))))
+              (when round-changed (set! changed? #t))
+              (when (and round-changed (< round 50))
+                (loop (+ round 1) #t))))
+          (if (not changed?)
+              #f
+              (let ((result (rebuild-code! insns deleted label-index old-len)))
+                (when result
+                  (print "Second pass: " second-pass-relaxed
+                         " branches relaxed, " second-pass-threaded
+                         " jumps threaded, " second-pass-jmps
+                         " jumps removed, " second-pass-tail-calls
+                         " tail calls, " second-pass-returns
+                         " jump-to-return, " second-pass-peepholes
+                         " peepholes, " second-pass-dead
+                         " dead instructions; " old-len " -> " code-len
+                         " bytes (" (- old-len code-len) " saved)"))
+                result))))))
+
+;; ---------------------------------------------------------------------
 ;; Expression compiler: result in A
 ;; ---------------------------------------------------------------------
 
@@ -614,17 +1401,35 @@
   (and (memq name cyclic-procedures)
        (pair? (procedure-frame-ranges name))))
 
+(define (literal-byte x)
+  (cond ((and (exact-int? x) (>= x 0) (<= x 255)) x)
+        ((char? x) (char-code x "literal argument"))
+        (else #f)))
+
 (define (compile-call-arguments! name params args)
-  ;; Stage every argument on the stack before writing any parameter slot.
-  (for-each (lambda (arg) (compile-expr arg) (pha!)) args)
-  (for-each
-   (lambda (param)
-     (let ((addr (param-address name param)))
-       (if addr
-           (begin (pla!) (sta-zp! addr))
+  ;; Evaluate non-constant arguments in source order, staging only those on
+  ;; the stack.  Once every expression has run, write all parameter slots in
+  ;; reverse order; constants avoid a PHA/PLA pair.  Deferring all writes is
+  ;; important for nested calls to the same procedure: an inner call may
+  ;; reuse the callee's slots before the outer call installs its arguments.
+  (let ((pairs (map cons params args)))
+    (for-each
+     (lambda (pair)
+       (unless (literal-byte (cdr pair))
+         (compile-expr (cdr pair))
+         (pha!)))
+     pairs)
+    (for-each
+     (lambda (pair)
+       (let ((addr (param-address name (car pair)))
+             (literal (literal-byte (cdr pair))))
+         (cond
+          ((not addr)
            (fail (string-append "unknown parameter: "
-                                (symbol->string param))))))
-   (reverse params)))
+                                (symbol->string (car pair)))))
+          (literal (lda-imm! literal) (sta-zp! addr))
+          (else (pla!) (sta-zp! addr)))))
+     (reverse pairs))))
 
 (define (emit-call! stmt)
   (let* ((name (cadr stmt))
@@ -1176,16 +1981,18 @@
       (fail "string literal is too long"))
     (jmp! after)
     (define-label! data)
-    (emit! 1)
-    (emit! (bitwise-and len #xFF))
-    (emit! (arithmetic-shift len -8))
-    (for-each
-     (lambda (ch)
-       (let ((n (char->integer ch)))
-         (unless (<= 0 n 255)
-           (fail "string literal contains a non-byte character"))
-         (emit! n)))
-     (string->list s))
+    (let ((data-start (here)))
+      (emit! 1)
+      (emit! (bitwise-and len #xFF))
+      (emit! (arithmetic-shift len -8))
+      (for-each
+       (lambda (ch)
+         (let ((n (char->integer ch)))
+           (unless (<= 0 n 255)
+             (fail "string literal contains a non-byte character"))
+           (emit! n)))
+       (string->list s))
+      (set! data-ranges (cons (cons data-start (here)) data-ranges)))
     (define-label! after)
     (emit-label-byte! data #f)
     (sta-abs! WACC)
@@ -1258,23 +2065,25 @@
       (fail "vector literal is too long"))
     (jmp! after)
     (define-label! data)
-    (emit! 2)
-    (emit! (bitwise-and len #xFF))
-    (emit! (arithmetic-shift len -8))
-    (let loop ((i 0))
-      (when (< i len)
-        (let ((e (vector-ref v i)))
-          (cond
-           ((exact-int? e)
-            (unless (<= 0 e 65535)
-              (fail "vector literal element out of range"))
-            (emit! (bitwise-and e #xFF))
-            (emit! (arithmetic-shift e -8)))
-           ((char? e)
-            (emit! (char-code e "vector literal"))
-            (emit! 0))
-           (else (fail "vector literal elements must be integers or characters"))))
-        (loop (+ i 1))))
+    (let ((data-start (here)))
+      (emit! 2)
+      (emit! (bitwise-and len #xFF))
+      (emit! (arithmetic-shift len -8))
+      (let loop ((i 0))
+        (when (< i len)
+          (let ((e (vector-ref v i)))
+            (cond
+             ((exact-int? e)
+              (unless (<= 0 e 65535)
+                (fail "vector literal element out of range"))
+              (emit! (bitwise-and e #xFF))
+              (emit! (arithmetic-shift e -8)))
+             ((char? e)
+              (emit! (char-code e "vector literal"))
+              (emit! 0))
+             (else (fail "vector literal elements must be integers or characters"))))
+          (loop (+ i 1))))
+      (set! data-ranges (cons (cons data-start (here)) data-ranges)))
     (define-label! after)
     (emit-label-byte! data #f)
     (sta-abs! WACC)
@@ -1440,14 +2249,16 @@
          (data (fresh-label "fldata")))
     (jmp! after)
     (define-label! data)
-    (for-each
-     (lambda (ch)
-       (let ((n (char->integer ch)))
-         (unless (<= 0 n 255)
-           (fail "float literal contains a non-byte character"))
-         (emit! n)))
-     (string->list text))
-    (emit! #x20)
+    (let ((data-start (here)))
+      (for-each
+       (lambda (ch)
+         (let ((n (char->integer ch)))
+           (unless (<= 0 n 255)
+             (fail "float literal contains a non-byte character"))
+           (emit! n)))
+       (string->list text))
+      (emit! #x20)
+      (set! data-ranges (cons (cons data-start (here)) data-ranges)))
     (define-label! after)
     (emit-label-byte! data #f)
     (sta-abs! FP-INBUFF)
@@ -3736,9 +4547,176 @@
          (else #f))))
    forms))
 
+(define (reset-analysis-state!)
+  (set! zp-next ZP-START)
+  (set! variables '())
+  (set! variable-kinds '())
+  (set! main-let-base ZP-START)
+  (set! main-let-size 0)
+  (set! let-next ZP-START)
+  (set! let-limit ZP-START)
+  (set! env-kind-stack '())
+  (set! procedures '())
+  (set! word-procedures '())
+  (set! procedure-params '())
+  (set! procedure-let-arena '())
+  (set! procedure-let-size '())
+  (set! first-class-used? #f)
+  (set! user-procedure-ids '())
+  (set! used-procedure-ids '())
+  (set! user-procedure-order '())
+  (set! funcall-procedures '())
+  (set! heap-used? #f)
+  (set! cyclic-procedures '())
+  (set! tail-only-cycles '())
+  (set! call-graph '()))
+
+(define (analyze-program! forms)
+  ;; Recomputable whole-program analysis.  It runs once on the full source
+  ;; for validation, then again after unused procedures are removed so slot
+  ;; coloring, closure ids, and recursion detection only see live code.
+  (reset-analysis-state!)
+  (set! heap-used? (any? heap-form? forms))
+  (set! first-class-used?
+        (or (form-contains-op? forms 'make-closure)
+            (form-contains-op? forms 'funcall)))
+  (set! user-procedure-order (collect-user-procedures forms))
+  (when (and first-class-used? (> (length user-procedure-order) 255))
+    (fail "too many procedures for first-class function IDs"))
+  (set! user-procedure-ids
+        (let loop ((names user-procedure-order) (i 0) (out '()))
+          (if (null? names) (reverse out)
+              (loop (cdr names) (+ i 1)
+                    (cons (cons (car names) i) out)))))
+  (let ((used-names (if first-class-used?
+                        (collect-used-procedures forms user-procedure-order)
+                        '())))
+    (set! used-procedure-ids
+          (filter-list (lambda (entry) (memq (car entry) used-names))
+                       user-procedure-ids)))
+  (set! funcall-procedures (collect-funcall-procedures forms))
+  (pre-scan-procedures! forms)
+  (when first-class-used?
+    (for-each
+     (lambda (entry)
+       (let ((params (alist-ref-default (car entry) procedures '())))
+         (when (> (length params) MAX-CLOSURE-ARGS)
+           (fail "first-class procedure has too many parameters"))))
+     user-procedure-ids))
+  (let* ((graph (procedure-call-graph forms))
+         (assign (assign-parameter-slots! graph)))
+    (set! call-graph graph)
+    (set! cyclic-procedures
+          (unique-symbols
+           (append
+            (collect-cyclic-procedures graph forms)
+            (filter-list
+             (lambda (name)
+               (and (assoc name lambda-info)
+                    (form-contains-op? (procedure-body name forms) 'funcall)))
+             (map car graph)))))
+    (set! tail-only-cycles (collect-tail-only-cycles graph forms))
+    (assign-let-arenas! graph assign forms)))
+
+(define (definition-form-name form)
+  (and (pair? form)
+       (memq (car form) '(define define-word))
+       (pair? (cadr form))
+       (car (cadr form))))
+
+(define (defined-globals-in-form form acc)
+  ;; A procedure-local (define x ...) really allocates a global slot in this
+  ;; compiler, and other procedures may share it.  Collect those names.
+  (cond
+   ((not (pair? form)) acc)
+   (else
+    (let ((acc
+           (if (and (memq (car form) '(define define-word))
+                    (pair? (cdr form))
+                    (symbol? (cadr form)))
+               (cons (cadr form) acc)
+               acc)))
+      (let loop ((xs form) (acc acc))
+        (if (null? xs) acc
+            (loop (cdr xs) (defined-globals-in-form (car xs) acc))))))))
+
+(define (reference-targets form names var-definers)
+  ;; Procedure references plus the definers of shared global variables.
+  (cond
+   ((symbol? form)
+    (append (if (memq form names) (list form) '())
+            (alist-ref-default form var-definers '())))
+   ((not (pair? form)) '())
+   (else
+    (let loop ((xs form) (acc '()))
+      (if (null? xs) acc
+          (loop (cdr xs)
+                (append (reference-targets (car xs) names var-definers)
+                        acc)))))))
+
+(define (remove-unused-procedures! forms)
+  ;; Whole-program dead procedure elimination.  Roots are the executable
+  ;; top-level forms, including DLI handlers and procedure values.  Calls and
+  ;; symbol references reach transitively through procedure bodies.
+  (let* ((defs
+          (let loop ((fs forms) (out '()))
+            (if (null? fs) (reverse out)
+                (let ((name (definition-form-name (car fs))))
+                  (if name
+                      (loop (cdr fs) (cons (cons name (car fs)) out))
+                      (loop (cdr fs) out))))))
+         (names (map car defs))
+         (var-definers
+          (let loop ((ds defs) (out '()))
+            (if (null? ds)
+                out
+                (let* ((name (car (car ds)))
+                       (body (cddr (cdr (car ds))))
+                       (vars (defined-globals-in-form `(begin ,@body) '()))
+                       (out
+                        (let vars-loop ((vs vars) (out out))
+                          (if (null? vs) out
+                              (vars-loop
+                               (cdr vs)
+                               (alist-set! (car vs)
+                                           (cons name
+                                                 (alist-ref-default
+                                                  (car vs) out '()))
+                                           out))))))
+                  (loop (cdr ds) out)))))
+         (roots
+          (let loop ((fs forms) (acc '()))
+            (if (null? fs) acc
+                (if (definition-form-name (car fs))
+                    (loop (cdr fs) acc)
+                    (loop (cdr fs)
+                          (append (reference-targets
+                                   (car fs) names var-definers)
+                                  acc))))))
+         (reachable
+          (let loop ((todo roots) (seen '()))
+            (cond
+             ((null? todo) seen)
+             ((memq (car todo) seen) (loop (cdr todo) seen))
+             (else
+              (let* ((name (car todo))
+                     (def (assoc name defs))
+                     (body (if def (cddr (cdr def)) '())))
+                (loop (append (reference-targets
+                               body names var-definers)
+                              (cdr todo))
+                      (cons name seen)))))))
+         (kept (filter-list
+                (lambda (f)
+                  (let ((name (definition-form-name f)))
+                    (or (not name) (memq name reachable))))
+                forms)))
+    (cons kept (- (length forms) (length kept)))))
+
 (define (compile-program forms path)
   (set! code '())
   (set! code-len 0)
+  (set! data-ranges '())
   (set! labels '())
   (set! fixups '())
   (set! abs-fixups '())
@@ -3779,52 +4757,20 @@
   (set! cyclic-procedures '())
   (set! tail-only-cycles '())
   (set! call-graph '())
+  (set! second-pass-relaxed 0)
+  (set! second-pass-threaded 0)
+  (set! second-pass-jmps 0)
+  (set! second-pass-tail-calls 0)
+  (set! second-pass-dead 0)
+  (set! second-pass-peepholes 0)
+  (set! second-pass-returns 0)
+  (set! dead-procedures 0)
   ;; PASS 0: expand user macros, then built-ins, then lift lambdas.
   (set! forms (expand-macros! forms))
   (set! forms (expand-forms! forms))
   (set! forms (expand-lambdas! forms))
-  (set! heap-used? (any? heap-form? forms))
-  (set! first-class-used?
-        (or (form-contains-op? forms 'make-closure)
-            (form-contains-op? forms 'funcall)))
-  (set! user-procedure-order (collect-user-procedures forms))
-  (when (and first-class-used? (> (length user-procedure-order) 255))
-    (fail "too many procedures for first-class function IDs"))
-  (set! user-procedure-ids
-        (let loop ((names user-procedure-order) (i 0) (out '()))
-          (if (null? names) (reverse out)
-              (loop (cdr names) (+ i 1)
-                    (cons (cons (car names) i) out)))))
-  (let ((used-names (if first-class-used?
-                        (collect-used-procedures forms user-procedure-order)
-                        '())))
-    (set! used-procedure-ids
-          (filter-list (lambda (entry) (memq (car entry) used-names))
-                       user-procedure-ids)))
-  (set! funcall-procedures (collect-funcall-procedures forms))
-  ;; PASS 1: signatures, parameter slots, recursion check, validation.
-  (pre-scan-procedures! forms)
-  (when first-class-used?
-    (for-each
-     (lambda (entry)
-       (let ((params (alist-ref-default (car entry) procedures '())))
-         (when (> (length params) MAX-CLOSURE-ARGS)
-           (fail "first-class procedure has too many parameters"))))
-     user-procedure-ids))
-  (let* ((graph (procedure-call-graph forms))
-         (assign (assign-parameter-slots! graph)))
-    (set! call-graph graph)
-    (set! cyclic-procedures
-          (unique-symbols
-           (append
-            (collect-cyclic-procedures graph forms)
-            (filter-list
-             (lambda (name)
-               (and (assoc name lambda-info)
-                    (form-contains-op? (procedure-body name forms) 'funcall)))
-             (map car graph)))))
-    (set! tail-only-cycles (collect-tail-only-cycles graph forms))
-    (assign-let-arenas! graph assign forms))
+  ;; PASS 1: analyze the full source and validate every definition.
+  (analyze-program! forms)
   (validate-forms! forms)
   (if (pair? errors)
       (begin
@@ -3832,6 +4778,16 @@
                   (reverse errors))
         #f)
       (begin
+        ;; PASS 2: whole-program dead procedure elimination, then rebuild
+        ;; signatures, slots, closure ids, and recursion cycles for the live
+        ;; program only.
+        (let ((pruned (remove-unused-procedures! forms)))
+          (set! forms (car pruned))
+          (set! dead-procedures (cdr pruned)))
+        (when (> dead-procedures 0)
+          (print "Dead procedures: " dead-procedures
+                 " unused definition(s) removed"))
+        (analyze-program! forms)
         (preallocate-globals! forms)
         ;; Entry trampoline: run initialization, not a procedure body.
         (let ((init (fresh-label "init")))
@@ -3936,6 +4892,9 @@
             (set! let-limit (+ main-let-base main-let-size))
             (for-each compile-stmt executable)
             (rts!))
+          ;; PASS 2: shrink branches, thread jumps, drop dead tails.
+          ;; If nothing matched, the original fixup tables stay in place.
+          (optimize-code!)
           (resolve-relative-fixups!)
           (resolve-absolute-fixups!)
           (resolve-byte-fixups!)

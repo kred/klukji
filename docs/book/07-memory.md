@@ -108,7 +108,7 @@ allocates a new heap float for the result. Float programs therefore require
 the Atari OS; the small semantic-test CPU does not have the FP ROM.
 
 When the compiler uses heap features, generated code must end below `$7000`.
-The linker checks this. The current Tetris build ends at `$6C2E` and does not
+The linker checks this. The current Tetris build ends at `$5788` and does not
 use the heap.
 
 ## Computed addresses: `mem-read` and `mem-write`
@@ -166,7 +166,7 @@ Zero page is the fast 256-byte region at `$0000-$00FF`. The compiler reserves:
 
 The exact user range is an allocation detail; the compiler reports how many
 bytes are used and fails if it runs out. Word variables and word parameters
-consume two bytes. The current game uses 204 of 206 available bytes.
+consume two bytes. The current game uses 198 of 206 available bytes.
 Zero-page exhaustion is a real design constraint, not a theoretical one.
 
 Word-expression scratch and the heap pointer live outside zero page at
@@ -221,9 +221,17 @@ the bank state.
 
 The generated code starts at `$2000`. The screen, font, display list, bank
 map, and PMG memory live above `$8000`. The linker rejects code that grows
-past `$8000`. The current game ends at `$6C2E`, leaving about 5 KB for future
+past `$8000`. The current game ends at `$5788`, leaving about 10 KB for future
 work. Watch this budget when adding features; a few hundred bytes per feature
 adds up quickly.
+
+Part of that headroom comes from the compiler's late passes. Whole-program
+dead procedure elimination removes library routines the game never reaches.
+The second pass decodes the generated instructions with symbolic labels,
+relaxes long branches, removes redundant stack and load instructions, and then
+recomputes every address. Both passes are conservative and covered by the
+same semantic and emulator tests; the game source does not need to change to
+benefit from them.
 
 ## What you learned
 

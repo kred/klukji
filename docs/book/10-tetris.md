@@ -40,7 +40,7 @@ The game data is deliberately placed in fixed, readable regions:
 | `$0A00-$0A9F` | music/sequencer/tone timers |
 | `$0AD0-$0AEF` | closure call state |
 | `$0B00-$1AFF` | closure table |
-| `$2000-$6C2E` | code |
+| `$2000-$5788` | code |
 | `$8000-$83BF` | visible screen |
 | `$8400-$87BF` | draw buffer |
 | `$8800-$8BFF` | font |

@@ -29,7 +29,7 @@ and [Library Reference](library.md).
 | `$0AD0-$0AEF` | 32 B | closure call id, argument block, saved pointer |
 | `$0B00-$1AFF` | 4 KB | 256-entry closure table (16 B each) |
 | `$1B00-$1B0B` | 12 B | word-expression and heap-pointer scratch |
-| `$2000-$6C2E` | 19,503 B | current generated code |
+| `$2000-$5788` | 14,217 B | current generated code |
 | `$7000-$7FFF` | 4 KB | Klukji heap (when heap features are used) |
 | `$8000-$83BF` | 960 B | visible screen (40×24) |
 | `$8400-$87BF` | 960 B | double-buffer draw page |
@@ -65,7 +65,7 @@ $E6-$FF   OS FP workspace (float programs)
 ```
 
 The allocator reports exhaustion as a compile-time error. The current game uses
-204 of 206 available bytes. Word variables and word parameters consume two
+198 of 206 available bytes. Word variables and word parameters consume two
 bytes each.
 
 ## Floating point
@@ -321,17 +321,19 @@ The compiler emits a standard Atari executable:
 - RUNAD is `$2000`.
 
 The code must end before `$8000` (the screen). The current game ends at
-`$6C2E`, about 5 KB below the boundary.
+`$5788`, about 10 KB below the boundary.
 
 ## Current budgets
 
 ```text
-code:           $2000-$6C2E, 19,503 bytes
-zero page:      204 / 206 bytes used
+code:           $2000-$5788, 14,217 bytes
+zero page:      198 / 206 bytes used
 screen:         960 bytes
 font:           1024 bytes
 PMG:            2048 bytes reserved
 ```
 
 When adding code or globals, check these budgets before assuming a feature will
-fit.
+fit. The current numbers already include whole-program dead procedure
+elimination and the instruction-level second pass; both are described in
+[Compiler Internals](../compiler.md).

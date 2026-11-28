@@ -136,7 +136,7 @@ expression temporaries, `$84-$CE` are user globals/parameters/let arenas,
 `$CF/$D0` hold the runtime screen pointer, and `$D1-$D3` are used by the
 closure runtime. Float programs also use the OS FP registers at `$D4-$E5` and
 workspace at `$E6-$FF`. The allocator stops with an error if user variables
-exceed the limit. The current game uses 204 of 206 available zero-page bytes.
+exceed the limit. The current game uses 198 of 206 available zero-page bytes.
 
 ## The screen and the character set
 
