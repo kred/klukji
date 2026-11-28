@@ -147,14 +147,14 @@ and reset `bagidx` to 0:
 ## 10. Current state
 
 ```text
-compiler-tests.scm:        117 passed, 0 failed
+compiler-tests.scm:        129 passed, 0 failed
 run_semantic_tests.py:      47 passed, 0 failed
 game probes:                27 passed, 0 failed
-hardware probes:            19 passed, 0 failed
+hardware probes:            25 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 
-code:                       $2000-$5788, 14,217 bytes
-zero page:                  198 / 206 bytes
+code:                       $2000-$68DE, 18,655 bytes
+zero page:                  203 / 206 bytes
 ```
 
 The language expansion added explicit 16-bit words and word procedures,
@@ -215,7 +215,31 @@ jump-to-return rewrites, 22 tail calls, 231 peepholes, and 21 dead
 instructions. The new code ends at `$5788`, leaving about 10 KB below the
 `$8000` screen instead of about 5 KB.
 
-## 12. Publication
+## 12. Universal display lists and the POKEY sequencer
+
+The hardware library originally hard-coded one mode-4 display list and a
+per-frame tone table. A later pass made both layers general:
+
+- `display-list` is a compile-time form over the `dl-*` builder. It supports
+  every ANTIC text and map mode, mixed regions, LMS placement, DLI bits,
+  scrolling, and double-buffer patching.
+- The sound layer grew a four-track sequencer with a readable `song` notation,
+  note/instrument/volume/decay events, looping, effects, and 16-bit paired
+  bass. It runs from POKEY timer 2 at 117.19 Hz, not from the game loop.
+- The compiler gained `(vector! address handler)` and absolute
+  `lda`/`sta`/`ldx`/`ldy`/`stx`/`sty` forms so an interrupt handler can save
+  and restore compiler temporaries. Macro expansion was also made syntax-aware:
+  parameter lists and `let` binding names are no longer mistaken for zero-argument
+  macro calls.
+
+Tetris now loads a packed three-voice score and starts the timer once. The
+music continues through title, play, pause, and game-over screens, and a DLI
+can run at the same time. The build is 18,655 bytes with 203 of 206 zero-page
+bytes used; the extra size buys the generic display builder and the sequencer.
+The emulator suite grew display-list byte checks, an interrupt-during-spin
+test, a DLI+music coexistence test, and a 16-bit bass test.
+
+## 13. Publication
 
 The project is published as **Klukji** at
 <https://github.com/kred/klukji>. The name combines *kluk*, the cluck of a hen

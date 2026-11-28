@@ -44,7 +44,7 @@ screen is 160×192 pixels.
 The display list bytes for the game are:
 
 ```text
-$70 $70 $70   three blank lines
+$70 $70 $70   three blank instructions (24 scanlines)
 $44 $00 $80   first text row, LMS to $8000
 $04 ...       the next 23 text rows
 $41 $00 $8C   jump to the display list and wait for vertical blank
@@ -52,7 +52,8 @@ $41 $00 $8C   jump to the display list and wait for vertical blank
 
 `$44` means "mode 4 row with an LMS (load memory scan) address"; `$04` means
 "mode 4 row continuing after the previous row"; `$41` is a JVB (jump and wait
-for vertical blank).
+for vertical blank). The library's `display-list` builder can also mix text
+modes 2-7 and bitmap modes 8-15, with automatic LMS placement and DLI bits.
 
 ### GTIA: colors, players, and collision detection
 
@@ -98,13 +99,15 @@ and volume. In this project, a pure tone uses:
 POKEY also scans the keyboard and provides the `RANDOM` register used by the
 game's seven-bag shuffle.
 
-The game reserves:
+The game uses an interrupt-driven sequencer:
 
-- voices 2 and 3 for the quiet music loop;
-- voice 1 for rotation and drop effects;
-- voice 4 for the line-clear chime.
+- API channel 0: melody;
+- API channel 1: POKEY timer 2 and noise percussion;
+- API channel 2: bass;
+- API channel 3: short effects.
 
-That way an effect never cuts the music.
+The timer runs at 117.19 Hz and advances the score independently of the game
+loop. A long frame or a pause screen therefore does not disturb the music.
 
 ## The memory map
 
@@ -118,7 +121,8 @@ The Atari has 64 KB of address space. The project uses it like this:
 | `$08D0-$08D6` | shuffled seven-bag |
 | `$08DE-$08E1` | pause/last-key/repaint/soft-drop state |
 | `$0900-$0937` | packed shape table |
-| `$0A00-$0A9F` | music tables, sequencer, tone timers |
+| `$0940-$09FF` | sequencer state, display builder, effects |
+| `$0A00-$0ACF` | packed music score (208 bytes) |
 | `$0AD0-$0AEF` | closure call id, argument block, saved pointer |
 | `$0B00-$1AFF` | 256-entry closure table |
 | `$1B00-$1B0B` | word-expression and heap-pointer scratch |
@@ -127,7 +131,7 @@ The Atari has 64 KB of address space. The project uses it like this:
 | `$8000-$83BF` | visible screen memory |
 | `$8400-$87BF` | double-buffer draw page |
 | `$8800-$8BFF` | 1 KB custom character set |
-| `$8C00-$8C1F` | ANTIC display list |
+| `$8C00-$8CFF` | ANTIC display-list area |
 | `$8D00-$8D7F` | bank-page allocation bitmap |
 | `$9000-$97FF` | player/missile graphics memory |
 
@@ -136,7 +140,7 @@ expression temporaries, `$84-$CE` are user globals/parameters/let arenas,
 `$CF/$D0` hold the runtime screen pointer, and `$D1-$D3` are used by the
 closure runtime. Float programs also use the OS FP registers at `$D4-$E5` and
 workspace at `$E6-$FF`. The allocator stops with an error if user variables
-exceed the limit. The current game uses 198 of 206 available zero-page bytes.
+exceed the limit. The current game uses 203 of 206 available zero-page bytes.
 
 ## The screen and the character set
 

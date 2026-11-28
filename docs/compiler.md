@@ -125,7 +125,7 @@ code generator only see core forms.
 - `let` shape and lexical binding;
 - first-class procedure limits;
 - bank form placement;
-- `dli!` handler existence.
+- `dli!` and `vector!` handler existence and vector addresses.
 
 Validation errors call `fail`, which records a message and aborts the build with
 a nonzero exit code.
@@ -133,8 +133,8 @@ a nonzero exit code.
 ### 4. Whole-program dead procedure elimination
 
 After validation, `remove-unused-procedures!` computes reachability from the
-executable top-level forms. Roots include direct calls, procedure values,
-`dli!` handlers, and the definers of shared global variables. Procedure-local
+executable top-level forms. Roots include direct calls, procedure values, `dli!`/`vector!` handlers, and
+the definers of shared global variables. Procedure-local
 `define` forms allocate global zero-page slots in this compiler, so a procedure
 that defines a variable used elsewhere is a dependency even if it is never
 called.
@@ -142,8 +142,7 @@ called.
 Every definition is validated before anything is removed. After pruning, the
 compiler resets the analysis state and recomputes procedure signatures,
 parameter slot coloring, let arenas, first-class closure IDs, and recursion
-cycles for the live program only. The Tetris build drops 41 definitions this
-way before code generation.
+cycles for the live program only. The current Tetris build drops 59 definitions this way before code generation.
 
 ### 5. Procedure pre-scan and re-entrancy analysis
 
@@ -307,8 +306,9 @@ is tracked separately and copied verbatim. The pass is described in
 - labels and `goto`;
 - memory primitives (`peek`, `poke`, `abyte`, `aset!`, `screen!`,
   `mem-write`, `poke-page`);
-- low-level register/interrupt forms, including literal-address `jsr`;
-- `bank!`, `bank-base!`, `dli!`;
+- low-level register/interrupt forms: `jsr`, `php`/`plp`, `pha`/`pla`,
+  `tax`/`tay`/`txa`/`tya`, `lda`/`sta`/`ldx`/`ldy`/`stx`/`sty`, `rti`;
+- `bank!`, `bank-base!`, `dli!`, `vector!`;
 - `screen-page!`.
 
 `return` is special. If the expression is a direct call/funcall, the compiler
@@ -364,7 +364,7 @@ so very deep non-tail recursion can overflow.
 but the graph guarantees that a parameter slot is not used by a procedure that
 can be active concurrently. Globals are never assigned to parameter slots.
 
-The current game reaches 198 of 206 bytes. Adding a global or a parameter can
+The current game reaches 203 of 206 bytes. Adding a global or a parameter can
 push the build over; the compiler reports the name of the allocation that
 failed.
 

@@ -131,12 +131,75 @@ Example:
 (call set-color! 4 132)   ; COLBK navy
 ```
 
+### Display lists
+
+`display-list` is a compile-time form that builds a display list at `$8C00`
+and installs it:
+
+```scheme
+(display-list
+  (blank 24)          ; 24 blank scan lines
+  (mode 4 24))        ; 24 mode-4 rows, LMS to $8000
+```
+
+The macro expands to `dl-reset!`, each clause, `dl-jvb!`, and `dl-install!`.
+Clauses are evaluated in order:
+
+| Clause | Meaning |
+|---|---|
+| `(blank n)` | `n` blank scan lines, compressed into 1..8-line instructions |
+| `(blank-dli n)` | same, with the DLI bit on the last blank instruction |
+| `(mode m rows)` | `rows` mode lines of ANTIC mode `m` |
+| `(mode-dli m rows)` | same, with the DLI bit on the last mode line |
+| `(lms page)` / `(screen page)` | next mode line loads screen memory at `page*256` |
+| `(screen-at hi lo)` | next mode line loads an arbitrary screen address |
+| `(dli)` | set the DLI bit on the next emitted instruction |
+
+All ANTIC text and map modes are supported:
+
+| Mode | Kind | Bytes/line | Scanlines | Colors | Notes |
+|---|---|---|---|---|---|
+| 2 | text | 40 | 8 | 2 | OS/BASIC text; 40×24 |
+| 3 | text | 40 | 10 | 2 | 40 columns, descenders |
+| 4 | text | 40 | 8 | 4 | multicolor text; Tetris |
+| 5 | text | 40 | 16 | 4 | double-height mode 4 |
+| 6 | text | 20 | 8 | 5 | 20 columns, 8×8 |
+| 7 | text | 20 | 16 | 5 | 20 columns, 8×16 |
+| 8 | map | 10 | 8 | 4 | 40×24 pixels |
+| 9 | map | 10 | 4 | 2 | 80×48 |
+| 10 | map | 20 | 4 | 4 | 80×48 |
+| 11 | map | 20 | 2 | 2 | 160×96 |
+| 12 | map | 20 | 1 | 2 | 160×192 |
+| 13 | map | 40 | 2 | 4 | 160×96 |
+| 14 | map | 40 | 1 | 4 | 160×192 |
+| 15 | map | 40 | 1 | 1.5 | 320×192 |
+
+The builder does not allocate screen memory. The default `$8000` page is
+sized for the game's 960-byte mode-4 screen; a full mode-15 screen needs 7,680
+bytes, so place it with `dl-screen-at!` in a region your program owns.
+
+The builder procedures behind the macro are public for dynamic layouts:
+
+- `(dl-reset!)` — cursor `$8C00`, screen `$8000`, force an LMS, clear DLI state.
+- `(dl-blank! n)` / `(dl-blank-dli! n)` — blank scan lines.
+- `(dl-mode! mode rows)` / `(dl-mode-dli! mode rows)` — mode lines.
+- `(dl-dli!)` — set the DLI bit on the next instruction.
+- `(dl-lms! page)` / `(dl-screen! page)` — load screen memory at `page*256`.
+- `(dl-screen-at! hi lo)` — load an arbitrary 16-bit screen address.
+- `(dl-jvb!)` — emit `JVB $8C00`.
+- `(dl-install!)` — write SDLST and DLISTL/H.
+- `(dl-first-lms)` / `(dl-patch-lms! page)` — locate or rewrite the first LMS.
+
+`dl-mode!` advances the screen pointer by `rows * bytes-per-line` and inserts
+an LMS before a line that would begin a new 4K page. For map modes, keep the
+screen buffer arranged so a single mode line does not cross a 4K boundary;
+ANTIC's screen address counter wraps inside 4K.
+
 ### `(init-video)`
 
-Install the mode-4 display:
+Install the mode-4 display used by the game:
 
-- fill the display list at `$8C00` with three blank lines, mode-4 rows, and a
-  JVB;
+- build three blank instructions (24 scanlines), 24 mode-4 rows, and a JVB;
 - install the custom font at `$8800`;
 - clear the screen at `$8000`;
 - set PF0/PF1/PF2/COLBK and the OS shadows;
@@ -144,6 +207,12 @@ Install the mode-4 display:
 - enable the VBI (`NMIEN=$40`).
 
 Call once at startup. It does not enable PMG; call `init-pm` when needed.
+
+### `(set-chbase! page)`, `(set-dmactl! value)`, `(set-nmien! value)`
+
+Write ANTIC's character base, DMA control, and NMI enable registers and the
+corresponding OS shadows where they exist. Use `set-chbase!` to switch between
+the custom `$88` font and the OS font (`$E0` on XL/XE).
 
 ### `(init-font)`
 
@@ -157,8 +226,9 @@ Fill all four font pages (`$8800-$8BFF`) with `value`.
 
 ### `(fill-dlist value)`
 
-Fill 32 bytes of the display list at `$8C00` with `value`. `init-video` uses
-this before writing the actual display list.
+Fill the first 32 bytes of the display list at `$8C00` with `value`. This is a
+low-level helper kept for tests and hand-written lists; new code should use
+`display-list` or the `dl-*` procedures.
 
 ### Double buffering
 
@@ -170,8 +240,9 @@ this before writing the actual display list.
 ```
 
 `draw-buffer!`/`draw-screen!` change the shared screen pointer (`screen-page!`).
-`show-buffer!`/`show-screen!` change the display list LMS address. The caller
-owns which page is front; there is no automatic copy.
+`show-buffer!`/`show-screen!` patch the first LMS address recorded by the
+display-list builder. The caller owns which page is front; there is no
+automatic copy.
 
 ### `(set-hscroll! n)`, `(set-vscroll! n)`, `(set-chactl! n)`
 
@@ -320,10 +391,16 @@ per frame if you use them.
 
 ## POKEY sound
 
+POKEY has four channels. The library exposes the raw registers and an
+interrupt-driven four-track sequencer. The sequencer owns **timer 2**:
+`AUDF2=$7F`, `AUDCTL` bit 0 = 15 kHz, giving one tick every 8.53 ms
+(117.19 Hz). API channel 1 (POKEY channel 2) is therefore the percussion
+voice and must not be retuned while the sequencer is running.
+
 ### `(sound-init)`
 
-Set `AUDCTL=0`, silence all four voices, and clear the four tone timers at
-`$0A80-$0A83`. Call once before using sound.
+Set `AUDCTL=0` and silence all four channels. This is a raw reset; it does not
+stop the sequencer or restore the timer vector.
 
 ### `(set-tone! channel freq volume)`
 
@@ -336,36 +413,23 @@ Set a continuous pure tone.
 `AUDC = $A0 | volume` (distortion 10, pure tone). The tone continues until
 changed or silenced.
 
-### `(tone-start channel freq volume frames)`
-
-Arm a one-shot tone. `frames` is stored in the channel's timer; `tone-tick`
-decrements it once per frame and silences the voice at zero. `frames=0` never
-auto-expires; use `tone-stop` to cancel. Channels are not validated; use 0..3.
-
-### `(tone-tick)`
-
-Advance the four one-shot timers. Call once per frame.
-
-### `(tone-stop channel)`
-
-Cancel a one-shot tone immediately and silence the voice.
-
 ### `(set-tone16! pair lo hi volume)` / `(clear-tone16! pair)`
 
 Configure a 16-bit paired voice:
 
-- `pair=0` joins channels 0+1;
-- `pair=1` joins channels 2+3;
+- `pair=0` joins channels 1+2 (zero-based 0+1);
+- `pair=1` joins channels 3+4 (zero-based 2+3);
 - `lo`/`hi` are the low/high frequency bytes.
 
 The library keeps `AUDCTL` state in the global `audctl`. It **ORs** the join
 bit into `AUDCTL`; it does not clear the other pair's join bit.
-`clear-tone16!` clears only the selected pair.
+`clear-tone16!` clears only the selected pair. Do not mix this with the
+sequencer; use `music-wide!` for interrupt-driven 16-bit bass.
 
 ### `(play-envelope channel freq volume)`
 
-A simple blocking software decay: sets the tone at `volume`, `volume-1`, ...,
-calls `delay 1` between steps, and silences at zero.
+A blocking software decay: sets the tone at `volume`, `volume-1`, ..., calls
+`delay 1` between steps, and silences at zero.
 
 ### `(play-tone channel freq volume duration)`
 
@@ -374,6 +438,99 @@ Blocking: set a tone, `delay duration`, silence.
 ### `(silence-voice! channel)` / `(silence!)`
 
 Silence one voice or all voices. `silence!` calls `sound-init`.
+
+### Sequencer
+
+```scheme
+(call music-init)
+(song
+  (voice 0
+    (inst 10) (vol 12) (decay 3)
+    (a4 s) (c5 s) (e5 s) (a5 s)
+    (loop))
+  (voice 1
+    (inst 8) (vol 10) (decay 1)
+    (c3 e) (r e) (c3 e) (r e)
+    (loop))
+  (voice 2
+    (inst 10) (vol 10) (decay 0)
+    (a3 q) (e3 q)
+    (loop)))
+(call music-play)
+```
+
+`music-init` resets voices, loads the note table, and clears the effect state.
+`play` installs the timer-2 vector and enables the tick; `stop` disables it,
+restores the previous vector, and silences.
+
+- `(music-init)` — reset the sequencer.
+- `(music-load score)` — word procedure; copy a packed score string into the
+  `$0A00-$0ACF` page. Longer strings are truncated at 208 bytes so the closure
+  call block at `$0AD0` is never overwritten.
+- `(music-start voice offset)` — start one voice at a byte offset.
+- `(music-play)` / `(music-stop)` — install/remove the timer IRQ. While
+  active the sequencer owns POKEY timer 2; `music-stop` restores the previous
+  vector and leaves `AUDCTL=0`.
+- `(music-playing?)` — 1 while the timer is enabled.
+- `(music-irq-count)` — monotonic tick counter (useful in probes).
+- `(music-wide! on)` — pair channels 3+4 into a 16-bit voice on track 2.
+  Track 3 and `music-sfx!` are unavailable while wide mode is on. `music-play`
+  configures `AUDCTL` for the selected mode.
+- `(music-sfx! note ticks distortion volume)` — overlay an effect on voice 3.
+  The effect starts immediately, lasts `ticks` sequencer ticks, and then
+  voice 3 resumes its track. It is disabled in wide mode. It briefly masks
+  IRQs while updating the shared effect state.
+
+Voices 0, 1, 2, and 3 map to channels 0, 1, 2, and 3. Voice 1 is the timer
+channel, so it is a percussion/noise voice: note events only change its volume
+and distortion, never `AUDF2`. Voice 3 is the effect overlay.
+
+### Song notation
+
+`song` is a compile-time macro. It packs each `voice` into one 208-byte score
+page and expands to `music-load` plus one `music-start` per voice. Events:
+
+| Event | Meaning |
+|---|---|
+| `(c4 s)` or `c4 s` | note and duration |
+| `(r s)` or `r s` | rest and duration |
+| `(inst n)` | distortion/instrument `0..15` (10 = pure, 8 = 9-bit noise) |
+| `(vol n)` | starting volume `0..15` |
+| `(decay n)` | volume step every `n` ticks (0 = sustain) |
+| `(trans n)` | signed semitone transpose |
+| `(loop)` | jump to the start of this voice |
+| `(end)` | stop this voice |
+
+Notes are `c`, `cs`, `d`, `ds`, `e`, `f`, `fs`, `g`, `gs`, `a`, `as`, `b`
+followed by octave `0..7` (`a4`, `cs5`, ...). Durations are sequencer ticks or
+`s`=15, `e`=30, `q`=60, `h`=120, `w`=240. At 117.19 Hz, `s` is a 16th note at
+about 117 BPM.
+
+The note table is tuned for the 64 kHz POKEY clock. Eight-bit voices cover
+roughly C3 and above; lower notes clamp at the bottom of that range. Use
+`music-wide! 1` for 16-bit bass on voice 2 when you need octaves 1–2.
+
+### Interrupt behavior
+
+`music-play` writes the handler address to `VTIMR2` (`$0212/$0213`) and sets
+`POKMSK`/`IRQEN` bit 1. The OS clears the timer interrupt and jumps to the
+handler; the handler saves A, X, Y, and the compiler temporaries `$80-$83`,
+runs the tick, restores them, and returns with `RTI`. It never touches the
+display-list or DLI vectors, so DLIs (`$0200`) and VBIs continue to work.
+
+The tick is independent of the main loop. A busy title screen, line-clear
+animation, or pause loop cannot delay a note; only a long `SEI` section can.
+
+### Sequencer memory
+
+| Address | Use |
+|---|---|
+| `$0940-$094F` | note table (octave-3 `AUDF+1`) |
+| `$0950-$096F` | four 8-byte voice records |
+| `$0970-$097F` | playing flag, song page, active mask, wide flag, scratch, IRQ count, saved vector |
+| `$0990-$0993` | effect overlay |
+| `$0998-$099F` | IRQ scratch |
+| `$0A00-$0ACF` | packed score events (208 bytes) |
 
 ## Input
 
@@ -413,14 +570,17 @@ Tetris source or the book.
 
 ## Timing and hardware notes
 
-- The library assumes ANTIC mode 4 and the 40×24 screen layout.
+- The character drawing helpers (`screen!`, `fill-screen`, `fill-rect!`, ...)
+  assume the game's 40×24 mode-4 screen. The display-list builder itself
+  supports every mode; text helpers for 20-column modes or bitmap modes are
+  application code.
 - `screen!` owns the `$8000 + row*40 + col` calculation and clips invalid
   coordinates.
-- The display list and screen addresses are fixed; moving them requires
-  changing `init-video`, the linker map, and the font/PMG addresses.
-- The current code ends at `$5788`; the `$8000` boundary is the hard link
+- `init-video` and the drawing helpers use `$8000`; a custom list can point
+  LMS at another page with `dl-screen!`/`dl-screen-at!`.
+- The current code ends at `$68DE`; the `$8000` boundary is the hard link
   limit.
-- Zero page usage is reported by the compiler; the game uses 198 of 206 bytes.
+- Zero page usage is reported by the compiler; the game uses 203 of 206 bytes.
 
 ## See also
 

@@ -37,14 +37,15 @@ The game data is deliberately placed in fixed, readable regions:
 | `$08D0-$08D6` | seven-bag |
 | `$08DE-$08E1` | pause/key/soft-drop state |
 | `$0900-$0937` | shape table |
-| `$0A00-$0A9F` | music/sequencer/tone timers |
+| `$0940-$09FF` | sequencer state, display builder, effects |
+| `$0A00-$0ACF` | packed music score (208 bytes) |
 | `$0AD0-$0AEF` | closure call state |
 | `$0B00-$1AFF` | closure table |
-| `$2000-$5788` | code |
+| `$2000-$68DE` | code |
 | `$8000-$83BF` | visible screen |
 | `$8400-$87BF` | draw buffer |
 | `$8800-$8BFF` | font |
-| `$8C00-$8C1F` | display list |
+| `$8C00-$8CFF` | display-list area |
 | `$9000-$97FF` | PMG data |
 
 The board is one byte per cell: `0` empty, `1` occupied. There is no separate
@@ -202,24 +203,23 @@ starts, so the title screen is unaffected.
 
 ## Audio
 
-The game has a quiet two-voice music loop and short effects:
+The game loads a packed three-voice score in `init-music` and starts it with
+`music-play`:
 
-- melody and bass on POKEY channels 1/2 (voices 2/3), advanced every 16 frames;
-- rotation and hard drop on channel 0 (voice 1);
-- line clear on channel 3 (voice 4).
+- voice 0: melody;
+- voice 1: timer-channel noise percussion;
+- voice 2: bass;
+- voice 3: short effects.
 
-`audio-tick` is a zero-capture closure:
+The sequencer runs from the POKEY timer-2 interrupt at 117.19 Hz. The title,
+game, pause, and game-over loops do **not** call an audio procedure; the
+interrupt advances the score while they draw, read input, or wait. The handler
+saves the registers and compiler temporaries it uses, so it is safe to preempt
+the main loop. It uses the timer vector, not the DLI vector, so a DLI can run
+at the same time.
 
-```scheme
-(define audio-tick
-  (lambda ()
-    (call music-tick)
-    (call tone-tick)))
-```
-
-The title, game, pause, and game-over loops call it with `funcall` once per
-frame. This is a small, deliberate use of first-class functions in a place
-where the overhead does not matter.
+Effects call `music-sfx!` and borrow voice 3 for a few ticks. The old
+per-frame `audio-tick` closure and tone timers are gone.
 
 ## Title screen and state loops
 
@@ -260,5 +260,5 @@ The 6502 stack stays flat across transitions.
 1. Change the gravity table and feel the difference.
 2. Change the score values in `score-for`.
 3. Add a new visual state: flash the frame when a line clears.
-4. Add a simple level-up chime using `tone-start`.
+4. Add a level-up chime with `(call music-sfx! 84 6 10 11)`.
 5. Run `make test-emulator` and find the `well-mask` and `next-preview` probes.

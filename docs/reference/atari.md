@@ -25,16 +25,21 @@ and [Library Reference](library.md).
 | `$08D0-$08D6` | 7 B | shuffled seven-bag |
 | `$08DE-$08E1` | 4 B | pause, last key, repaint, soft-drop state |
 | `$0900-$0937` | 56 B | Tetris shape table (7×4×4 packed nibbles) |
-| `$0A00-$0A9F` | 160 B | music tables, sequencer, tone timers |
+| `$0940-$094F` | 16 B | sequencer note table |
+| `$0950-$096F` | 32 B | four sequencer voice records |
+| `$0970-$097F` | 16 B | sequencer globals and saved timer vector |
+| `$0980-$098F` | 16 B | display-list builder state |
+| `$0990-$099F` | 16 B | effect overlay and IRQ scratch |
+| `$0A00-$0ACF` | 208 B | packed music score |
 | `$0AD0-$0AEF` | 32 B | closure call id, argument block, saved pointer |
 | `$0B00-$1AFF` | 4 KB | 256-entry closure table (16 B each) |
 | `$1B00-$1B0B` | 12 B | word-expression and heap-pointer scratch |
-| `$2000-$5788` | 14,217 B | current generated code |
+| `$2000-$68DE` | 18,655 B | current generated code |
 | `$7000-$7FFF` | 4 KB | Klukji heap (when heap features are used) |
 | `$8000-$83BF` | 960 B | visible screen (40×24) |
 | `$8400-$87BF` | 960 B | double-buffer draw page |
 | `$8800-$8BFF` | 1 KB | custom mode-4 font |
-| `$8C00-$8C1F` | 32 B | ANTIC display list |
+| `$8C00-$8CFF` | 256 B max | ANTIC display list area (current list is 32 B) |
 | `$8D00-$8D7F` | 128 B | bank-page allocation bitmap |
 | `$8D80-$8D87` | 8 B | bank-page masks |
 | `$9000-$97FF` | 2 KB | player/missile graphics |
@@ -65,7 +70,7 @@ $E6-$FF   OS FP workspace (float programs)
 ```
 
 The allocator reports exhaustion as a compile-time error. The current game uses
-198 of 206 available bytes. Word variables and word parameters consume two
+203 of 206 available bytes. Word variables and word parameters consume two
 bytes each.
 
 ## Floating point
@@ -104,20 +109,51 @@ The game uses ANTIC mode 4:
 The screen memory is one byte per character. The screen base is `$8000`; the
 draw buffer is `$8400`.
 
+### ANTIC modes
+
+The display-list builder supports every text and map mode:
+
+| Mode | Kind | Bytes/line | Scanlines | Colors |
+|---|---|---|---|---|
+| 2 | text | 40 | 8 | 2 |
+| 3 | text | 40 | 10 | 2 |
+| 4 | text | 40 | 8 | 4 |
+| 5 | text | 40 | 16 | 4 |
+| 6 | text | 20 | 8 | 5 |
+| 7 | text | 20 | 16 | 5 |
+| 8 | map | 10 | 8 | 4 |
+| 9 | map | 10 | 4 | 2 |
+| 10 | map | 20 | 4 | 4 |
+| 11 | map | 20 | 2 | 2 |
+| 12 | map | 20 | 1 | 2 |
+| 13 | map | 40 | 2 | 4 |
+| 14 | map | 40 | 1 | 4 |
+| 15 | map | 40 | 1 | 1.5 |
+
+Modes 2-7 are character modes; modes 8-15 are map/bitmap modes. Mode 0 is a
+blank line and mode 1 is a jump, so they are represented by `blank` and `jvb`
+clauses rather than `mode`.
+
 ### Display list
 
-The display list is at `$8C00`:
+The game's list at `$8C00` is:
 
 ```text
-$70 $70 $70          three blank lines
+$70 $70 $70          three blank instructions (24 scanlines)
 $44 $00 $80          first mode-4 row, LMS to $8000
 $04 × 23             remaining mode-4 rows, no new LMS
 $41 $00 $8C          JVB: jump to $8C00, wait for VBLANK
 ```
 
 `$44` is a mode-4 line with an LMS address; `$04` continues with the next 40
-bytes; `$41` is a JVB instruction. `fill-dlist` writes this pattern in
-`hw-lib.scm`.
+bytes; `$41` is a JVB instruction. The `display-list` macro and the `dl-*`
+procedures in `hw-lib.scm` generate this pattern for any mix of modes, with
+automatic LMS placement and optional DLI bits.
+
+The display-list area is 256 bytes (`$8C00-$8CFF`); a malformed list that
+overflows stops emitting rather than corrupting the bank bitmap at `$8D00`.
+The game's screen map is only 960 bytes, enough for mode 4. Full map modes
+need a larger screen buffer at an address the program owns.
 
 ### Character set
 
@@ -171,8 +207,8 @@ The roles are more important than the exact hue.
 - `wait-vblank` polls until VCOUNT is 0.
 - `present!` calls `wait-vblank`.
 - NTSC refresh is about 60 Hz; PAL about 50 Hz.
-- Frame-based timers (gravity, lock delay, music) are counted in loop
-  iterations, one per `present!`.
+- Gameplay timers (gravity, lock delay, DAS) are counted in loop iterations,
+  one per `present!`. Music uses the independent POKEY timer-2 interrupt.
 
 ## Players and missiles (PMG)
 
@@ -252,19 +288,33 @@ POKEY has four channels. Each channel has:
 - `AUDC` (control/volume): `$D201`, `$D203`, `$D205`, `$D207`;
 - `AUDCTL`: `$D208` (53768).
 
-A pure tone uses `AUDC = $A0 | volume`. The project's `set-tone!` and
-`tone-start` use this form. Volume is 0-15; higher is louder.
+A pure tone uses `AUDC = $A0 | volume`. Volume is 0-15; higher is louder.
+Distortion bits 4-7 select the waveform: 10 and 14 are pure tones, 8 is 9-bit
+noise, 0 is 17-bit noise, and the other values give buzzy/noisy timbres.
 
 POKEY channels are numbered 0–3 in the API. Musicians often call them
-voices 1–4. The game uses:
+voices 1–4. The game's interrupt-driven sequencer uses:
 
-- channel 1 (voice 2): melody;
-- channel 2 (voice 3): bass;
-- channel 0 (voice 1): rotate/drop effects;
-- channel 3 (voice 4): line clear.
+- channel 0 (voice 1): melody;
+- channel 1 (voice 2): timer 2 / noise percussion;
+- channel 2 (voice 3): bass; paired with channel 3 in wide mode;
+- channel 3 (voice 4): harmony or a short effect overlay.
 
-Tone timers are stored at `$0A80-$0A83`, one byte per channel, and decremented
-by `tone-tick` once per frame.
+The sequencer tick uses timer 2:
+
+- `AUDCTL` bit 0 = 1 selects the 15 kHz clock;
+- `AUDF2 = $7F` gives 15000/128 = 117.19 Hz;
+- `IRQEN` bit 1 enables the timer 2 interrupt;
+- the OS dispatches it through `VTIMR2` at `$0212/$0213`;
+- the handler must finish with `RTI` and preserve A, X, Y, and the
+  compiler temporaries it uses.
+
+The library installs its handler at `$0212`, not at the DLI vector `$0200`, so
+DLIs can run at the same time. `music-stop` restores the previous vector.
+
+POKEY timer interrupts are level-sensitive. The OS clears the timer status
+before jumping to the vector. The handler runs with interrupts disabled and
+must not perform long blocking work.
 
 ### Random
 
@@ -321,13 +371,13 @@ The compiler emits a standard Atari executable:
 - RUNAD is `$2000`.
 
 The code must end before `$8000` (the screen). The current game ends at
-`$5788`, about 10 KB below the boundary.
+`$68DE`, about 6 KB below the boundary.
 
 ## Current budgets
 
 ```text
-code:           $2000-$5788, 14,217 bytes
-zero page:      198 / 206 bytes used
+code:           $2000-$68DE, 18,655 bytes
+zero page:      203 / 206 bytes used
 screen:         960 bytes
 font:           1024 bytes
 PMG:            2048 bytes reserved

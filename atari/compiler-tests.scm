@@ -358,6 +358,19 @@
 (opcode-test "php!" (lambda () (php!)) '(#x08))
 (opcode-test "plp!" (lambda () (plp!)) '(#x28))
 (opcode-test "rti!" (lambda () (rti!)) '(#x40))
+(opcode-test "lda absolute" (lambda () (lda-abs! #x1234)) '(#xAD #x34 #x12))
+(opcode-test "sta absolute" (lambda () (sta-abs! #x1234)) '(#x8D #x34 #x12))
+(opcode-test "ldx absolute" (lambda () (ldx-abs! #x1234)) '(#xAE #x34 #x12))
+(opcode-test "ldy absolute" (lambda () (ldy-abs! #x1234)) '(#xAC #x34 #x12))
+(opcode-test "stx absolute" (lambda () (stx-abs! #x1234)) '(#x8E #x34 #x12))
+(opcode-test "sty absolute" (lambda () (sty-abs! #x1234)) '(#x8C #x34 #x12))
+(check-true "absolute register statements compile"
+            (compile-ok?
+             '((label START)
+               (lda 1536) (sta 1537)
+               (ldx 1538) (stx 1539)
+               (ldy 1540) (sty 1541)
+               (return 0))))
 
 (check-true "DLI handler compiles"
             (compile-ok?
@@ -371,6 +384,37 @@
                (list #xA9 (bitwise-and a #xFF) #x8D 0 2
                      #xA9 (arithmetic-shift a -8) #x8D 1 2))))
 (check-true "DLI handler uses RTI" (bytes-contain? '(#x08 #x28 #x40)))
+
+(check-true "interrupt vector compiles"
+            (compile-ok?
+             '((define (timer) (php) (pha) (pla) (plp) (rti))
+               (label START)
+               (vector! 530 timer)
+               (return 0))))
+(let ((a (+ ORG (alist-ref-default 'timer labels 0))))
+  (check-true "interrupt vector points at handler"
+              (bytes-contain?
+               (list #xA9 (bitwise-and a #xFF) #x8D 18 2
+                     #xA9 (arithmetic-shift a -8) #x8D 19 2))))
+(check "interrupt vector rejects a non-procedure"
+       (begin
+         (reset-emitter!)
+         (compile-errors '((label START) (vector! 530 missing)))
+         (and (pair? errors) #t))
+       #t)
+
+(check-true "macro expansion skips procedure parameter names"
+            (compile-ok?
+             '((define-macro (m) 5)
+               (define (id m) (return m))
+               (label START)
+               (call id 7))))
+(check-true "macro expansion skips let binding names"
+            (compile-ok?
+             '((define-macro (m) 5)
+               (define (f) (let ((m 2)) (return m)))
+               (label START)
+               (call f))))
 
 (reset-emitter!)
 (set! memory-model 'xe)

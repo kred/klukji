@@ -10,7 +10,7 @@ expires. This project uses several layers of tests so you do not have to guess.
 compiler-tests.scm       byte-level and negative tests
 run_semantic_tests.py    47 tiny programs executed by a 6502 interpreter
 run_game_tests.py        27 game probes in atari800
-run_hw_tests.py          19 hardware probes in atari800
+run_hw_tests.py          25 hardware probes in atari800
 run_mutation_tests.py    deliberate compiler mutations
 ```
 
@@ -38,10 +38,10 @@ make test-all           # all three
 Current results:
 
 ```text
-compiler-tests.scm:        117 passed, 0 failed
+compiler-tests.scm:        129 passed, 0 failed
 run_semantic_tests.py:      47 passed, 0 failed
 game probes:                27 passed, 0 failed
-hardware probes:            19 passed, 0 failed
+hardware probes:            25 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```
 
@@ -168,8 +168,10 @@ atari800 -xl -nobasic -nosound -pokeyrec -pokeyrec-file run.dat \
          -pokeyrec-interval 20 -run program.xex
 ```
 
-The file is a sequence of records; the last record is usually the probe result.
-This is how the game/hardware probes read eight bytes without a serial port.
+The file is a sequence of 9-byte records (`$D200-$D208`, including `AUDCTL`);
+the last record is usually the probe result. This is how the game/hardware
+probes read results without a serial port. The music probes examine the whole
+stream to verify notes, volumes, the timer divisor, and 16-bit paired bass.
 
 ## Common testing pitfalls
 

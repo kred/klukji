@@ -10,16 +10,17 @@ Klukji is a self-contained 8-bit development stack:
   deliberately readable subset and emits ordinary Atari executable files.
 - **A real optimizing back end**: whole-program dead procedure elimination,
   branch relaxation, jump threading, tail calls, and safe instruction-level
-  peepholes. The Tetris image fell from 19,503 to 14,217 bytes without any
-  source changes.
+  peepholes. The optimizer removed 5,286 bytes (27.1%) from the pre-optimization
+  Tetris build; the current feature-rich build is 18,655 bytes.
 - **A practical teaching language**: byte and 16-bit word arithmetic, lists,
   strings, vectors, characters, Atari OS floats, user macros, non-tail
   recursion, and re-entrant procedures.
-- **A hardware library** for ANTIC/GTIA/POKEY: video, fonts, colors, timing,
-  keyboard and joystick input, POKEY sound, player/missile graphics, and
-  bank-switched memory.
+- **A hardware library** for ANTIC/GTIA/POKEY: a Scheme-friendly display-list
+  builder for every text and bitmap mode, fonts, colors, timing, keyboard and
+  joystick input, an interrupt-driven four-track POKEY sequencer with 16-bit
+  paired voices, player/missile graphics, and bank-switched memory.
 - **A complete example game**: a seven-piece Tetris with a title screen,
-  ghost piece, hold/next previews, NES-style gravity, music, sound effects,
+  ghost piece, hold/next previews, NES-style gravity, multi-channel music, sound effects,
   a black playfield well driven by PMG sprites, and an automated emulator
   test suite.
 - **A book and a reference manual** that explain the machine, the language,
@@ -102,9 +103,9 @@ its SHA-256 is recorded in [`dist/SHA256SUMS`](dist/SHA256SUMS).
 | Pause | — | `P` |
 | Start / restart | Fire | `Space` or `Return` |
 
-The game starts on a title screen. Music runs on POKEY channels 1/2 (voices
-2/3); effects use channel 0 (voice 1, rotate/drop) and channel 3 (voice 4, line
-clear) so they never cut the music.
+The game starts on a title screen. Music runs from a POKEY timer interrupt
+and keeps playing while the game loop, pause screen, or title animation runs.
+Short effects temporarily use the fourth voice.
 
 ## Documentation
 
@@ -143,25 +144,25 @@ clear) so they never cut the music.
 ## Verification
 
 ```sh
-make test              # 117 compiler tests + 47 executable 6502 semantics
-make test-emulator     # 27 game probes + 19 hardware probes in atari800
+make test              # 120 compiler tests + 47 executable 6502 semantics
+make test-emulator     # 27 game probes + 25 hardware probes in atari800
 make test-mutation     # compiler mutation suite
 ```
 
 Current results:
 
 ```text
-compiler-tests.scm:        117 passed, 0 failed
+compiler-tests.scm:        129 passed, 0 failed
 run_semantic_tests.py:      47 passed, 0 failed
 game probes:                27 passed, 0 failed
-hardware probes:            19 passed, 0 failed
+hardware probes:            25 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```
 
 The emulator suites require `atari800` on `PATH`; the compiler and semantic
 suites do not. Float tests run under atari800 because they call the Atari OS
-floating-point ROM. The current game build is code `$2000-$5788` (14,217
-bytes) with 198 of 206 zero-page bytes used.
+floating-point ROM. The current game build is code `$2000-$68DE` (18,655
+bytes) with 203 of 206 zero-page bytes used.
 
 ## Scope and limits
 

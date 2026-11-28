@@ -630,6 +630,9 @@ Rules:
 - A macro body may use the host Scheme; it is not restricted to the compiled
   subset.
 - `quote` data is not macro-expanded.
+- Procedure parameter lists, `lambda` parameters, and `let` binding names are
+  not macro-expanded; initializers and bodies are. This means a procedure
+  parameter may share a name with a macro without being mistaken for a call.
 - The expansion limit is 10,000 macro calls per program.
 
 ## Memory primitives
@@ -704,16 +707,24 @@ These are intended for library/DLI work and advanced code:
 | `(php)` / `(plp)` | push/pull processor status |
 | `(pha)` / `(pla)` | push/pull accumulator |
 | `(tax)` / `(tay)` / `(txa)` / `(tya)` | transfer registers |
+| `(lda address)` / `(sta address)` | load/store A at an absolute address |
+| `(ldx address)` / `(ldy address)` | load X/Y from an absolute address |
+| `(stx address)` / `(sty address)` | store X/Y to an absolute address |
 | `(sei)` / `(cli)` | disable/enable interrupts |
 | `(brk)` | breakpoint; enters the emulator monitor with `-bbrk` |
 | `(jsr address)` | call a literal 6502 address |
-| `(dli! handler)` | install a display-list interrupt handler |
+| `(dli! handler)` | install a display-list interrupt handler at `$0200` |
+| `(vector! address handler)` | install a 16-bit handler vector |
 | `(rti)` | return from interrupt |
 
-`dli!` takes a procedure name; the handler must end with `rti`. See the
-[Atari Reference](atari.md) and the library's DLI examples. `jsr` is an escape
-hatch for OS routines and hand-written assembly; it does not save or restore
-compiler frames.
+`dli!` takes a procedure name; the handler must end with `rti`. `vector!` takes
+a literal address and a procedure name; it writes the handler's low/high bytes
+to `address` and `address+1`. Use it for POKEY timer vectors such as `$0212`
+(timer 2) or an OS vector you have saved. The handler must preserve A/X/Y and
+any compiler temporaries it uses; the library's `music-irq` is a worked
+example. See the [Atari Reference](atari.md) and the library's DLI examples.
+`jsr` is an escape hatch for OS routines and hand-written assembly; it does not
+save or restore compiler frames.
 
 ## Heap and static data
 
@@ -743,7 +754,7 @@ $1B00-$1B0B word/heap scratch
 ```
 
 The compiler reports zero-page exhaustion as a compile-time error. The current
-game uses 198 of 206 available bytes. Word variables and word procedures
+game uses 203 of 206 available bytes. Word variables and word procedures
 consume two bytes per binding/parameter.
 
 ### Entry and XEX
@@ -758,7 +769,7 @@ Generated code is linked at `$2000`:
 6. the XEX run address is `$2000`.
 
 The segment must end below `$8000`; heap-using programs must end below `$7000`.
-The current game ends at `$5788`.
+The current game ends at `$68DE`.
 
 ### Optimization
 
@@ -774,7 +785,8 @@ Safe structured reductions are applied during code selection:
 Two late passes then run over the whole program:
 
 - **Dead procedure elimination** removes definitions that no executable form,
-  call, procedure value, `dli!` handler, or shared-global user can reach. This
+  call, procedure value, `dli!`/`vector!` handler, or shared-global user can
+  reach. This
   is a whole-program optimization: if an external caller enters an unused
   procedure by a hard-coded address, it will not be present.
 - **The second pass** decodes instructions with symbolic labels and relaxes
@@ -783,8 +795,8 @@ Two late passes then run over the whole program:
   byte-exact. The pass does not reorder basic blocks, use liveness analysis, or
   touch hardware registers.
 
-The current Tetris build uses these passes to fit in 14,217 bytes instead of
-19,503. See [Compiler Internals](../compiler.md) for the exact rules.
+The current Tetris build uses these passes to fit in 18,655 bytes instead of
+21,472 (2,817 bytes saved). See [Compiler Internals](../compiler.md) for the exact rules.
 
 ## Diagnostics
 
@@ -845,6 +857,10 @@ stmt      := form
            | (set-car! expr expr) | (set-cdr! expr expr)
            | (vector-set! expr expr expr)
            | (screen! expr expr expr)
+           | (dli! name) | (vector! addr name)
+           | (lda addr) | (sta addr) | (ldx addr) | (ldy addr)
+           | (stx addr) | (sty addr)
+           | (php) | (plp) | (pha) | (pla) | (rti) | (sei) | (cli)
            | ...
 expr      := integer | flonum | character | string | vector | symbol
            | (if expr expr [expr]) | (begin expr*)

@@ -74,6 +74,30 @@ for individual cells. For example, this is the playfield frame:
 The playfield interior is columns 15–24 and rows 2–21: ten cells wide, twenty
 cells tall.
 
+## Other display modes
+
+`init-video` is the game's mode-4 setup. The library itself is not limited to
+mode 4: `display-list` builds a mixed list from text and bitmap modes in one
+declarative form.
+
+```scheme
+(display-list
+  (blank 24)
+  (mode 2 4)       ; four rows of 40-column OS-style text
+  (mode 4 20))     ; twenty rows of mode-4 tiles
+```
+
+Every mode from 2 to 15 is available. Text modes 2-7 consume 40 or 20 bytes
+per row; bitmap modes 8-15 consume 10, 20, or 40 bytes per row. The builder
+tracks the screen pointer and inserts LMS instructions for you. Use
+`(lms page)` to switch to a different screen page, `(mode-dli m rows)` to end
+a region with a DLI, and `(dli)` to put the DLI bit on the next instruction.
+
+The screen start is `$8000` by default. Character modes use `CHBASE` to select
+the font; `set-chbase!` chooses the custom `$88` font or the OS font (`$E0` on
+XL/XE). The full mode table and the `dl-*` procedures are in the
+[Library Reference](../reference/library.md).
+
 ## Color
 
 Mode 4 has four colors:
@@ -165,43 +189,73 @@ required, but `DONE` gives the program somewhere to wait.
 ## Sound
 
 POKEY has four channels, numbered 0..3 in the API (musicians often call them
-voices 1..4). A tone needs a frequency and a volume:
+voices 1..4). A raw tone needs a frequency and a volume:
 
 ```scheme
 (call sound-init)
 (call set-tone! 0 121 8)   ; channel 0, frequency 121, volume 8
 ```
 
-`set-tone!` leaves the tone running until you change or silence it. For
-one-shot effects, use the non-blocking timer API:
+`set-tone!` leaves the tone running until you change or silence it. That is
+useful for experiments, but a game needs notes that end on time.
+
+### The sequencer
+
+The library has an interrupt-driven sequencer. You write a score with the
+`song` macro, start it once, and the POKEY timer keeps playing it while the
+rest of the program runs:
 
 ```scheme
-(call tone-start 0 42 5 2)  ; channel 0, freq 42, volume 5, 2 frames
-(call tone-tick)            ; call once per frame
+(call music-init)
+(song
+  (voice 0
+    (inst 10) (vol 12) (decay 3)
+    (a4 s) (c5 s) (e5 s) (a5 s)
+    (loop))
+  (voice 1
+    (inst 8) (vol 8) (decay 1)
+    (c3 e) (r e) (c3 e) (r e)
+    (loop))
+  (voice 2
+    (inst 10) (vol 10) (decay 0)
+    (a3 q) (e3 q)
+    (loop)))
+(call music-play)
 ```
 
-`tone-start` arms a channel; `tone-tick` counts down and silences it when the
-timer expires. `tone-stop` cancels immediately. The game calls
-`tone-tick` through its `audio-tick` closure every frame, including on the
-title screen and while paused.
+- `(inst n)` selects the distortion: 10 is a pure tone, 8 is noise.
+- `(vol n)` sets the starting volume, 0..15.
+- `(decay n)` drops the volume by one every `n` ticks; 0 sustains.
+- `(loop)` repeats the voice from its first event.
+- Notes are `c`, `cs`, `d`, ..., `b` plus an octave. Durations are ticks, or
+  `s` (16th), `e` (8th), `q` (quarter), `h` (half), `w` (whole).
 
-For music, the game keeps a table of note frequencies and advances a step
-every 16 frames. Channels 1 and 2 (voices 2 and 3) play melody and bass;
-effects use channels 0 and 3 (voices 1 and 4). The [Tetris Guide](../tetris.md) shows the tables and sequencer.
+The sequencer uses POKEY timer 2 at 117.19 Hz and reserves channel 1 for
+percussion. Melody, bass, and effects use the other channels. `music-play`
+installs the timer vector; `music-stop` removes it. The handler saves the
+registers and compiler temporaries, so a long main-loop frame cannot delay a
+note and a DLI can still run.
+
+For a short effect, call `music-sfx!`; it borrows voice 3 for a few ticks:
+
+```scheme
+(call music-sfx! 89 2 10 8)
+```
+
+The [Library Reference](../reference/library.md) lists the full event set,
+16-bit `music-wide!` bass mode, and the sequencer memory map. The
+[Tetris Guide](../tetris.md) shows the game's actual score.
 
 ### A simple beep
 
 ```scheme
 (call sound-init)
-(call tone-start 0 60 6 10)
-(label LOOP)
-(call tone-tick)
-(call present!)
-(goto LOOP)
+(call set-tone! 0 60 6)
+(call delay 10)
+(call silence-voice! 0)
 ```
 
-The tone stops after ten frames, but the loop keeps running. In a game you
-would combine this with input and drawing in the same loop.
+`delay` is only for experiments; the sequencer is the right clock for music.
 
 ## Input
 
@@ -243,7 +297,7 @@ against 80/112 for `P`, 72/104 for `H`, and 32 for Space.
 - `screen!` and the drawing helpers work in a 40×24 character grid.
 - Colors are GTIA color bytes with defined roles.
 - `present!` paces a game to the display refresh.
-- POKEY has four channels; one-shot effects use `tone-start`/`tone-tick`.
+- POKEY has four channels; the timer-driven sequencer keeps music on time.
 - Joystick and keyboard input are available through simple library calls.
 
 ## Try it

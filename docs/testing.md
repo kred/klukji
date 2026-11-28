@@ -23,10 +23,10 @@ Requirements:
 ## Current results
 
 ```text
-compiler-tests.scm:        117 passed, 0 failed
+compiler-tests.scm:        129 passed, 0 failed
 run_semantic_tests.py:      47 passed, 0 failed
 game probes:                27 passed, 0 failed
-hardware probes:            19 passed, 0 failed
+hardware probes:            25 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```
 
@@ -135,11 +135,18 @@ checks registers, memory, and POKEY behavior. It covers:
 pokey-tone, pokey-16bit, video-registers, input-idle, buffer-api, pm-api,
 bank-alloc, scroll-api, font-pages, font-blocks, font-logo, floats,
 float-compare, float-int, bank-api, dli, envelope, pm-collision,
-scroll-monitor
+scroll-monitor, display-list, music-irq, dli-music, music-wide,
+init-video-list, all-modes
 ```
 
-`scroll-monitor` uses the atari800 monitor because HSCROL/VSCROL are
-write-only; the other probes use the POKEY result channel. `floats`,
+`scroll-monitor` and `display-list` use the atari800 monitor because HSCROL/
+VSCROL and display-list memory are easier to inspect directly. `music-irq`
+checks that notes, volumes, percussion, the 117 Hz timer, and `AUDCTL` keep
+changing while mainline spins. `dli-music` checks that a DLI and the POKEY
+timer IRQ coexist. `music-wide` checks the 16-bit paired bass. `init-video-list` checks the
+default 24-blank + 24 mode-4 + JVB list, and `all-modes` checks one line of
+every mode 2-15. The other probes use the POKEY result
+channel. `floats`,
 `float-compare`, and `float-int` exercise the Atari OS FP package and the
 Klukji float heap objects.
 
@@ -165,8 +172,7 @@ atari800 -xl -nobasic -nosound -windowed \
 The recording is a stream of 9-byte records:
 
 ```text
-8 bytes: POKEY $D200-$D207
-1 byte:  checksum
+9 bytes: POKEY $D200-$D208 (the last is AUDCTL)
 ```
 
 The last record is used as the result. A probe writes its outputs to

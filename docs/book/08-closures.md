@@ -19,9 +19,8 @@ table and jumps to the associated code. Named procedures used as values get
 fixed IDs; anonymous procedures get dynamic IDs.
 
 Only procedures actually used as values receive static closure entries. The
-rest are ordinary `call` targets with no table overhead. This is why the game
-can use a closure for `audio-tick` without paying for a table entry for every
-library and game procedure.
+rest are ordinary `call` targets with no table overhead. This keeps the closure table small; only procedures that are genuinely used
+as values need entries.
 
 ## `lambda`
 
@@ -125,7 +124,7 @@ too many variables, the build fails with a diagnostic.
 
 Closures are a good fit for:
 
-- a callback invoked once per frame, such as the game's `audio-tick`;
+- a callback invoked by an animation or menu;
 - a factory that returns a configured procedure, such as `make-adder`;
 - a small state machine with a private counter;
 - a function value stored in a table of behaviors.

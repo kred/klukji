@@ -382,6 +382,270 @@ def run_envelope_case():
     needed = {163, 162, 161, 0}
     return needed.issubset(audc), f"AUDC1 values {sorted(audc)}"
 
+
+def run_display_list_case():
+    # Build a mixed text/bitmap display list and dump it from the monitor.
+    source = '''(
+ (label START)
+ (display-list
+   (blank 3)
+   (mode 2 2)
+   (mode 4 2)
+   (lms 132)
+   (mode 15 2)
+   (dli)
+   (mode 6 1))
+ (brk)
+ (label DONE) (goto DONE))
+'''
+    scm = os.path.join(TMP, "display-list.scm")
+    xex = os.path.join(TMP, "display-list.xex")
+    open(scm, "w").write(source)
+    r = subprocess.run([BUILD, LIB, scm, xex], cwd=ATARI,
+                       capture_output=True, text=True)
+    if r.returncode:
+        return False, "build: " + r.stdout + r.stderr
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+    cmd = ["script", "-q", "/dev/null", "sh", "-c",
+           "atari800 -xl -nobasic -nosound -monitor -bbrk -run " + xex]
+    out = subprocess.run(cmd, cwd=ATARI, env=env,
+                         input="CONT\nM 8C00 8C0F\nEXIT\n",
+                         capture_output=True, text=True, timeout=15)
+    text = out.stdout + out.stderr
+    import re
+    m = re.search(r"8C00:\s*((?:[0-9A-Fa-f]{2}\s+){10,})", text)
+    if not m:
+        return False, "monitor did not dump $8C00"
+    got = [int(x, 16) for x in re.findall(r"[0-9A-Fa-f]{2}", m.group(1))][:15]
+    expected = [0x20, 0x42, 0x00, 0x80, 0x02, 0x04, 0x04,
+                0x4F, 0x00, 0x84, 0x0F, 0x86, 0x41, 0x00, 0x8C]
+    return got == expected, f"expected {expected}, got {got}"
+
+def run_music_irq_case():
+    # The timer IRQ must keep changing POKEY while mainline spins.
+    source = '''(
+ (label START)
+ (call music-init)
+ (song
+   (voice 0 (inst 10) (vol 12) (decay 2)
+     (c4 s) (e4 s) (g4 s) (c5 s) (loop))
+   (voice 1 (inst 8) (vol 8) (decay 1)
+     (c3 e) (r e) (c3 e) (r e) (loop))
+   (voice 2 (inst 10) (vol 10) (decay 0)
+     (c3 q) (g3 q) (loop)))
+ (call music-play)
+ (label LOOP) (goto LOOP))
+'''
+    scm = os.path.join(TMP, "music-irq.scm")
+    xex = os.path.join(TMP, "music-irq.xex")
+    rec = os.path.join(TMP, "music-irq.dat")
+    open(scm, "w").write(source)
+    r = subprocess.run([BUILD, LIB, scm, xex], cwd=ATARI,
+                       capture_output=True, text=True)
+    if r.returncode:
+        return False, "build: " + r.stdout + r.stderr
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+    proc = subprocess.Popen([
+        "atari800", "-xl", "-nobasic", "-nosound", "-windowed",
+        "-pokeyrec", "-pokeyrec-interval", "10", "-pokeyrec-file", rec,
+        "-run", xex], cwd=ATARI, env=env,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(3)
+    proc.terminate()
+    try:
+        proc.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+    data = open(rec, "rb").read()
+    recs = [list(data[i:i+9]) for i in range(0, len(data) - 8, 9)]
+    live = [r for r in recs if any(r)]
+    notes = {r[0] for r in live}
+    volumes = {r[1] for r in live}
+    percussion = {r[3] for r in live}
+    ok = (len(notes) >= 3 and len(volumes) >= 2 and max(percussion) > 0
+          and any(r[2] == 127 for r in live)
+          and any(r[8] & 1 for r in live))
+    return ok, (f"notes={sorted(notes)} vols={sorted(volumes)} "
+                f"perc={sorted(percussion)}")
+
+def run_dli_music_case():
+    # A DLI and the POKEY timer IRQ must coexist.
+    source = '''(
+ (define dlic 0)
+ (define (dlih)
+   (php) (pha)
+   (set! dlic (1+ dlic))
+   (poke 53767 dlic)
+   (pla) (plp) (rti))
+ (label START)
+ (call init-video)
+ (dli! dlih)
+ (aset! 35840 3 (bor (abyte 35840 3) 128))
+ (call enable-dli!)
+ (call music-init)
+ (song
+   (voice 0 (inst 10) (vol 12) (decay 2)
+     (c4 s) (e4 s) (g4 s) (c5 s) (loop))
+   (voice 1 (inst 8) (vol 8) (decay 1)
+     (c3 e) (r e) (c3 e) (r e) (loop)))
+ (call music-play)
+ (label LOOP) (goto LOOP))
+'''
+    scm = os.path.join(TMP, "dli-music.scm")
+    xex = os.path.join(TMP, "dli-music.xex")
+    rec = os.path.join(TMP, "dli-music.dat")
+    open(scm, "w").write(source)
+    r = subprocess.run([BUILD, LIB, scm, xex], cwd=ATARI,
+                       capture_output=True, text=True)
+    if r.returncode:
+        return False, "build: " + r.stdout + r.stderr
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+    proc = subprocess.Popen([
+        "atari800", "-xl", "-nobasic", "-nosound", "-windowed",
+        "-pokeyrec", "-pokeyrec-interval", "10", "-pokeyrec-file", rec,
+        "-run", xex], cwd=ATARI, env=env,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(3)
+    proc.terminate()
+    try:
+        proc.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+    data = open(rec, "rb").read()
+    recs = [list(data[i:i+9]) for i in range(0, len(data) - 8, 9)]
+    live = [r for r in recs if any(r)]
+    notes = {r[0] for r in live}
+    dli = max((r[7] for r in live), default=0)
+    ok = len(notes) >= 3 and dli > 1
+    return ok, f"notes={sorted(notes)} dli={dli}"
+
+
+def run_music_wide_case():
+    # 16-bit paired bass on channels 3+4 must leave the timer on channel 2.
+    source = '''(
+ (label START)
+ (call music-init)
+ (call music-wide! 1)
+ (song
+   (voice 2 (inst 10) (vol 10) (decay 0)
+     (a2 q) (e2 q) (loop)))
+ (call music-play)
+ (label LOOP) (goto LOOP))
+'''
+    scm = os.path.join(TMP, "wide.scm")
+    xex = os.path.join(TMP, "wide.xex")
+    rec = os.path.join(TMP, "wide.dat")
+    open(scm, "w").write(source)
+    r = subprocess.run([BUILD, LIB, scm, xex], cwd=ATARI,
+                       capture_output=True, text=True)
+    if r.returncode:
+        return False, "build: " + r.stdout + r.stderr
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+    proc = subprocess.Popen([
+        "atari800", "-xl", "-nobasic", "-nosound", "-windowed",
+        "-pokeyrec", "-pokeyrec-interval", "10", "-pokeyrec-file", rec,
+        "-run", xex], cwd=ATARI, env=env,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(3)
+    proc.terminate()
+    try:
+        proc.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+    data = open(rec, "rb").read()
+    recs = [list(data[i:i+9]) for i in range(0, len(data) - 8, 9)]
+    live = [r for r in recs if any(r)]
+    lows = {r[4] for r in live}
+    highs = {r[6] for r in live}
+    ok = (any(r[2] == 127 for r in live)
+          and any(r[8] & 8 for r in live)
+          and max(highs) > 0
+          and bool(lows.intersection({31, 129}))
+          and all(r[7] == 0 for r in live if r[4]))
+    return ok, f"lows={sorted(lows)} highs={sorted(highs)}"
+
+
+def run_init_video_case():
+    # init-video must still produce the 24-blank + 24 mode-4 + JVB list.
+    source = '''(
+ (label START)
+ (call init-video)
+ (brk)
+ (label DONE) (goto DONE))
+'''
+    scm = os.path.join(TMP, "init-video.scm")
+    xex = os.path.join(TMP, "init-video.xex")
+    open(scm, "w").write(source)
+    r = subprocess.run([BUILD, LIB, scm, xex], cwd=ATARI,
+                       capture_output=True, text=True)
+    if r.returncode:
+        return False, "build: " + r.stdout + r.stderr
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+    cmd = ["script", "-q", "/dev/null", "sh", "-c",
+           "atari800 -xl -nobasic -nosound -monitor -bbrk -run " + xex]
+    out = subprocess.run(cmd, cwd=ATARI, env=env,
+                         input="CONT\nM 8C00 8C1F\nEXIT\n",
+                         capture_output=True, text=True, timeout=15)
+    text = out.stdout + out.stderr
+    import re
+    chunks = re.findall(r"8C[0-9A-Fa-f]0:\s*((?:[0-9A-Fa-f]{2}\s+){1,16})", text)
+    if not chunks:
+        return False, "monitor did not dump $8C00"
+    got = []
+    for chunk in chunks:
+        got.extend(int(x, 16) for x in re.findall(r"[0-9A-Fa-f]{2}", chunk))
+    expected = [0x70, 0x70, 0x70, 0x44, 0x00, 0x80] + [0x04] * 23 + [0x41, 0x00, 0x8C]
+    return got[:len(expected)] == expected, f"expected {expected}, got {got}"
+
+
+def run_all_modes_case():
+    # One mode line of every ANTIC text/map mode, in order.
+    source = '''(
+ (label START)
+ (call dl-reset!)
+ (call dl-screen-at! 128 0)
+ (call dl-mode! 2 1)
+ (call dl-mode! 3 1)
+ (call dl-mode! 4 1)
+ (call dl-mode! 5 1)
+ (call dl-mode! 6 1)
+ (call dl-mode! 7 1)
+ (call dl-mode! 8 1)
+ (call dl-mode! 9 1)
+ (call dl-mode! 10 1)
+ (call dl-mode! 11 1)
+ (call dl-mode! 12 1)
+ (call dl-mode! 13 1)
+ (call dl-mode! 14 1)
+ (call dl-mode! 15 1)
+ (call dl-jvb!)
+ (brk)
+ (label DONE) (goto DONE))
+'''
+    scm = os.path.join(TMP, "all-modes.scm")
+    xex = os.path.join(TMP, "all-modes.xex")
+    open(scm, "w").write(source)
+    r = subprocess.run([BUILD, LIB, scm, xex], cwd=ATARI,
+                       capture_output=True, text=True)
+    if r.returncode:
+        return False, "build: " + r.stdout + r.stderr
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+    cmd = ["script", "-q", "/dev/null", "sh", "-c",
+           "atari800 -xl -nobasic -nosound -monitor -bbrk -run " + xex]
+    out = subprocess.run(cmd, cwd=ATARI, env=env,
+                         input="CONT\nM 8C00 8C1F\nEXIT\n",
+                         capture_output=True, text=True, timeout=15)
+    text = out.stdout + out.stderr
+    import re
+    chunks = re.findall(r"8C[0-9A-Fa-f]0:\s*((?:[0-9A-Fa-f]{2}\s+){1,16})", text)
+    if not chunks:
+        return False, "monitor did not dump $8C00"
+    got = []
+    for chunk in chunks:
+        got.extend(int(x, 16) for x in re.findall(r"[0-9A-Fa-f]{2}", chunk))
+    expected = [0x42, 0x00, 0x80] + list(range(0x03, 0x10)) + [0x41, 0x00, 0x8C]
+    return got[:len(expected)] == expected, f"expected {expected}, got {got}"
+
 def main():
     if not shutil.which("atari800"):
         print("SKIP hardware tests: atari800 not found")
@@ -397,14 +661,20 @@ def main():
                      ("dli", run_dli_case),
                      ("envelope", run_envelope_case),
                      ("pm-collision", run_pm_collision_case),
-                     ("scroll-monitor", run_scroll_monitor_case)):
+                     ("scroll-monitor", run_scroll_monitor_case),
+                     ("display-list", run_display_list_case),
+                     ("music-irq", run_music_irq_case),
+                     ("dli-music", run_dli_music_case),
+                     ("music-wide", run_music_wide_case),
+                     ("init-video-list", run_init_video_case),
+                     ("all-modes", run_all_modes_case)):
         ok, detail = fn()
         print(("PASS " if ok else "FAIL ") + name + (": " + detail if not ok else ""))
         if not ok:
             failures += 1
     for f in os.listdir(TMP):
         os.remove(os.path.join(TMP, f))
-    print(f"---\\nhardware: {len(CASES)+5-failures} passed, {failures} failed")
+    print(f"---\\nhardware: {len(CASES)+11-failures} passed, {failures} failed")
     return 1 if failures else 0
 
 if __name__ == "__main__":

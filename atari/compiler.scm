@@ -358,6 +358,10 @@
 (define (sta-zp! a)   (emit! #x85) (emit! a))
 (define (lda-abs! a)  (emit! #xAD) (emit2! a))
 (define (sta-abs! a)  (emit! #x8D) (emit2! a))
+(define (ldx-abs! a)  (emit! #xAE) (emit2! a))
+(define (ldy-abs! a)  (emit! #xAC) (emit2! a))
+(define (stx-abs! a)  (emit! #x8E) (emit2! a))
+(define (sty-abs! a)  (emit! #x8C) (emit2! a))
 (define (adc-abs! a)  (emit! #x6D) (emit2! a))
 (define (sbc-abs! a)  (emit! #xED) (emit2! a))
 (define (cmp-abs! a)  (emit! #xCD) (emit2! a))
@@ -3216,6 +3220,12 @@
         ((screen-page!)
          (compile-expr (cadr stmt)) (sta-zp! SCREEN-HI)
          (lda-imm! 0) (sta-zp! SCREEN-LO))
+        ((lda) (lda-abs! (cadr stmt)))
+        ((sta) (sta-abs! (cadr stmt)))
+        ((ldx) (ldx-abs! (cadr stmt)))
+        ((ldy) (ldy-abs! (cadr stmt)))
+        ((stx) (stx-abs! (cadr stmt)))
+        ((sty) (sty-abs! (cadr stmt)))
         ((php) (php!))
         ((plp) (plp!))
         ((rti) (rti!))
@@ -3234,6 +3244,14 @@
            (sta-abs! 512)
            (emit-label-byte! name #t)
            (sta-abs! 513)))
+        ((vector!)
+         ;; (vector! address handler): write a little-endian 6502 vector.
+         (let ((addr (cadr stmt))
+               (name (caddr stmt)))
+           (emit-label-byte! name #f)
+           (sta-abs! addr)
+           (emit-label-byte! name #t)
+           (sta-abs! (+ addr 1))))
         ((bank!) (compile-bank! (cadr stmt) #f))
         ((bank-base!) (compile-bank! #f #t))
         ((mem-write)
@@ -3659,6 +3677,10 @@
         ((screen-page!)
          (arity! stmt 1 1 "screen-page!")
          (validate-expr! (cadr stmt) "screen-page!"))
+        ((lda sta ldx ldy stx sty)
+         (arity! stmt 1 1 (symbol->string op))
+         (let ((addr (arg-at stmt 1)))
+           (when addr (validate-addr! addr (symbol->string op)))))
         ((php plp rti pha pla tax tay txa tya sei cli brk)
          (arity! stmt 0 0 (symbol->string op)))
         ((dli!)
@@ -3668,6 +3690,15 @@
              (check-symbol! name "dli! handler")
              (unless (assoc name procedures)
                (fail (string-append "unknown DLI handler: "
+                                    (symbol->string name)))))))
+        ((vector!)
+         (arity! stmt 2 2 "vector!")
+         (let ((addr (arg-at stmt 1)) (name (arg-at stmt 2)))
+           (when addr (validate-addr! addr "vector! address"))
+           (when name
+             (check-symbol! name "vector! handler")
+             (unless (assoc name procedures)
+               (fail (string-append "unknown interrupt handler: "
                                     (symbol->string name)))))))
         ((bank!) (validate-bank! stmt #f))
         ((bank-base!) (validate-bank! stmt #t))
@@ -3829,8 +3860,44 @@
     (let ((transformer (cdr (assoc (car form) macro-defs))))
       (expand-macros-in-form (apply transformer (cdr form)))))
    ((pair? form)
-    (cons (expand-macros-in-form (car form))
-          (expand-macros-in-form (cdr form))))
+    (case (car form)
+      ((define define-word)
+       ;; Do not treat a formal parameter list (m) as a macro call.
+       (if (and (pair? (cdr form)) (pair? (cddr form)))
+           (append (list (car form) (cadr form))
+                   (map expand-macros-in-form (cddr form)))
+           form))
+      ((lambda)
+       (if (and (pair? (cdr form)) (pair? (cddr form)))
+           (append (list 'lambda (cadr form))
+                   (map expand-macros-in-form (cddr form)))
+           form))
+      ((let let-word)
+       ;; Expand initializers and body, but leave binding names alone.
+       (if (and (pair? (cdr form)) (list? (cadr form)))
+           (cons (car form)
+                 (cons (map (lambda (b)
+                              (if (and (pair? b) (pair? (cdr b)))
+                                  (list (car b)
+                                        (expand-macros-in-form (cadr b)))
+                                  b))
+                            (cadr form))
+                       (map expand-macros-in-form (cddr form))))
+           form))
+      (else
+       ;; Expand the elements of a proper list, not the tail as a form.
+       ;; Otherwise an argument list such as (return m) is mistaken for a
+       ;; zero-argument macro call to m.
+       (let loop ((xs form) (out '()))
+         (cond ((null? xs) (reverse out))
+               ((pair? xs)
+                (loop (cdr xs)
+                      (cons (expand-macros-in-form (car xs)) out)))
+               (else
+                (let ((tail (expand-macros-in-form xs)))
+                  (if (null? out)
+                      tail
+                      (append (reverse out) tail)))))))))
    (else form)))
 
 (define (expand-macros! forms)
@@ -4049,7 +4116,8 @@
          (apply append
                 (map (lambda (a) (free-vars a bound))
                      (if (eq? op 'make-closure) (cddr form) (cdr form)))))
-        ((peek label goto dli! jsr php plp rti pha pla tax tay txa tya
+        ((peek label goto dli! vector! jsr lda sta ldx ldy stx sty
+               php plp rti pha pla tax tay txa tya
                sei cli brk bank-base!) '())
         ((abyte) (free-vars (caddr form) bound))
         ((poke) (free-vars (caddr form) bound))
@@ -4233,7 +4301,7 @@
             (collect-value-procedure-refs
              `(begin ,@(cddr form)) names acc)
             acc))
-       ((memv op '(label goto dli!)) acc)
+       ((memv op '(label goto dli! vector! lda sta ldx ldy stx sty)) acc)
        (else
         (let loop ((xs (cdr form)) (acc acc))
           (if (null? xs) acc

@@ -108,7 +108,18 @@ second pass:            14,217 bytes, $2000-$5788, 198/206 zero page
 saved:                   5,286 bytes (27.1%)
 ```
 
-Second-pass details:
+Those figures are from the optimizer milestone, before the universal display
+builder and interrupt-driven sequencer changed the game. With those features
+the current build is:
+
+```text
+before:                 21,472 bytes
+dead procedure pass:    59 definitions removed
+second pass:            18,655 bytes, $2000-$68DE, 203/206 zero page
+saved:                   2,817 bytes
+```
+
+Second-pass details from the optimizer milestone:
 
 ```text
 508 branches relaxed

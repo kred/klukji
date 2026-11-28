@@ -27,7 +27,7 @@ executable is written by `build-game`:
 | File | Purpose |
 |---|---|
 | `compiler.scm` | Reader, validator, macro expansion, code generator, XEX writer |
-| `hw-lib.scm` | ANTIC/GTIA/POKEY hardware library written in the subset |
+| `hw-lib.scm` | ANTIC/GTIA/POKEY library: all display modes, display-list DSL, interrupt-driven sequencer |
 | `tetris-atari.scm` | Complete seven-piece Tetris example |
 | `build-game.scm` | Host driver; reads multiple source files and writes a XEX |
 | `compiler-tests.scm` | Compiler byte/unit/negative tests |
@@ -41,8 +41,8 @@ harnesses.
 The generated code starts at `$2000` and must end below `$8000`. The game uses:
 
 ```text
-code:      $2000-$5788, 14,217 bytes
-zero page: 198 / 206 bytes
+code:      $2000-$68DE, 18,655 bytes
+zero page: 203 / 206 bytes
 ```
 
 The visible screen, font, display list, bank map, and PMG memory live above
@@ -74,9 +74,9 @@ relative, absolute, low-byte, and high-byte fixups from symbolic labels. See
 ## Verification
 
 ```text
-compiler-tests.scm:        117 passed, 0 failed
+compiler-tests.scm:        129 passed, 0 failed
 run_semantic_tests.py:      47 passed, 0 failed
 game probes:                27 passed, 0 failed
-hardware probes:            19 passed, 0 failed
+hardware probes:            25 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 ```

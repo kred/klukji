@@ -33,17 +33,18 @@ and design reference. The [book](book/10-tetris.md) has the gentler version.
 | `$08D0-$08D6` | seven-bag |
 | `$08DE-$08E1` | pause/last key/repaint/soft-drop state |
 | `$0900-$0937` | shape table, 56 bytes |
-| `$0A00-$0A9F` | music/sequencer/tone timers |
+| `$0940-$09FF` | sequencer note table, voices, display builder, effects |
+| `$0A00-$0ACF` | packed music score (208 bytes) |
 | `$0AD0-$0AEF` | closure call state |
 | `$0B00-$1AFF` | closure table |
-| `$2000-$5788` | code |
+| `$2000-$68DE` | code |
 | `$8000-$83BF` | screen |
 | `$8400-$87BF` | draw buffer |
 | `$8800-$8BFF` | font |
-| `$8C00-$8C1F` | display list |
+| `$8C00-$8CFF` | display-list area (32 bytes used) |
 | `$9000-$97FF` | PMG |
 
-The final image is 14,217 bytes (`$2000-$5788`) and uses 198 of 206 zero-page
+The final image is 18,655 bytes (`$2000-$68DE`) and uses 203 of 206 zero-page
 bytes. The compiler's whole-program dead procedure elimination drops unused
 hardware-library routines, and its second pass relaxes long branches and
 applies local peepholes. The game source itself is unchanged by those passes.
@@ -54,7 +55,7 @@ The file is one outer list. The major sections are:
 
 1. board state and scratch globals;
 2. `clear-board`, shape table, seven-bag;
-3. music data and sound effects;
+3. the packed score and sound-effect overlay;
 4. shape access (`piece-byte`, `piece-dx`, `piece-dy`);
 5. collision and cell helpers;
 6. drawing (board, piece, ghost, HUD, frame, title);
@@ -217,20 +218,31 @@ PMG mask is therefore invisible on the title page.
 
 ## Audio
 
-Music tables are at `$0A00`; the sequencer state is at `$0A90`. The melody and
-bass advance every 16 frames. Channels 1/2 (voices 2/3) play music; channel 0
-(voice 1) rotation/drop; channel 3 (voice 4) line clear.
+The game no longer advances music from the main loop. `init-music` loads a
+packed three-voice score into `$0A00`:
 
-`audio-tick` is a zero-capture closure:
+- voice 0: melody;
+- voice 1: timer-channel noise percussion;
+- voice 2: bass;
+- voice 3: reserved for short effects.
+
+`init-title` calls `music-play`, which installs the POKEY timer-2 vector at
+`$0212` and enables a 117.19 Hz tick. The timer keeps the score running while
+the title, play, pause, and game-over loops do their own work. The handler
+saves A/X/Y and the compiler temporaries, so it can preempt any mainline
+procedure safely. It uses the timer vector rather than the DLI vector, so a
+DLI can coexist with music.
+
+Effects use `music-sfx!` and steal voice 3 for a few ticks:
 
 ```scheme
-(define audio-tick
-  (lambda ()
-    (call music-tick)
-    (call tone-tick)))
+(define (sfx-rotate) (call music-sfx! 89 2 10 8))
+(define (sfx-drop)   (call music-sfx! 48 4 12 10))
+(define (sfx-clear)  (call music-sfx! 84 6 10 11))
 ```
 
-The state loops call it with `funcall` once per frame.
+The old `audio-tick` closure and the per-frame `music-tick`/`tone-tick` calls
+are gone. The score is not disturbed by a long line-clear or title animation.
 
 ## Title screen
 
@@ -266,7 +278,7 @@ The game/probe suites cover:
 - ghost/hold/pause/state;
 - PMG well alignment and priority;
 - title layout/R leg/sparkles;
-- music/tone state.
+- sequencer/effect state and the packed score.
 
 Run:
 
@@ -283,7 +295,7 @@ See [Testing](testing.md) for the probe mechanics.
 - **Controls:** `merge-key`, `handle-input`.
 - **Visuals:** `init-font` glyphs, `draw-frame`, `draw-title`, palette in
   `init-video`.
-- **Audio:** `init-music` tables and `music-tick`.
+- **Audio:** `init-music`, the `song` macro, and the timer-2 IRQ.
 - **PMG well:** `init-well-mask` geometry and the library `init-pm`.
 
 Keep the zero-page and `$8000` budgets in mind. Add a probe for every behavior

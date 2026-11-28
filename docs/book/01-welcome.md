@@ -63,7 +63,7 @@ The example game is a seven-piece Tetris. It has:
 - ghost landing preview, hold piece, score, lines, level, and high score;
 - NES-style gravity: 48 frames per cell at level 0, speeding up every ten lines;
 - an 8-frame lock window and DAS movement for last-moment slides;
-- a quiet two-voice POKEY music loop and short sound effects;
+- a three-voice, timer-driven POKEY score and short sound effects;
 - a PMG (player/missile graphics) black mask that gives the well a true black
   background while the frame and HUD stay navy.
 
