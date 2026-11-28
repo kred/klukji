@@ -64,7 +64,7 @@ cd atari
 
 ## Semantic tests
 
-`atari/tests/run_semantic_tests.py` compiles 47 programs and executes them with
+`atari/tests/run_semantic_tests.py` compiles 50 executable cases and runs them with
 `emu6502.py`, a small 6502 interpreter. It checks arithmetic, comparisons,
 loops, procedures, nested calls, `let`, `or`, division, memory, `screen!`,
 closures, tail and non-tail recursion, re-entrant closures, runtime
@@ -104,9 +104,10 @@ title-layout, hard-drop-clean, lock-slide, title-prompts
 
 Highlights:
 
-- `gravity-curve` checks the NES table values.
-- `gravity-frames` checks that `py` stays put for 47 updates and moves on the
-  48th.
+- `gravity-curve` checks the faster level curve and that a fresh game starts
+  at 30 frames per cell.
+- `gravity-frames` checks that `py` stays put for 29 updates and moves on the
+  30th.
 - `hard-drop-after-move` checks that a same-frame move cannot leave stale
   falling-piece cells after a hard drop.
 - `level-up` clears the tenth line and checks lines/level/gravity/score.
@@ -120,9 +121,13 @@ Highlights:
   falling piece.
 - `lock-bevel` checks that a newly covered cell loses its cyan cap.
 - `counter-saturate` checks score/lines saturation at the 8-bit cap.
+- `music-state` checks the three active voices, the 183-byte score length, and
+  a clean stop.
 - `tone-sfx` checks that effects are refused before the sequencer is installed
   and recorded after it is.
 - `title-layout` checks the 5×7 wordmark, the R's leg, and the sparkles.
+- `title-prompts` checks the `M MUSIC ON/OFF` prompt, its F glyph, and the `M`
+  toggle edge, including release and re-press.
 
 Run:
 

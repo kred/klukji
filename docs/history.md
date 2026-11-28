@@ -41,7 +41,7 @@ semantics, emulator probes, and mutation testing.
 
 The game gained:
 
-- a quiet two-voice POKEY music loop;
+- a quiet POKEY music loop (later replaced by a longer classical score);
 - rotation/drop/line-clear effects on separate voices;
 - a colorful title screen with a brick wordmark and tetromino lineup;
 - an 8-frame lock window and 4-frame DAS;
@@ -79,10 +79,11 @@ closures.
 ## 6. Speed and level curve
 
 The original gravity started at 10 frames per cell, much faster than classic
-Tetris. The game now uses the NES table:
+Tetris. A later 48-frame level-0 value made the opening feel sluggish, so the
+current game uses a faster NES-inspired curve:
 
 ```text
-48, 43, 38, 33, 28, 23, 18, 13, 8, 6, 5, 4, 3, 2, 1 frames/cell
+30, 28, 26, 24, 22, 20, 18, 16, 14, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1 frames/cell
 ```
 
 Level rises every 10 lines. Held soft drop moves immediately, then one row
@@ -154,7 +155,7 @@ game probes:                30 passed, 0 failed
 hardware probes:            28 passed, 0 failed
 mutation suite:             9/10 killed (90%)
 
-code:                       $2000-$6CAC, 19,629 bytes
+code:                       $2000-$6E74, 20,085 bytes
 zero page:                  73 / 75 bytes
 ```
 
@@ -236,8 +237,12 @@ per-frame tone table. A later pass made both layers general:
 
 Tetris now loads a packed three-voice score and starts the timer once. The
 music continues through title, play, pause, and game-over screens, and a DLI
-can run at the same time. The build is 19,629 bytes with 73 of 75 zero-page
-bytes used; the extra size buys the generic display builder and the sequencer.
+can run at the same time. A later sound pass replaced the short noise-backed
+loop with a 16-bar "Ode to Joy" arrangement (about 31 seconds per loop), added
+an `M` music toggle, and removed the percussion. The opening gravity also moved
+from 48 to 30 frames per cell. The build is 20,085 bytes with 73 of 75
+zero-page bytes used; the extra size buys the generic display builder, the
+sequencer, and the longer score.
 The emulator suite grew display-list byte checks, 4K/overflow guard probes, a
 pitch/transpose probe, an interrupt-during-spin test, a DLI+music coexistence
 test, and a 16-bit bass test. A later review pass fixed capture write-back

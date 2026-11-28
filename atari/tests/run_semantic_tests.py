@@ -649,6 +649,7 @@ def run_keyboard_case():
  (poke 1537 (call key-repeat?))
  (poke 1538 (call read-key))
  (poke 1539 (call key-repeat?))
+ (poke 1540 (call decode-scan 37))
  (label DONE) (goto DONE))
 '''
     src = os.path.join(TMP, "keyboard.scm")
@@ -664,8 +665,8 @@ def run_keyboard_case():
     cpu = CPU(mem)
     cpu.pc = run
     cpu.run(300000)
-    got = list(cpu.mem[0x600:0x604])
-    expected = [65, 1, 65, 0]
+    got = list(cpu.mem[0x600:0x605])
+    expected = [65, 1, 65, 0, 77]
     return got == expected, f"expected {expected}, got {got}"
 
 def main():

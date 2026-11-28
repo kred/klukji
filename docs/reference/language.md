@@ -779,7 +779,7 @@ Generated code is linked at `$2000`:
 
 Literal data is emitted inline where it is used. The segment must end below the
 `$7000` heap when heap features are used, or below `$8000` otherwise. The
-current game ends at `$6CAC`, 851 bytes below the heap.
+current game ends at `$6E74`, 395 bytes below the heap.
 
 ### Optimization
 
@@ -805,8 +805,8 @@ Two late passes then run over the whole program:
   byte-exact. The pass does not reorder basic blocks, use liveness analysis, or
   touch hardware registers.
 
-The current Tetris build uses these passes to fit in 19,629 bytes instead of
-22,807 (3,178 bytes saved). See [Compiler Internals](../compiler.md) for the exact rules.
+The current Tetris build uses these passes to fit in 20,085 bytes instead of
+23,379 (3,294 bytes saved). See [Compiler Internals](../compiler.md) for the exact rules.
 
 ## Diagnostics
 

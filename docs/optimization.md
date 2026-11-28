@@ -113,23 +113,23 @@ builder and interrupt-driven sequencer changed the game. With those features
 the current build is:
 
 ```text
-before:                 22,807 bytes
-dead procedure pass:    59 definitions removed
-second pass:            19,629 bytes, $2000-$6CAC, 73/75 zero page
-saved:                   3,178 bytes
+before second pass:     23,379 bytes
+dead procedure pass:    58 definitions removed
+second pass:            20,085 bytes, $2000-$6E74, 73/75 zero page
+saved:                   3,294 bytes
 ```
 
 Current second-pass details:
 
 ```text
-789 branches relaxed
- 34 jumps threaded
+825 branches relaxed
+ 37 jumps threaded
   1 jump removed
- 23 tail calls (JSR+RTS -> JMP)
- 76 jump-to-return rewrites
-348 peepholes
- 28 dead instructions
-3,178 bytes saved
+ 24 tail calls (JSR+RTS -> JMP)
+ 78 jump-to-return rewrites
+349 peepholes
+ 29 dead instructions
+3,294 bytes saved
 ```
 
 Second-pass details from the optimizer milestone:

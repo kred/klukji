@@ -35,7 +35,7 @@ and [Library Reference](library.md).
 | `$0AD0-$0AEF` | 32 B | closure call id, argument block, saved pointer |
 | `$0B00-$1AFF` | 4 KB | 256-entry closure table (16 B each) |
 | `$1B00-$1B0B` | 12 B | word-expression and heap-pointer scratch |
-| `$2000-$6CAC` | 19,629 B | current generated code |
+| `$2000-$6E74` | 20,085 B | current generated code |
 | `$7000-$7FFF` | 4 KB | Klukji heap (when heap features are used) |
 | `$8000-$83BF` | 960 B | visible screen (40×24) |
 | `$8400-$87BF` | 960 B | double-buffer draw page |
@@ -176,7 +176,7 @@ Block/glyph codes used by the game:
 | 10 | 2×2 PF1 sparkle |
 | 11 | flat PF1 logo brick |
 | 16-25 | digits 0-9 |
-| 33/35/36/37/39/40/41/44/45/46/47/48/50/51/52/53/54/56 | A/C/D/E/G/H/I/L/M/N/O/P/R/S/T/U/V/X |
+| 33/35/36/37/38/39/40/41/44/45/46/47/48/50/51/52/53/54/56 | A/C/D/E/F/G/H/I/L/M/N/O/P/R/S/T/U/V/X |
 
 The HUD and title use the letter codes above. Code 0 is the space.
 
@@ -300,9 +300,10 @@ POKEY channels are numbered 0–3 in the API. Musicians often call them
 voices 1–4. The game's interrupt-driven sequencer uses:
 
 - channel 0 (voice 1): melody;
-- channel 1 (voice 2): timer 2 / noise percussion;
+- channel 1 (voice 2): timer 2; the game leaves the old percussion channel
+  silent;
 - channel 2 (voice 3): bass; paired with channel 3 in wide mode;
-- channel 3 (voice 4): harmony or a short effect overlay.
+- channel 3 (voice 4): quiet harmony, or a short effect overlay.
 
 The sequencer tick uses timer 2:
 
@@ -380,13 +381,13 @@ The compiler emits a standard Atari executable:
 
 Literal string/vector/float data is emitted inline where it is used. The code
 must end before the `$7000` heap when heap features are used, or before the
-`$8000` screen otherwise. The current game ends at `$6CAC`: 851 bytes below
-the heap and about 4.8 KB below `$8000`.
+`$8000` screen otherwise. The current game ends at `$6E74`: 395 bytes below
+the heap and about 4.4 KB below `$8000`.
 
 ## Current budgets
 
 ```text
-code:           $2000-$6CAC, 19,629 bytes
+code:           $2000-$6E74, 20,085 bytes
 zero page:      73 / 75 bytes used
 screen:         960 bytes
 font:           1024 bytes

@@ -18,8 +18,8 @@ The game is a standard seven-piece falling-block game:
 - a full row clears and the rows above fall down;
 - score is 10/30/50/80 for 1/2/3/4 lines;
 - the level is `lines / 10`;
-- gravity follows the NES curve: 48 frames per cell at level 0, 43 at level 1,
-  38, 33, 28, 23, 18, 13, 8, 6, 5, 4, 3, 2, 1;
+- gravity uses a faster NES-inspired curve: 30 frames per cell at level 0,
+  28, 26, 24, 22, 20, 18, 16, 14, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1;
 - a ghost shows the landing position;
 - hold and next previews are available;
 - the game ends when a new piece cannot spawn.
@@ -46,7 +46,7 @@ The game data is deliberately placed in fixed, readable regions:
 | `$0A00-$0ACF` | packed music score (208 bytes) |
 | `$0AD0-$0AEF` | closure call state |
 | `$0B00-$1AFF` | closure table |
-| `$2000-$6CAC` | code |
+| `$2000-$6E74` | code |
 | `$8000-$83BF` | visible screen |
 | `$8400-$87BF` | draw buffer |
 | `$8800-$8BFF` | font |
@@ -102,10 +102,10 @@ Gravity is a frame counter:
   )
 ```
 
-At level 0, `grav` is 48. Every ten lines, `level` rises and `gravity-for`
-returns the next interval. The curve is the NES table, chosen because it is a
-well-understood reference and starts much slower than the original 10-frame
-prototype.
+At level 0, `grav` is 30, about half a second per cell at 60 Hz. Every ten
+lines, `level` rises and `gravity-for` returns the next interval. The curve is
+NES-inspired but starts faster than the original 48-frame table; the original
+10-frame prototype was too fast for comfortable play.
 
 The lock timer is independent of gravity. A grounded piece gets eight frames
 to be moved or rotated; movement resets the timer. This is what makes
@@ -209,12 +209,13 @@ starts, so the title screen is unaffected.
 ## Audio
 
 The game loads a packed three-voice score in `init-music` and starts it with
-`music-play`:
+`music-play`. It is a 16-bar arrangement of Beethoven's public-domain "Ode to
+Joy", about 31 seconds per loop:
 
 - voice 0: melody;
-- voice 1: timer-channel noise percussion;
+- voice 1: the timer channel, silent now that the noise percussion is gone;
 - voice 2: bass;
-- voice 3: short effects.
+- voice 3: a quiet chord tone in the second half, also borrowed by effects.
 
 The sequencer runs from the POKEY timer-2 interrupt at 122.65 Hz. The title,
 game, pause, and game-over loops do **not** call an audio procedure; the
@@ -223,8 +224,9 @@ saves the registers and compiler temporaries it uses, so it is safe to preempt
 the main loop. It uses the timer vector, not the DLI vector, so a DLI can run
 at the same time.
 
-Effects call `music-sfx!` and borrow voice 3 for a few ticks. The old
-per-frame `audio-tick` closure and tone timers are gone.
+Press `M` to turn the score off or back on; the title prompt changes between
+`M MUSIC ON` and `M MUSIC OFF`. Effects call `music-sfx!` and briefly overlay
+voice 3. The old per-frame `audio-tick` closure and tone timers are gone.
 
 ## Title screen and state loops
 
@@ -234,7 +236,7 @@ The title page has:
 - a real diagonal leg on the R;
 - four 2×2 sparkles;
 - a tetromino lineup;
-- `PRESS START` and `MUSIC ON` prompts.
+- `PRESS START` and `M MUSIC ON/OFF` prompts.
 
 The R was originally drawn as a P-shaped block, which made the title read
 "Tetpis". The current wordmark uses a separate 5×7 pattern for each letter;

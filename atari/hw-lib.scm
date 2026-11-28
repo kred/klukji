@@ -416,6 +416,12 @@
    (aset! 35072 43 160)
    (aset! 35072 44 128)
    (aset! 35072 45 168)
+   ;; F, needed by the title's MUSIC OFF prompt.
+   (aset! 35072 49 168)
+   (aset! 35072 50 128)
+   (aset! 35072 51 160)
+   (aset! 35072 52 128)
+   (aset! 35072 53 128)
    (aset! 35072 57 168)
    (aset! 35072 58 128)
    (aset! 35072 59 136)
@@ -1409,6 +1415,7 @@
    (if (= s 10) (return 80))       ; P
    (if (= s 40) (return 82))       ; R
    (if (= s 57) (return 72))       ; H
+   (if (= s 37) (return 77))       ; M
    (if (= s 33) (return 32))       ; Space
    (if (= s 12) (return 155))      ; Return
    (if (= s 28) (return 27))       ; Escape

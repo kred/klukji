@@ -109,7 +109,7 @@ allocates a new heap float for the result. Float programs therefore require
 the Atari OS; the small semantic-test CPU does not have the FP ROM.
 
 When the compiler uses heap features, generated code must end below `$7000`.
-The linker checks this. The current Tetris build ends at `$6CAC` and does not
+The linker checks this. The current Tetris build ends at `$6E74` and does not
 use the heap.
 
 ## Computed addresses: `mem-read` and `mem-write`
@@ -225,8 +225,8 @@ the bank state.
 The generated code starts at `$2000`. The screen, font, display list, bank
 map, and PMG memory live above `$8000`; heap-using programs also reserve
 `$7000-$7FFF`. The linker rejects code that grows into those regions. The
-current game ends at `$6CAC`, leaving 851 bytes before the heap and about
-4.8 KB before `$8000`. Watch this budget when adding features; a few hundred
+current game ends at `$6E74`, leaving 395 bytes before the heap and about
+4.4 KB before `$8000`. Watch this budget when adding features; a few hundred
 bytes per feature adds up quickly.
 
 Part of that headroom comes from the compiler's late passes. Whole-program

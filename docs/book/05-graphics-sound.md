@@ -209,16 +209,14 @@ rest of the program runs:
 (call music-init)
 (song
   (voice 0
-    (inst 10) (vol 12) (decay 3)
-    (a4 s) (c5 s) (e5 s) (a5 s)
-    (loop))
-  (voice 1
-    (inst 8) (vol 8) (decay 1)
-    (c3 e) (r e) (c3 e) (r e)
+    (inst 10) (vol 9) (decay 15)
+    (e4 q) (e4 q) (f4 q) (g4 q)
+    (g4 q) (f4 q) (e4 q) (d4 q)
     (loop))
   (voice 2
-    (inst 10) (vol 10) (decay 0)
-    (a3 q) (e3 q)
+    (inst 10) (vol 7) (decay 15)
+    (c3 h) (g3 h)
+    (g2 h) (d3 h)
     (loop)))
 (call music-play)
 ```
@@ -231,12 +229,13 @@ rest of the program runs:
 - Notes are `c`, `cs`, `d`, ..., `b` plus an octave. Durations are ticks, or
   `s` (16th), `e` (8th), `q` (quarter), `h` (half), `w` (whole).
 
-The sequencer uses POKEY timer 2 at about 122.65 Hz (about 121.5 Hz on PAL)
-and reserves channel 1 for percussion. Melody, bass, and effects use the other
-channels. The note table is tuned for the real 15.7 kHz clock. `music-play`
-installs the timer vector; `music-stop` removes it. The handler saves the
-registers and compiler temporaries, so a long main-loop frame cannot delay a
-note and a DLI can still run.
+The sequencer uses POKEY timer 2 at about 122.65 Hz (about 121.5 Hz on PAL).
+Channel 1 is the timer channel; it is silent in the game now that the old noise
+percussion is gone, but the library still supports click/noise events there.
+Melody, bass, and effects use the other channels. The note table is tuned for
+the real 15.7 kHz clock. `music-play` installs the timer vector; `music-stop`
+removes it. The handler saves the registers and compiler temporaries, so a long
+main-loop frame cannot delay a note and a DLI can still run.
 
 For a short effect while the sequencer is installed, call `music-sfx!`; it
 borrows voice 3 for a few ticks and is ignored when music is not playing:
@@ -247,7 +246,9 @@ borrows voice 3 for a few ticks and is ignored when music is not playing:
 
 The [Library Reference](../reference/library.md) lists the full event set,
 16-bit `music-wide!` bass mode, and the sequencer memory map. The
-[Tetris Guide](../tetris.md) shows the game's actual score.
+[Tetris Guide](../tetris.md) shows the game's actual score: a 16-bar "Ode to
+Joy" arrangement that runs about 31 seconds per loop. Press `M` in the game to
+toggle it.
 
 ### A simple beep
 

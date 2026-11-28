@@ -41,7 +41,7 @@ harnesses.
 The generated code starts at `$2000` and must end below the `$7000` heap when heap features are used (otherwise below `$8000`). The game uses:
 
 ```text
-code:      $2000-$6CAC, 19,629 bytes
+code:      $2000-$6E74, 20,085 bytes
 zero page: 73 / 75 bytes
 ```
 

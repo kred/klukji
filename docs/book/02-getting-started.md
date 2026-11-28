@@ -97,9 +97,11 @@ same program, built from the current source.
 | Hard drop | Fire | `Space` |
 | Hold | — | `H` |
 | Pause | — | `P` |
+| Music on/off | — | `M` |
 | Start/restart | Fire | `Space` / `Return` |
 
-The title screen starts music. Press fire or Space/Return to begin.
+The title screen starts a 31-second classical score. Press `M` to turn it off
+or back on, then fire or Space/Return to begin.
 
 ## A five-minute source tour
 
@@ -108,12 +110,12 @@ first section defines globals:
 
 ```scheme
 (define px 4) (define py 0) (define pt 0) (define prot 0)
-(define tick 0) (define grav 48)
+(define tick 0) (define grav 30)
 (define score 0) (define lines 0) (define level 0) (define highscore 0)
 ```
 
 `px`, `py`, `pt`, and `prot` are the current piece: x, y, type, and rotation.
-`grav` is the gravity interval in frames. The game starts at 48 frames per cell.
+`grav` is the gravity interval in frames. The game starts at 30 frames per cell.
 
 Later you will find procedures such as `(define (spawn-piece) ...)`,
 `(define (draw-board) ...)`, and `(define (game-loop) ...)`. The entry point is
@@ -131,14 +133,14 @@ trampoline jumps over the procedure bodies to these executable top-level forms.
 
 ## Make a tiny change
 
-Change the level-0 gravity from 48 to 24. The global initializer is
-overwritten by `start-game`/`reset-game`, so edit the final `(return 48)` in
+Change the level-0 gravity from 30 to 15. The global initializer is
+overwritten by `start-game`/`reset-game`, so edit the final `(return 30)` in
 `gravity-for` (or the `(call gravity-for 0)` assignment in those procedures):
 
 ```scheme
 (define (gravity-for lvl)
   ...
-  (return 24))
+  (return 15))
 ```
 
 Rebuild and run:
@@ -204,7 +206,7 @@ OS ROM is enough.
 **The game is too fast or too slow** — the emulator's TV mode matters. The
 probes launch atari800 without forcing PAL or NTSC, so they use the local
 configuration; set the TV mode explicitly when timing or colors matter.
-Gravity is measured in frames, so 48 frames is about 0.96 s at 50 Hz and 0.8 s
+Gravity is measured in frames, so 30 frames is about 0.6 s at 50 Hz and 0.5 s
 at 60 Hz.
 
 ## What you learned
@@ -217,8 +219,7 @@ at 60 Hz.
 ## Try it
 
 1. Change `grav` to 12 and observe the difference.
-2. Change the title screen text `MUSIC ON` to `MUSIC OFF` by editing the
-   `draw-char` calls in `draw-title` (look up the codes in the Library
-   Reference).
-3. Run `make test` and read the last lines. You have just executed 47 small
-   6502 programs without an Atari.
+2. Change the title prompt from `M MUSIC ON` to different letters by editing
+   `draw-music-prompt` (look up the codes in the Library Reference).
+3. Run `make test` and read the last lines. You have just executed 50 small
+   6502 cases without an Atari.

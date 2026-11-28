@@ -50,24 +50,28 @@ CASES = {
 ''', [30, 2, 0, 0, 0]),
  "gravity-curve": ('''
  (label START)
+ ;; A fresh game must use the faster level-0 interval.
+ (call init-system)
+ (call start-game)
+ (set! t0 grav)
  (poke 53760 (call gravity-for 0))
  (poke 53761 (call gravity-for 1))
  (poke 53762 (call gravity-for 2))
  (poke 53763 (call gravity-for 5))
  (poke 53764 (call gravity-for 9))
  (poke 53765 (call gravity-for 10))
- (poke 53766 (call gravity-for 16))
- (poke 53767 (call gravity-for 19))
+ (poke 53766 (call gravity-for 19))
+ (poke 53767 t0)
  (label DONE) (goto DONE))
-''', [48, 43, 38, 23, 6, 5, 3, 2]),
+''', [30, 28, 26, 20, 12, 10, 1, 30]),
  "gravity-frames": ('''
  (label START)
  (call init-shapes)
  (call clear-board)
  (set! pt 0) (set! px 4) (set! py 0) (set! prot 0)
- (set! grav 48) (set! tick 0) (set! locktimer 0)
+ (set! grav 30) (set! tick 0) (set! locktimer 0)
  (set! t0 0)
- (while (< t0 47) (call update-gravity) (set! t0 (1+ t0)))
+ (while (< t0 29) (call update-gravity) (set! t0 (1+ t0)))
  (poke 53760 py)
  (call update-gravity)
  (poke 53761 py)
@@ -93,7 +97,7 @@ CASES = {
  (poke 53763 score)
  (poke 53764 (abyte 2048 190))
  (label DONE) (goto DONE))
-''', [10, 1, 43, 10, 0]),
+''', [10, 1, 28, 10, 0]),
  "soft-drop-hold": ('''
  (label START)
  (call init-shapes)
@@ -467,8 +471,9 @@ CASES = {
  (poke 53763 t3)
  (poke 53764 t4)
  (poke 53765 t5)
+ (poke 53766 (abyte 2416 9))
  (label DONE) (goto DONE))
-''', [1, 10, 7, 0, 129, 1, 0, 0]),
+''', [1, 10, 13, 0, 129, 1, 183, 0]),
  "tone-sfx": ('''
  (label START)
  (call music-init)
@@ -572,10 +577,27 @@ CASES = {
  (when (not (= (peek 33283) 3)) (set! t0 (1+ t0)))
  (when (not (= (peek 33503) 48)) (set! t0 (1+ t0)))
  (when (not (= (peek 33513) 52)) (set! t0 (1+ t0)))
- (when (not (= (peek 33584) 45)) (set! t0 (1+ t0)))
- (when (not (= (peek 33591) 46)) (set! t0 (1+ t0)))
+ (when (not (= (peek 33583) 45)) (set! t0 (1+ t0)))
+ (when (not (= (peek 33585) 45)) (set! t0 (1+ t0)))
+ (when (not (= (peek 33592) 46)) (set! t0 (1+ t0)))
  ;; Music is running on the title page.
  (when (not (= (peek 2416) 1)) (set! t0 (1+ t0)))
+ ;; M toggles the score off; the title repaint then shows MUSIC OFF.
+ (set! key 77) (call check-keys)
+ (when (not (= (peek 2416) 0)) (set! t0 (1+ t0)))
+ (call draw-music-prompt)
+ (when (not (= (peek 33592) 38)) (set! t0 (1+ t0)))
+ (when (not (= (peek 33593) 38)) (set! t0 (1+ t0)))
+ ;; The font's F glyph must exist, or OFF would render as blanks.
+ (when (not (= (peek 35121) 168)) (set! t0 (1+ t0)))
+ (when (not (= (peek 35123) 160)) (set! t0 (1+ t0)))
+ (when (not (= (peek 35125) 128)) (set! t0 (1+ t0)))
+ ;; Release and press again: the edge latch must allow music back on.
+ (set! key 0) (call check-keys)
+ (set! key 77) (call check-keys)
+ (when (not (= (peek 2416) 1)) (set! t0 (1+ t0)))
+ (call draw-music-prompt)
+ (when (not (= (peek 33592) 46)) (set! t0 (1+ t0)))
  (call music-stop)
  (poke 53760 t0)
  (label DONE) (goto DONE))

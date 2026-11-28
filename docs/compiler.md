@@ -239,10 +239,10 @@ untouched.
 
 At the optimizer milestone: 508 branches relaxed, 29 jump-to-return
 rewrites, 22 tail calls, 231 peepholes, and 21 dead instructions, saving 2,037
-bytes after dead procedure elimination. The current feature build reports 789
-branches relaxed, 34 jumps threaded, 1 jump removed, 23 tail calls, 76
-jump-to-return rewrites, 348 peepholes, and 28 dead instructions, saving 3,178
-bytes (22,807 -> 19,629). The optimizer does not use liveness analysis or
+bytes after dead procedure elimination. The current feature build reports 825
+branches relaxed, 37 jumps threaded, 1 jump removed, 24 tail calls, 78
+jump-to-return rewrites, 349 peepholes, and 29 dead instructions, saving 3,294
+bytes (23,379 -> 20,085). The optimizer does not use liveness analysis or
 reorder basic blocks; patterns that need either (for example
 `LDA; CLC; ADC #1; STA` → `INC`) are deliberately left alone. See
 [Optimization](optimization.md) for the research background and the remaining
@@ -457,7 +457,7 @@ body is never accidentally executed.
 
 - `compiler-tests.scm` checks emitted bytes, fixups, validation, and codegen
   shapes.
-- `run_semantic_tests.py` executes 47 programs with a 6502 interpreter.
+- `run_semantic_tests.py` executes 50 cases with a 6502 interpreter.
   Float tests run under atari800 instead, because they need the OS FP ROM.
 - `run_game_tests.py`/`run_hw_tests.py` exercise the generated code on
   atari800.

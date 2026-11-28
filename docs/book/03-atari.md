@@ -99,15 +99,17 @@ and volume. In this project, a pure tone uses:
 POKEY also scans the keyboard and provides the `RANDOM` register used by the
 game's seven-bag shuffle.
 
-The game uses an interrupt-driven sequencer:
+The game uses an interrupt-driven sequencer playing a 16-bar arrangement of
+"Ode to Joy" (about 31 seconds per loop):
 
 - API channel 0: melody;
-- API channel 1: POKEY timer 2 and noise percussion;
+- API channel 1: POKEY timer 2, now silent because the noise percussion is gone;
 - API channel 2: bass;
-- API channel 3: short effects.
+- API channel 3: a quiet chord tone in the second half, also used by effects.
 
 The timer runs at 122.65 Hz and advances the score independently of the game
-loop. A long frame or a pause screen therefore does not disturb the music.
+loop. A long frame or a pause screen therefore does not disturb the music. The
+`M` key toggles the score on and off.
 
 ## The memory map
 
@@ -176,8 +178,9 @@ frames — vertical blank — it is safe to change certain display registers.
 `wait-vblank` polls the VCOUNT register until it reaches zero; `present!` calls
 it. The game loop ends with `present!`, so game logic runs once per frame.
 
-This is also why gravity and timers are measured in frames. At 50 Hz, 48
-frames is about 0.96 seconds; at 60 Hz it is about 0.8 seconds.
+This is also why gravity and timers are measured in frames. At 50 Hz, the
+level-0 gravity of 30 frames is about 0.6 seconds; at 60 Hz it is about 0.5
+seconds.
 
 ## Players and missiles
 

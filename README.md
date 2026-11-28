@@ -10,8 +10,8 @@ Klukji is a self-contained 8-bit development stack:
   deliberately readable subset and emits ordinary Atari executable files.
 - **A real optimizing back end**: whole-program dead procedure elimination,
   branch relaxation, jump threading, tail calls, and safe instruction-level
-  peepholes. The current feature build is 22,807 bytes before the second pass
-  and 19,629 bytes after it, a saving of 3,178 bytes (13.9%). An earlier
+  peepholes. The current feature build is 23,379 bytes before the second pass
+  and 20,085 bytes after it, a saving of 3,294 bytes (14.1%). An earlier
   optimizer milestone cut a smaller build from 19,503 to 14,217 bytes.
 - **A practical teaching language**: byte and 16-bit word arithmetic, lists,
   strings, vectors, characters, Atari OS floats, user macros, non-tail
@@ -21,7 +21,7 @@ Klukji is a self-contained 8-bit development stack:
   joystick input, an interrupt-driven four-track POKEY sequencer with 16-bit
   paired voices, player/missile graphics, and bank-switched memory.
 - **A complete example game**: a seven-piece Tetris with a title screen,
-  ghost piece, hold/next previews, NES-style gravity, multi-channel music, sound effects,
+  ghost piece, hold/next previews, NES-inspired gravity, a 31-second classical score, sound effects,
   a black playfield well driven by PMG sprites, and an automated emulator
   test suite.
 - **A book and a reference manual** that explain the machine, the language,
@@ -102,11 +102,15 @@ its SHA-256 is recorded in [`dist/SHA256SUMS`](dist/SHA256SUMS).
 | Hard drop | Fire | `Space` |
 | Hold piece | — | `H` |
 | Pause | — | `P` |
+| Music on/off | — | `M` |
 | Start / restart | Fire | `Space` or `Return` |
 
-The game starts on a title screen. Music runs from a POKEY timer interrupt
-and keeps playing while the game loop, pause screen, or title animation runs.
-Short effects temporarily use the fourth voice.
+The game starts on a title screen. The score is a 16-bar, three-voice
+arrangement of Beethoven's "Ode to Joy" (about 31 seconds per loop). It runs
+from a POKEY timer interrupt and keeps playing while the game loop, pause
+screen, or title animation runs. Press `M` on the title, during play, or on the
+game-over screen to turn it off or back on; the title prompt shows the current
+state. Short effects temporarily overlay the harmony voice.
 
 ## Documentation
 
@@ -162,7 +166,7 @@ mutation suite:             9/10 killed (90%)
 
 The emulator suites require `atari800` on `PATH`; the compiler and semantic
 suites do not. Float tests run under atari800 because they call the Atari OS
-floating-point ROM. The current game build is code `$2000-$6CAC` (19,629
+floating-point ROM. The current game build is code `$2000-$6E74` (20,085
 bytes) with 73 of 75 zero-page bytes used.
 
 ## Scope and limits

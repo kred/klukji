@@ -104,7 +104,7 @@ atari800 monitor to inspect the write-only scroll registers.
 
 ## The 6502 interpreter
 
-`run_semantic_tests.py` compiles 47 programs and runs them with `emu6502.py`, a
+`run_semantic_tests.py` compiles 50 executable cases and runs them with `emu6502.py`, a
 small 6502 interpreter. This catches semantic errors that byte-level tests
 cannot: wrong branch conditions, bad stack order, incorrect indexed addressing,
 re-entrancy frame loss, and so on.
@@ -171,7 +171,8 @@ atari800 -xl -nobasic -nosound -pokeyrec -pokeyrec-file run.dat \
 The file is a sequence of 9-byte records (`$D200-$D208`, including `AUDCTL`);
 the last record is usually the probe result. This is how the game/hardware
 probes read results without a serial port. The music probes examine the whole
-stream to verify notes, volumes, the timer divisor, and 16-bit paired bass.
+stream to verify notes, volumes, the timer divisor, 16-bit paired bass, and
+that the game score leaves the timer channel silent.
 
 ## Common testing pitfalls
 

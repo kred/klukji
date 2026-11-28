@@ -8,7 +8,7 @@ and design reference. The [book](book/10-tetris.md) has the gentler version.
 
 - 10×20 playfield; seven tetrominoes; four rotations each.
 - Randomized seven-bag; every piece appears once per bag.
-- Gravity follows the NES curve (48 frames/cell at level 0).
+- Gravity uses a faster NES-inspired curve (30 frames/cell at level 0).
 - Level rises every ten cleared lines.
 - Ghost landing preview, hold, next preview, score, lines, level, high score.
 - Game over when a new piece cannot spawn.
@@ -23,6 +23,7 @@ and design reference. The [book](book/10-tetris.md) has the gentler version.
 | Hard drop | Fire | Space |
 | Hold | — | H |
 | Pause | — | P |
+| Music on/off | — | M |
 | Start/restart | Fire | Space/Return |
 
 ## Memory map
@@ -42,15 +43,15 @@ and design reference. The [book](book/10-tetris.md) has the gentler version.
 | `$0A00-$0ACF` | packed music score (208 bytes) |
 | `$0AD0-$0AEF` | closure call state |
 | `$0B00-$1AFF` | closure table |
-| `$2000-$6CAC` | code |
+| `$2000-$6E74` | code |
 | `$8000-$83BF` | screen |
 | `$8400-$87BF` | draw buffer |
 | `$8800-$8BFF` | font |
 | `$8C00-$8CFF` | display-list area (32 bytes used, 255 max) |
 | `$9000-$97FF` | PMG |
 
-The generated code is 19,629 bytes (`$2000-$6CAC`); the `.xex` file is
-19,641 bytes including its load header. The game uses 73 of 75 user zero-page
+The generated code is 20,085 bytes (`$2000-$6E74`); the `.xex` file is
+20,097 bytes including its load header. The game uses 73 of 75 user zero-page
 bytes (`$84-$CC`; two free). The compiler's whole-program dead procedure elimination drops unused
 hardware-library routines, and its second pass relaxes long branches and
 applies local peepholes. The game source itself is unchanged by those passes.
@@ -133,21 +134,26 @@ checks `[0,6,1]`.
 `gravity-for` returns frames per cell:
 
 ```text
-level 0: 48
-1: 43
-2: 38
-3: 33
-4: 28
-5: 23
+level 0: 30
+1: 28
+2: 26
+3: 24
+4: 22
+5: 20
 6: 18
-7: 13
-8: 8
-9: 6
-10-12: 5
-13-15: 4
-16-18: 3
-19-28: 2
-29+: 1
+7: 16
+8: 14
+9: 12
+10: 10
+11: 9
+12: 8
+13: 7
+14: 6
+15: 5
+16: 4
+17: 3
+18: 2
+19+: 1
 ```
 
 `level = lines / 10`. The game starts at level 0. After a clear, `lock-piece`
@@ -234,12 +240,14 @@ PMG mask is therefore invisible on the title page.
 ## Audio
 
 The game no longer advances music from the main loop. `init-music` loads a
-packed three-voice score into `$0A00`:
+packed three-voice score into `$0A00`: a 16-bar arrangement of Beethoven's
+public-domain "Ode to Joy" (about 31 seconds per loop).
 
 - voice 0: melody;
-- voice 1: timer-channel noise percussion;
+- voice 1: the POKEY timer channel, silent now that the old noise percussion
+  is gone;
 - voice 2: bass;
-- voice 3: reserved for short effects.
+- voice 3: a quiet chord tone in the second half, also used by short effects.
 
 `init-title` calls `music-play`, which installs the POKEY timer-2 vector at
 `$0212` and enables a 122.65 Hz tick. The timer keeps the score running while
@@ -248,8 +256,10 @@ saves A/X/Y and the compiler temporaries, so it can preempt any mainline
 procedure safely. It uses the timer vector rather than the DLI vector, so a
 DLI can coexist with music.
 
-Effects use `music-sfx!` while music is playing and steal voice 3 for a few
-ticks:
+`M` toggles the score on and off from the title, play, pause, or game-over
+screen. The title prompt repaints as `M MUSIC ON` / `M MUSIC OFF`.
+
+Effects use `music-sfx!` while music is playing and briefly overlay voice 3:
 
 ```scheme
 (define (sfx-rotate) (call music-sfx! 89 2 10 8))
@@ -265,10 +275,10 @@ line-clear or title animation.
 ## Title screen
 
 `draw-title` clears the screen, draws a segmented frame, a 5×7 brick wordmark
-(`TETRIS`), four sparkles, a tetromino lineup, and the `PRESS START`/`MUSIC ON`
-prompts. The wordmark uses separate 5×7 patterns for T/E/T/R/I/S; the R has a
-real diagonal leg. The `title-layout` probe checks the letter starts, the R's
-leg cells, and the sparkles.
+(`TETRIS`), four sparkles, a tetromino lineup, and the `PRESS START` /
+`M MUSIC ON` prompts. The wordmark uses separate 5×7 patterns for
+T/E/T/R/I/S; the R has a real diagonal leg. The `title-layout` probe checks
+the letter starts, the R's leg cells, and the sparkles.
 
 ## State loops
 
@@ -301,7 +311,8 @@ The game/probe suites cover:
 - score/line saturation at the 8-bit cap;
 - PMG well alignment and priority;
 - title layout/R leg/sparkles;
-- sequencer/effect state, pitch/transpose, and the packed score.
+- sequencer/effect state, pitch/transpose, the 183-byte packed score, and the
+  `M` music toggle with its title-prompt repaint.
 
 Run:
 

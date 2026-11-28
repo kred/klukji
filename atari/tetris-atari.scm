@@ -5,7 +5,7 @@
 (
  ;; Board state.
  (define px 4) (define py 0) (define pt 0) (define prot 0)
- (define tick 0) (define grav 48)
+ (define tick 0) (define grav 30)
  (define score 0) (define lines 0) (define level 0) (define highscore 0)
  (define gameover 0) (define bagidx 0)
  (define hold-type 255) (define hold-used 0)
@@ -114,34 +114,58 @@
      (set! si (1- si))))
 
  ;; Music: an interrupt-driven POKEY score.  Voice 0 is the melody,
- ;; voice 1 is the timer-channel noise percussion, voice 2 is the bass,
- ;; and voice 3 is reserved for sound effects.  The timer IRQ keeps the
- ;; score running while the game loop, pause screen, or title logic runs.
+ ;; voice 2 is the bass, and voice 3 holds a quiet chord tone in the
+ ;; second half; short effects briefly overlay voice 3.  Voice 1 is the
+ ;; timer channel, so it stays silent now that the old noise percussion
+ ;; is gone.  The tune is the public-domain "Ode to Joy" theme: 16 bars,
+ ;; about 31 seconds per loop, with a soft pure-tone palette.
+ ;; The timer IRQ keeps the score running while the game loop, pause
+ ;; screen, or title logic runs.
  (define (init-music)
    (call music-init)
    (song
      (voice 0
-       (inst 10) (vol 12) (decay 3)
-       (a4 s) (c5 s) (e5 s) (a5 s)
-       (g5 s) (e5 s) (c5 s) (e5 s)
-       (f4 s) (a4 s) (c5 s) (f5 s)
-       (e5 s) (c5 s) (a4 s) (c5 s)
-       (d4 s) (f4 s) (a4 s) (d5 s)
-       (c5 s) (a4 s) (f4 s) (a4 s)
-       (e4 s) (g4 s) (b4 s) (e5 s)
-       (d5 s) (b4 s) (g4 s) (b4 s)
-       (loop))
-     (voice 1
-       (inst 8) (vol 10) (decay 1)
-       (c3 e) (r e) (c3 e) (r e)
-       (c3 e) (r e) (c3 e) (r e)
-       (c3 e) (r e) (c3 e) (r e)
-       (c3 e) (r e) (c3 e) (r e)
+       (inst 10) (vol 9) (decay 15)
+       ;; First strain.
+       (e4 q) (e4 q) (f4 q) (g4 q)
+       (g4 q) (f4 q) (e4 q) (d4 q)
+       (c4 q) (c4 q) (d4 q) (e4 q)
+       (e4 90) (d4 e) (d4 h)
+       ;; Second strain.
+       (e4 q) (e4 q) (f4 q) (g4 q)
+       (g4 q) (f4 q) (e4 q) (d4 q)
+       (c4 q) (c4 q) (d4 q) (e4 q)
+       (d4 90) (c4 e) (c4 h)
        (loop))
      (voice 2
-       (inst 10) (vol 10) (decay 0)
-       (a3 q) (a3 q) (e3 q) (e3 q)
-       (f3 q) (f3 q) (e3 q) (e3 q)
+       (inst 10) (vol 7) (decay 15)
+       ;; Root/fifth halves, one bar per pair.
+       (c3 h) (g3 h)
+       (g2 h) (d3 h)
+       (a2 h) (e3 h)
+       (g2 h) (d3 h)
+       (c3 h) (g3 h)
+       (g2 h) (d3 h)
+       (a2 h) (e3 h)
+       (c3 h) (g3 h)
+       ;; Repeat the eight-bar strain.
+       (c3 h) (g3 h)
+       (g2 h) (d3 h)
+       (a2 h) (e3 h)
+       (g2 h) (d3 h)
+       (c3 h) (g3 h)
+       (g2 h) (d3 h)
+       (a2 h) (e3 h)
+       (c3 h) (g3 h)
+       (loop))
+     (voice 3
+       (inst 10) (vol 4) (decay 0)
+       ;; Stay silent for the first strain, then hold a chord tone in
+       ;; the repeat so the second half opens up without getting busy.
+       (r w) (r w) (r w) (r w)
+       (r w) (r w) (r w) (r w)
+       (c4 w) (b3 w) (a3 w) (g3 w)
+       (c4 w) (b3 w) (a3 w) (c4 w)
        (loop))))
 
  ;; One-shot effects steal voice 3 briefly; the sequencer resumes the
@@ -323,25 +347,30 @@
    (if (= n 4) (return 80))
    (return 0))
 
- ;; NES-style gravity: frames per cell at ~60 Hz, indexed by level.
- ;; Level 0 is 48 frames/cell (0.8 s) and the level rises every 10 lines.
- ;; Values follow NES Tetris through level 29, then bottom out at 1.
+ ;; Faster NES-inspired gravity: frames per cell at ~60 Hz, indexed by
+ ;; level.  Level 0 is 30 frames/cell (0.5 s); the level rises every ten
+ ;; lines and the table bottoms out at one frame/cell from level 19.
  (define (gravity-for lvl)
-   (if (> lvl 28) (return 1))
-   (if (> lvl 18) (return 2))
-   (if (> lvl 15) (return 3))
-   (if (> lvl 12) (return 4))
-   (if (> lvl 9) (return 5))
-   (if (> lvl 8) (return 6))
-   (if (> lvl 7) (return 8))
-   (if (> lvl 6) (return 13))
+   (if (> lvl 18) (return 1))
+   (if (> lvl 17) (return 2))
+   (if (> lvl 16) (return 3))
+   (if (> lvl 15) (return 4))
+   (if (> lvl 14) (return 5))
+   (if (> lvl 13) (return 6))
+   (if (> lvl 12) (return 7))
+   (if (> lvl 11) (return 8))
+   (if (> lvl 10) (return 9))
+   (if (> lvl 9) (return 10))
+   (if (> lvl 8) (return 12))
+   (if (> lvl 7) (return 14))
+   (if (> lvl 6) (return 16))
    (if (> lvl 5) (return 18))
-   (if (> lvl 4) (return 23))
-   (if (> lvl 3) (return 28))
-   (if (> lvl 2) (return 33))
-   (if (> lvl 1) (return 38))
-   (if (> lvl 0) (return 43))
-   (return 48))
+   (if (> lvl 4) (return 20))
+   (if (> lvl 3) (return 22))
+   (if (> lvl 2) (return 24))
+   (if (> lvl 1) (return 26))
+   (if (> lvl 0) (return 28))
+   (return 30))
 
  (define (row-full? row)
    (set! si 0)
@@ -583,8 +612,18 @@
      (set! tick 0)
      (set! locktimer 0)))
 
+ ;; M toggles the score on and off.  The title screen also repaints its
+ ;; prompt; during play the shortcut is silent and leaves the HUD alone.
+ (define (toggle-music)
+   (if (zero? (call music-playing?))
+       (call music-play)
+       (call music-stop)))
+
  ;; Pause/last-key/repaint/soft-drop state lives at $08DE-$08E1 (free RAM).
  (define (check-keys)
+   (when (and (= key 77)
+              (not (= key (peek 2271))))
+     (call toggle-music))
    (when (and (or (= key 80) (= key 112))
               (not (= key (peek 2271))))
      (if (zero? (peek 2270))
@@ -691,6 +730,21 @@
    (screen! 12 17 48) (screen! 12 18 33) (screen! 12 19 53)
    (screen! 12 20 51) (screen! 12 21 37))
 
+ ;; Title prompt doubles as the music-toggle hint: "M MUSIC ON/OFF".
+ (define (draw-music-prompt)
+   (call fill-rect! 15 20 12 1 0)
+   (call draw-char 15 20 45)       ; M
+   (call draw-char 17 20 45)       ; M
+   (call draw-char 18 20 53)       ; U
+   (call draw-char 19 20 51)       ; S
+   (call draw-char 20 20 41)       ; I
+   (call draw-char 21 20 35)       ; C
+   (call draw-char 23 20 47)       ; O
+   (if (zero? (call music-playing?))
+       (begin (call draw-char 24 20 38) ; F
+              (call draw-char 25 20 38)) ; F
+       (call draw-char 24 20 46)))      ; N
+
  ;; Title page: 5x7 brick wordmark, tetromino art, sparkles, start prompt.
  (define (draw-title)
    (call clear-screen!)
@@ -774,18 +828,21 @@
    (call draw-char 21 18 51) (call draw-char 22 18 52)
    (call draw-char 23 18 33) (call draw-char 24 18 50)
    (call draw-char 25 18 52)
-   (call draw-char 16 20 45) (call draw-char 17 20 53)
-   (call draw-char 18 20 51) (call draw-char 19 20 41)
-   (call draw-char 20 20 35) (call draw-char 21 20 0)
-   (call draw-char 22 20 47) (call draw-char 23 20 46))
+   (call draw-music-prompt))
 
  (define (title-input)
    (set! joy (call read-joystick))
    (set! fire (call joystick-fire?))
    (set! key (call read-key))
+   (when (and (= key 77)
+              (not (= key (peek 2271))))
+     (call toggle-music)
+     (call draw-music-prompt))
    (when (and (= fire 1) (= lastfire 0)) (return 1))
    (when (or (= key 32) (= key 155)) (return 1))
    (set! lastfire fire)
+   ;; Clear the edge latch on release so a later press toggles again.
+   (poke 2271 key)
    (return 0))
 
  (define (init-system)
@@ -794,13 +851,15 @@
    (call init-shapes))
 
  (define (init-title)
+   ;; Start the score before drawing so the title prompt reports the
+   ;; actual state instead of flashing MUSIC OFF for one frame.
+   (call music-play)
    (call draw-title)
    (set! joy (call read-joystick))
    (set! lastj joy)
    (set! fire (call joystick-fire?))
    (set! lastfire fire)
-   (poke 2270 0) (poke 2271 0) (poke 2272 0)
-   (call music-play))
+   (poke 2270 0) (poke 2271 0) (poke 2272 0))
 
  (define (start-game)
    (set! score 0) (set! lines 0) (set! level 0)
@@ -861,6 +920,9 @@
  (define (over-wait)
    (set! fire (call joystick-fire?))
    (set! key (call read-key))
+   (when (and (= key 77)
+              (not (= key (peek 2271))))
+     (call toggle-music))
    ;; Space/Return restart on a new key edge, so a key held through the
    ;; final drop does not skip the GAME OVER screen.
    (when (and (or (= key 32) (= key 155))

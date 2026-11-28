@@ -315,6 +315,7 @@ game and title:
 | 35 | C |
 | 36 | D |
 | 37 | E |
+| 38 | F |
 | 39 | G |
 | 40 | H |
 | 41 | I |
@@ -331,8 +332,8 @@ game and title:
 | 56 | X |
 
 The HUD labels use the letter codes above (`SCORE`, `LINES`, `LEVEL`, `HI`,
-`NEXT`, `HOLD`). The title uses `PRESS START` and `MUSIC ON`. Unlisted codes
-are blank unless a program installs its own glyphs.
+`NEXT`, `HOLD`). The title uses `PRESS START` and `M MUSIC ON/OFF`.
+Unlisted codes are blank unless a program installs its own glyphs.
 
 The palette roles are PF0 coral (frame/landed), PF1 cyan (HUD/ghost/bevels),
 PF2 green (falling), COLBK navy. The exact color bytes are in the
@@ -418,7 +419,8 @@ interrupt-driven four-track sequencer. The sequencer owns **timer 2**:
 `AUDF2=$7F`, `AUDCTL` bit 0 selects the nominal 15 kHz clock, giving one tick
 every 8.15 ms (122.65 Hz; about 121.5 Hz on PAL). API channel 1 (POKEY channel
 2) is therefore the percussion voice and must not be retuned while the
-sequencer is running.
+sequencer is running. The game's score leaves it silent; its bass is on voice 2
+and its quiet harmony is on voice 3.
 
 ### `(sound-init)`
 
@@ -470,16 +472,14 @@ Silence one voice or all voices. `silence!` calls `sound-init`.
 (call music-init)
 (song
   (voice 0
-    (inst 10) (vol 12) (decay 3)
-    (a4 s) (c5 s) (e5 s) (a5 s)
-    (loop))
-  (voice 1
-    (inst 8) (vol 10) (decay 1)
-    (c3 e) (r e) (c3 e) (r e)
+    (inst 10) (vol 9) (decay 15)
+    (e4 q) (e4 q) (f4 q) (g4 q)
+    (g4 q) (f4 q) (e4 q) (d4 q)
     (loop))
   (voice 2
-    (inst 10) (vol 10) (decay 0)
-    (a3 q) (e3 q)
+    (inst 10) (vol 7) (decay 15)
+    (c3 h) (g3 h)
+    (g2 h) (d3 h)
     (loop)))
 (call music-play)
 ```
@@ -515,13 +515,15 @@ silences.
 
 Voices 0, 1, 2, and 3 map to channels 0, 1, 2, and 3. Voice 1 is the timer
 channel, so it is a percussion/noise voice: note events only change its volume
-and distortion, never `AUDF2`. Voice 3 is the effect overlay.
+and distortion, never `AUDF2`. The game leaves voice 1 silent, uses voice 2 for
+bass, and uses voice 3 for a quiet harmony that effects temporarily replace.
 
 ### Song notation
 
 `song` is a compile-time macro. It packs all voices into the single 208-byte
-score page and expands to `music-load` plus one `music-start` per voice. An
-overlong score is a compile error. Events:
+score page and expands to `music-load` plus one `music-start` per voice. The
+game's "Ode to Joy" arrangement is 183 bytes and lasts about 31 seconds per
+loop. An overlong score is a compile error. Events:
 
 | Event | Meaning |
 |---|---|
@@ -591,7 +593,7 @@ animation, or pause loop cannot delay a note; only a long `SEI` section can.
 - `(read-skstat)` returns SKSTAT (`$D20F`).
 - `(any-key?)` returns 1 while SKSTAT bit 2 is clear.
 - `(decode-scan s)` decodes the 6-bit scan code to ATASCII for the game keys:
-  A/D/W/S/P/R/H, Space, Return, Escape. Other keys return 0.
+  A/D/W/S/P/R/H/M, Space, Return, Escape. Other keys return 0.
 - `(read-key)` returns the decoded key while held, or 0 when none. It shares
   the repeat state at `$08DA-$08DC` with `key-repeat?`.
 - `(key-repeat?)` returns 1 on the initial press and at repeat intervals, 0
@@ -619,7 +621,7 @@ Tetris source or the book.
   coordinates.
 - `init-video` and the drawing helpers use `$8000`; a custom list can point
   LMS at another page with `dl-screen!`/`dl-screen-at!`.
-- The current code ends at `$6CAC`, 851 bytes below the `$7000` heap; `$8000`
+- The current code ends at `$6E74`, 395 bytes below the `$7000` heap; `$8000`
   is the hard screen boundary.
 - Zero page usage is reported by the compiler; the game uses 73 of 75 user bytes (`$84-$CC`).
 
