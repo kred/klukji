@@ -300,7 +300,8 @@ produce word values in word context.  Native lowerings of the main
 compiler's relative, absolute, and low/high-byte fixup passes run both resident
 and from bank-2 overlays, resolving sample addresses and displacements.
 A symbol-id lowering of the optimizer's branch-inversion pass also runs
-resident and from bank 2.  It is the first real `atari/compiler.scm` algorithm to execute in the
+resident and from bank 2.  The compiler's `fixup-position-map` named let is
+lowered to a native loop and runs resident and from bank 2.  It is the first real `atari/compiler.scm` algorithm to execute in the
 native toolchain; general closure/`let*`/`case` lowering is still missing.
 
 The remaining gap is the full main compiler.  Its 5,409-line source uses

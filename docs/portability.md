@@ -206,6 +206,21 @@ This is a compiler-internal symbol representation, not yet a general
 first-class symbol runtime.  It removes the quoted-symbol syntax from this
 pass without changing its dispatch logic.
 
+## Named-let closure elimination
+
+`selfhost/lower-named-let.py` extracts the optimizer helper
+`fixup-position-map` from `atari/compiler.scm` and rewrites its tail-recursive
+named `let` as a native loop with word globals.  The helper reverses
+`(label . position)` pairs and runs resident and from bank 2:
+
+```sh
+make -C selfhost test-named-let
+# named-let: fixup-position-map reversed pairs, resident and bank 2
+```
+
+This removes the local recursive closure for this shape.  General first-class
+closures and arbitrary captured lambdas are still missing.
+
 ## Remaining work
 
 The full main compiler is not native yet.  The overlay ABI and the first

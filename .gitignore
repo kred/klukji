@@ -39,3 +39,7 @@ selfhost/.invert-native.scm
 selfhost/.invert-native.map
 selfhost/.invert-native.xex
 selfhost/.invert-native-part.xex
+selfhost/.named-let-native.scm
+selfhost/.named-let-build.scm
+selfhost/.named-let.xex
+selfhost/.named-let-part.xex

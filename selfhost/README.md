@@ -214,6 +214,21 @@ The DOS-built XEX matches the Python build byte-for-byte and inverts
 `BPL..BEQ` to `BMI,BPL,BVS,BVC,BCS,BCC,BEQ,BNE`, with `NOP` setting the error
 flag.
 
+## Named-let lowering
+
+`lower-named-let.py` extracts the optimizer's `fixup-position-map` from
+`atari/compiler.scm` and turns its tail-recursive named `let` into a native
+loop with word globals.  The result reverses `(label . position)` pairs:
+
+```sh
+make -C selfhost test-named-let
+# named-let: fixup-position-map reversed pairs, resident and bank 2
+```
+
+The DOS-built XEX matches the Python build byte-for-byte.  This is closure
+elimination for the named-let form used throughout the compiler, not general
+first-class closures.
+
 ## Native `case`
 
 The bootstrap now compiles byte `case` with single or multiple datums and an
