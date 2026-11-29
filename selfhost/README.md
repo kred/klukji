@@ -128,19 +128,21 @@ run through Atari800 under DOS 2.5.
 
 ## First procedure partitioner
 
-`partition.py` reads bcomp's procedure map, moves a straight-line leaf
-procedure into bank 2, installs resident descriptor/trampoline/return stubs,
-and adds a loader that copies the overlay image from `$B000` to `$4000`:
+`partition.py` reads bcomp's procedure map, moves one or more procedures into
+a contiguous bank-2 overlay, relocates internal JSR/JMP targets, installs
+resident descriptor/trampoline/return stubs, and adds a loader that copies
+the overlay image from `$B000` to `$4000`:
 
 ```sh
 make -C selfhost test-partition
-# partitioned plus1: 14 bytes at $203D -> $4000
-# partition: plus1 ran from bank 2 and returned 42
+# partitioned inc, twice-in (43 overlay bytes at $4000)
+# partition: inc/twice-inc ran from bank 2 and returned 42
 ```
 
-It currently handles one leaf procedure and rejects branches/calls.  Procedure
-lengths/relocation records and multi-procedure overlays are the next linker
-step.
+It supports relative branches and internal JSR/JMP relocation.  Calls from an
+overlay into the banked `$4000-$7FFF` resident window still need a cross-bank
+trampoline; procedure lengths/relocation records in the map and compiler-pass
+partitioning are the next linker steps.
 
 ## Remaining gap to the full main compiler
 

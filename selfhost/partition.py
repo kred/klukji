@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Partition one straight-line bcomp procedure into 130XE bank 2.
+"""Partition bcomp procedures into 130XE bank 2 with relocation.
 
-Usage: partition.py COMPILER.xex SOURCE.scm PROCEDURE OUT.xex
+Usage: partition.py COMPILER.xex SOURCE.scm NAME[,NAME...] OUT.xex
 
-The compiler is run once under the Python 6502 harness to obtain its
-procedure map.  The selected procedure body is copied to $4000 in bank 2,
-the original entry is replaced by a jump to a resident stub, and a loader
-copies the overlay image from $B000 into bank 2 before the program starts.
-Only leaf procedures with no branches or calls are accepted, so no
-relocation is needed yet.
+The compiler is run under the Python 6502 harness to obtain its procedure
+map.  Selected procedure bodies are copied into a contiguous overlay at
+$4000, internal JSR/JMP operands are relocated, resident call sites are
+patched to descriptor stubs, and a loader copies the overlay image from
+$B000 into bank 2 before entry.  Relative branches inside a procedure remain
+valid; overlay calls into the banked resident window are rejected until the
+cross-bank trampoline stage exists.  A dummy procedure after the moved ones
+bounds the final procedure's code length.
+
 """
 import importlib.util
 import os
@@ -17,6 +20,36 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "atari", "tests"))
 from emu6502 import CPU, load_xex  # noqa: E402
+
+IMPLIED = {0x00, 0x08, 0x0A, 0x18, 0x28, 0x2A, 0x38, 0x40, 0x48, 0x4A,
+           0x58, 0x60, 0x68, 0x6A, 0x78, 0x88, 0x8A, 0x98, 0x9A, 0xA8,
+           0xAA, 0xB8, 0xBA, 0xC8, 0xCA, 0xD8, 0xE8, 0xEA, 0xF8}
+IMMEDIATE = {0x09, 0x29, 0x49, 0x69, 0xA0, 0xA2, 0xA9, 0xC0, 0xC9,
+             0xE0, 0xE9}
+ZP = {0x05, 0x06, 0x24, 0x25, 0x26, 0x45, 0x46, 0x65, 0x66, 0x84,
+      0x85, 0x86, 0xA4, 0xA5, 0xA6, 0xC4, 0xC5, 0xC6, 0xE4, 0xE5, 0xE6}
+ZPX = {0x15, 0x16, 0x34, 0x35, 0x36, 0x55, 0x56, 0x74, 0x75, 0x76,
+       0x94, 0x95, 0xB4, 0xB5, 0xB6, 0xD5, 0xD6, 0xF5, 0xF6}
+ZPY = {0x96, 0xB6, 0x97, 0xB7}
+ABS = {0x0D, 0x0E, 0x20, 0x2C, 0x2D, 0x2E, 0x4C, 0x4D, 0x4E, 0x6C,
+       0x6D, 0x6E, 0x8C, 0x8D, 0x8E, 0xAC, 0xAD, 0xAE, 0xCC, 0xCD,
+       0xCE, 0xEC, 0xED, 0xEE}
+ABX = {0x1D, 0x1E, 0x3D, 0x3E, 0x5D, 0x5E, 0x7D, 0x7E, 0x9D, 0xBC,
+       0xBD, 0xBE, 0xDD, 0xDE, 0xFD, 0xFE}
+ABY = {0x19, 0x39, 0x59, 0x79, 0x99, 0xB9, 0xD9, 0xF9}
+INDX = {0x01, 0x21, 0x41, 0x61, 0x81, 0xA1, 0xC1, 0xE1}
+INDY = {0x11, 0x31, 0x51, 0x71, 0x91, 0xB1, 0xD1, 0xF1}
+REL = {0x10, 0x30, 0x50, 0x70, 0x90, 0xB0, 0xD0, 0xF0}
+
+
+def insn_len(op):
+    if op in IMPLIED or op in REL:
+        return 1 if op in IMPLIED else 2
+    if op in IMMEDIATE or op in ZP or op in ZPX or op in ZPY or op in INDX or op in INDY:
+        return 2
+    if op in ABS or op in ABX or op in ABY:
+        return 3
+    raise SystemExit(f"unknown opcode ${op:02X} in overlay range")
 
 
 def load_module(name, path):
@@ -53,18 +86,13 @@ def compile_with_map(compiler, source):
 
 
 def parse_xex(raw):
-    """Return (segments, run_address), segments as (start, bytes)."""
     i = 0
     segs = []
     run = None
     while i < len(raw):
-        if i + 2 <= len(raw) and raw[i:i + 2] == b"\xe0\x02":
-            if i + 6 > len(raw):
-                raise SystemExit("truncated RUNAD")
+        if raw[i:i + 2] == b"\xe0\x02":
             run = raw[i + 4] | (raw[i + 5] << 8)
             break
-        if i + 6 > len(raw):
-            raise SystemExit("truncated XEX")
         if raw[i:i + 2] != b"\xff\xff":
             raise SystemExit("bad XEX segment marker")
         start = raw[i + 2] | (raw[i + 3] << 8)
@@ -72,8 +100,6 @@ def parse_xex(raw):
         data = raw[i + 6:i + 6 + end - start + 1]
         i += 6 + end - start + 1
         segs.append((start, bytearray(data)))
-        if start == 0x02E0 and end == 0x02E1 and len(data) == 2:
-            run = data[0] | (data[1] << 8)
     return segs, run
 
 
@@ -87,26 +113,34 @@ def write_xex(segs, run, path):
     open(path, "wb").write(out)
 
 
-def branch_or_call(code):
-    branches = {0x10, 0x30, 0x50, 0x70, 0x90, 0xB0, 0xD0, 0xF0}
-    return any(b in branches or b in (0x20, 0x4C, 0x6C)
-               for b in code)
+def disasm(code, start, end):
+    """Yield (address, opcode, operand-or-None, length)."""
+    a = start
+    while a < end:
+        op = code[a - start]
+        ln = insn_len(op)
+        operand = None
+        if ln == 2:
+            operand = code[a - start + 1]
+        elif ln == 3:
+            operand = code[a - start + 1] | (code[a - start + 2] << 8)
+        yield a, op, operand, ln
+        a += ln
 
 
-def assemble_loader(length):
-    # Loader at $0540: bank 2, copy $B000.. to $4000.., bank 0, JMP $2000.
+def assemble_loader(length, base=0x0580):
     code = bytearray()
-    code += b"\xad\x01\xd3\x29\xcf\x09\x08\x8d\x01\xd3"  # bank 2
-    code += b"\xa2\x00"                                   # LDX #0
+    code += b"\xad\x01\xd3\x29\xcf\x09\x08\x8d\x01\xd3"
+    code += b"\xa2\x00"
     loop = len(code)
-    code += b"\xbd\x00\xb0"                               # LDA $B000,X
-    code += b"\x9d\x00\x40"                               # STA $4000,X
-    code += b"\xe8"                                       # INX
-    code += b"\xe0" + bytes([length])                     # CPX #length
+    code += b"\xbd\x00\xb0"
+    code += b"\x9d\x00\x40"
+    code += b"\xe8"
+    code += b"\xe0" + bytes([length])
     off = loop - (len(code) + 2)
-    code += b"\xd0" + bytes([off & 0xFF])                 # BNE loop
-    code += b"\xad\x01\xd3\x29\xc3\x09\x30\x8d\x01\xd3"  # bank 0
-    code += b"\x4c\x00\x20"                               # JMP $2000
+    code += b"\xd0" + bytes([off & 0xFF])
+    code += b"\xad\x01\xd3\x29\xc3\x09\x30\x8d\x01\xd3"
+    code += b"\x4c\x00\x20"
     return bytes(code)
 
 
@@ -114,59 +148,83 @@ def main():
     if len(sys.argv) != 5:
         print(__doc__)
         return 1
-    compiler, source, proc_name, outpath = sys.argv[1:]
+    compiler, source, names_arg, outpath = sys.argv[1:]
+    names = [n for n in names_arg.split(",") if n]
     raw, procs = compile_with_map(compiler, source)
     segs, run = parse_xex(raw)
     code_start, code_data = segs[0]
     code_end = code_start + len(code_data)
-    hits = [(name, body) for name, body in procs if name == proc_name[:8]]
-    if len(hits) != 1:
-        raise SystemExit("procedure not found or ambiguous: " + proc_name)
-    body = hits[0][1]
-    after = [b for _, b in procs if b > body]
-    end = min(after) if after else code_end
-    length = end - body
-    if not (3 <= length <= 255):
-        raise SystemExit(f"procedure length {length} not supported")
-    code = bytes(code_data[body - code_start:body - code_start + length])
-    if branch_or_call(code):
-        raise SystemExit("procedure is not straight-line/leaf")
-    if body < code_start or body + length > code_end:
-        raise SystemExit("procedure is outside the code segment")
-
-    # Resident descriptor stub at $0500 and generic bank trampoline at $0510.
-    stub = bytearray(b"\xa9\x00\x85\x04\xa9\x40\x85\x05\x4c\x10\x05")
-    generic = bytearray()
-    generic += b"\xad\x01\xd3\x29\xcf\x09\x08\x8d\x01\xd3"  # bank 2
-    ret = 0x0523
-    generic += b"\xa9" + bytes([ret >> 8, 0x48,
-                               0xa9, (ret - 1) & 0xFF, 0x48])
-    generic += b"\x6c\x04\x00"                               # JMP ($04)
-    assert len(generic) + 0x0510 == ret
-    generic += b"\x48"                                       # PHA result
-    generic += b"\xad\x01\xd3\x29\xc3\x09\x30\x8d\x01\xd3"  # bank 0
-    generic += b"\x68\x60"                                   # PLA, RTS
-    loader = assemble_loader(length)
+    by_name = {name: body for name, body in procs}
+    selected = []
+    for name in names:
+        key = name[:8]
+        if key not in by_name:
+            raise SystemExit("procedure not found: " + name)
+        body = by_name[key]
+        after = [b for _, b in procs if b > body]
+        end = min(after) if after else code_end
+        selected.append((key, body, end, end - body))
+    if len(selected) > 4:
+        raise SystemExit("at most four overlay procedures fit the stub area")
+    # Assign contiguous overlay addresses.
+    overlay = bytearray()
+    placement = {}
+    for key, body, end, length in selected:
+        placement[key] = (body, end, 0x4000 + len(overlay), len(overlay))
+        overlay += code_data[body - code_start:body - code_start + length]
+    # Relocate JSR/JMP operands inside moved procedures.
+    for key, body, end, length in selected:
+        new_base = placement[key][2]
+        off = placement[key][3]
+        for a, op, operand, ln in disasm(code_data, body, end):
+            if op not in (0x20, 0x4C) or operand is None:
+                continue
+            target = operand
+            moved = [k for k, b, e, l in selected if b <= target < e]
+            if moved:
+                k = moved[0]
+                ob, oe, nb, noff = placement[k]
+                operand = nb + (target - ob)
+                at = off + (a - body) + 1
+                overlay[at] = operand & 0xFF
+                overlay[at + 1] = operand >> 8
+            elif 0x4000 <= target < 0x8000:
+                raise SystemExit(f"overlay call to banked resident ${target:04X} needs a trampoline")
+    # Resident call sites -> per-procedure descriptor stubs at $0500+16*i.
+    stub_base = 0x0500
+    generic = 0x0540
+    loader = 0x0580
+    for i, (key, body, end, length) in enumerate(selected):
+        stub = stub_base + 16 * i
+        target = placement[key][2]
+        for a, op, operand, ln in disasm(code_data, code_start, code_end):
+            if op in (0x20, 0x4C) and operand == body and not (body <= a < end):
+                code_data[a - code_start + 1] = stub & 0xFF
+                code_data[a - code_start + 2] = stub >> 8
+    # Low-memory stubs, generic trampoline, loader.
     low = bytearray(0x0600 - 0x0500)
-    low[:len(stub)] = stub
-    low[0x10:0x10 + len(generic)] = generic
-    low[0x40:0x40 + len(loader)] = loader
-
-    # Replace the resident body with JMP $0500 and NOP padding.
-    off = body - code_start
-    code_data[off:off + 3] = b"\x4c\x00\x05"
-    for i in range(off + 3, off + length):
-        code_data[i] = 0xEA
-
-    # Overlay image at $4000, parked at $B000 for the loader.
-    overlay = bytes(code)
-    out_segs = [
-        (0x0500, low),
-        (code_start, code_data),
-        (0xB000, bytearray(overlay)),
-    ]
-    write_xex(out_segs, 0x0540, outpath)
-    print(f"partitioned {proc_name}: {length} bytes at ${body:04X} -> $4000")
+    for i, name in enumerate(names):
+        key = name[:8]
+        target = placement[key][2]
+        stub = bytes([0xA9, target & 0xFF, 0x85, 0x04,
+                      0xA9, target >> 8, 0x85, 0x05,
+                      0x4C, generic & 0xFF, generic >> 8])
+        low[16 * i:16 * i + len(stub)] = stub
+    gen = bytearray()
+    gen += b"\xad\x01\xd3\x29\xcf\x09\x08\x8d\x01\xd3"
+    ret = generic + 19
+    gen += bytes([0xA9, ret >> 8, 0x48, 0xA9, (ret - 1) & 0xFF, 0x48])
+    gen += b"\x6c\x04\x00"
+    gen += b"\x48"
+    gen += b"\xad\x01\xd3\x29\xc3\x09\x30\x8d\x01\xd3"
+    gen += b"\x68\x60"
+    low[generic - 0x0500:generic - 0x0500 + len(gen)] = gen
+    ldr = assemble_loader(len(overlay), loader)
+    low[loader - 0x0500:loader - 0x0500 + len(ldr)] = ldr
+    out_segs = [(0x0500, low), (code_start, code_data), (0xB000, overlay)]
+    write_xex(out_segs, loader, outpath)
+    print("partitioned " + ", ".join(k for k, *_ in selected) +
+          f" ({len(overlay)} overlay bytes at $4000)")
     return 0
 
 

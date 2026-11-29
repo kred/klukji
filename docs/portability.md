@@ -113,8 +113,11 @@ also run through Atari800 in 130XE mode under DOS 2.5.
 
 `selfhost/partition.py` is the first descriptor/linker step.  It runs the
 bootstrap compiler under the Python harness, reads the procedure map from the
-compiler's bank-1 table, selects a straight-line leaf procedure, copies its
-body to `$4000` in bank 2, and patches the original entry with `JMP $0500`.
+compiler's bank-1 table, selects one or more procedures, and copies them into
+a contiguous overlay at `$4000` in bank 2.  A small 6502 disassembler finds
+JSR/JMP operands, relocates internal targets, patches resident call sites to
+descriptor stubs, and rejects calls into the banked resident window that still
+need a trampoline.
 
 The resident side gets:
 
@@ -126,18 +129,21 @@ The resident side gets:
 - a loader at `$0540` that copies the overlay image from `$B000` into bank 2
   at `$4000` before jumping to the program entry.
 
-The current partitioner only accepts leaf procedures with no branches or
-calls, so no relocation is needed yet.  It demonstrates the descriptor,
-loader, stub, and bank-return path end to end:
+The demo moves `inc` and `twice-inc`; `twice-inc` calls `inc` twice, so the
+linker relocates an internal JSR.  Relative branches inside a moved procedure
+remain valid because each procedure body is copied contiguously.  It
+demonstrates the descriptor, loader, stub, relocation, and bank-return path
+end to end:
 
 ```sh
 make -C selfhost test-partition
-# partitioned plus1: 14 bytes at $203D -> $4000
-# partition: plus1 ran from bank 2 and returned 42
+# partitioned inc, twice-in (43 overlay bytes at $4000)
+# partition: inc/twice-inc ran from bank 2 and returned 42
 ```
 
 The next extension is to record procedure lengths and relocation fixups in
-the map, then allow branches/calls and multiple procedures per overlay.
+the map itself, then add overlay-to-resident trampolines for targets in the
+banked `$4000-$7FFF` window and partition compiler passes.
 
 ## Remaining work
 

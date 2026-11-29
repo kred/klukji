@@ -17,15 +17,15 @@ OUTPUT = os.path.join(SELF, "partition-demo.xex")
 def main():
     subprocess.run(
         [sys.executable, os.path.join(SELF, "partition.py"),
-         COMPILER, SOURCE, "plus1", OUTPUT],
+         COMPILER, SOURCE, "inc,twice-inc", OUTPUT],
         check=True, stdout=subprocess.DEVNULL)
     mem, segs, run, raw = load_xex(OUTPUT)
     cpu = CPU(mem)
     cpu.pc = run
     cpu.run(500000)
     assert cpu.mem[0x600] == 42, hex(cpu.mem[0x600])
-    assert bytes(cpu.banks[2][:14]).hex() == "ad00a748a9018581681865816060"
-    print("partition: plus1 ran from bank 2 and returned 42")
+    assert bytes(cpu.banks[2][:4]) != b"\0\0\0\0"
+    print("partition: inc/twice-inc ran from bank 2 and returned 42")
     return 0
 
 

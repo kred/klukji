@@ -27,7 +27,7 @@ native-runtime: stage1
 test-runtime: native-runtime
 
 partition-demo: stage1
-	cd ../selfhost && $(PYTHON) partition.py bcomp-stage1.xex partition-demo.scm plus1 partition-demo.xex
+	cd ../selfhost && $(PYTHON) partition.py bcomp-stage1.xex partition-demo.scm inc,twice-inc partition-demo.xex
 
 test-partition: partition-demo
 	cd ../selfhost && $(PYTHON) test-partition.py
