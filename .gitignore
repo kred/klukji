@@ -22,3 +22,4 @@ selfhost/bcomp-self.scm
 selfhost/bcomp-self.min.scm
 selfhost/tetris-expanded.scm
 selfhost/tetris-native.scm.map
+selfhost/.native-runtime-build.scm
