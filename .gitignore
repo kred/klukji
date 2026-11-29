@@ -30,3 +30,6 @@ selfhost/.partition-stage2.xex
 selfhost/.partition-stage3.xex
 selfhost/.partition-pass.xex
 selfhost/.partition-stage4.xex
+selfhost/.relative-pass-build.scm
+selfhost/.relative-pass.xex
+selfhost/.relative-pass-part.xex

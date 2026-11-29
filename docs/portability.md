@@ -165,6 +165,30 @@ make -C selfhost test-partition-pass
 # partition-pass: s-cond ran from bank 2; stage3 == stage4
 ```
 
+## First pass from the main compiler
+
+`selfhost/relative-pass-native.scm` is a native lowering of
+`resolve-relative-fixups!` from `atari/compiler.scm`.  It walks the fixup
+alist, looks each label up, computes the byte displacement, and writes it into
+the code vector.  List, alist, and vector pointers are words; label ids,
+offsets, and displacements are bytes.  The first version exposed two bootstrap
+limits: a nested `call-word` inside a `vector-set!` is misparsed in a loop, and
+word locals from `let*` are not available.  Caching the code vector in its
+global and hoisting the `let*` values to named globals removes both limits for
+this pass.
+
+The test compiles the pass resident, then moves `resolve` into bank 2.  Both
+builds write the same displacements:
+
+```sh
+make -C selfhost test-relative-pass
+# relative-pass: compiler pass resolved 9/14, resident and bank 2
+```
+
+This proves the native linker can carry a real compiler algorithm, not only a
+synthetic demo.  It does not yet compile the original source automatically;
+that requires the general closure/`let*`/`case` lowering layer below.
+
 ## Remaining work
 
 The full main compiler is not native yet.  The overlay ABI and the first

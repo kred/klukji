@@ -41,6 +41,9 @@ test-partition-cross: stage1
 test-partition-pass: stage2
 	cd ../selfhost && $(PYTHON) test-partition-pass.py
 
+test-relative-pass: stage1
+	cd ../selfhost && $(PYTHON) test-relative-pass.py
+
 clean:
 	rm -rf .work bcomp-stage1.xex bcomp-self.scm bcomp-self.min.scm
 	rm -f tetris-expanded.scm tetris-native.scm.map
@@ -49,3 +52,4 @@ clean:
 	rm -f partition-demo.xex partition-cross.xex .partition-cross.scm
 	rm -f .partition-stage2.xex .partition-stage3.xex
 	rm -f .partition-pass.xex .partition-stage4.xex
+	rm -f .relative-pass-build.scm .relative-pass.xex .relative-pass-part.xex

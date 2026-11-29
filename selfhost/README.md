@@ -176,6 +176,24 @@ the same 81-byte `tiny2.scm` output as the resident compiler.  It also builds
 the native Tetris XEX byte-identically (`07a37ceb...`), and that game renders
 its title screen.
 
+## First real compiler pass from `atari/compiler.scm`
+
+`relative-pass-native.scm` is a native lowering of the main compiler's
+`resolve-relative-fixups!` pass.  It keeps the algorithm and split between
+list/alist/vector state and byte displacements, but makes word and byte
+operations explicit for the bootstrap core.  The test compiles it resident,
+then moves `resolve` into bank 2; both builds must write displacements 9 and
+14:
+
+```sh
+make -C selfhost test-relative-pass
+# relative-pass: compiler pass resolved 9/14, resident and bank 2
+```
+
+This is a lowered form, not yet an automatic compilation of the full
+`atari/compiler.scm` source.  Closures, `let*`/`case`, symbols, and the full
+native platform remain the next language layer.
+
 ## Remaining gap to the full main compiler
 
 The full `../atari/compiler.scm` is 5,409 lines and depends on the host Scheme

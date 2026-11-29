@@ -294,6 +294,10 @@ rebuilds itself and Tetris byte-identically, and it also ran under DOS 2.5 on
 Atari800.
 A native runtime (`selfhost/native-runtime.scm`) allocates list, string, and
 vector objects from an `$AD00` bump heap and passes its probe on Atari800.
+A native lowering of the main compiler's `resolve-relative-fixups!` pass now
+runs both resident and from a bank-2 overlay, resolving sample displacements 9
+and 14.  It is the first real `atari/compiler.scm` algorithm to execute in the
+native toolchain; general closure/`let*`/`case` lowering is still missing.
 
 The remaining gap is the full main compiler.  Its 5,409-line source uses
 strings, lists, vectors, closures, floats, banks, and host-side macro
