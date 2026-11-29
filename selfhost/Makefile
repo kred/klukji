@@ -41,8 +41,8 @@ test-partition-cross: stage1
 test-partition-pass: stage2
 	cd ../selfhost && $(PYTHON) test-partition-pass.py
 
-test-relative-pass: stage1
-	cd ../selfhost && $(PYTHON) test-relative-pass.py
+test-fixup-passes: stage1
+	cd ../selfhost && $(PYTHON) test-fixup-passes.py
 
 test-case: stage1
 	cd ../selfhost && $(PYTHON) test-case.py
@@ -55,5 +55,5 @@ clean:
 	rm -f partition-demo.xex partition-cross.xex .partition-cross.scm
 	rm -f .partition-stage2.xex .partition-stage3.xex
 	rm -f .partition-pass.xex .partition-stage4.xex
-	rm -f .relative-pass-build.scm .relative-pass.xex .relative-pass-part.xex
+	rm -f .fixup-passes-build.scm .fixup-passes.xex .fixup-passes-part.xex
 	rm -f .case-native.xex .case-native-part.xex

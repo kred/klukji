@@ -1183,8 +1183,8 @@
      ((call tok-does 4 119 115 104 108) (call word-shl))
      ((call tok-does 4 119 115 104 114) (call word-shr))
      ((call tok-does 6 119 98 121 116) (call word-bytes))
-     ((call tok-does 4 119 108 111 119) (call expr-wlow))
-     ((call tok-does 5 119 104 105 103) (call expr-whigh))
+     ((call tok-does 4 119 108 111 119) (call word-low))
+     ((call tok-does 5 119 104 105 103) (call word-high))
      ((call tok-does 4 99 111 110 115) (call named-call 1)) ; cons
      ((call tok-does 3 99 97 114 0) (call named-call 1))     ; car
      ((call tok-does 3 99 100 114 0) (call named-call 1))     ; cdr

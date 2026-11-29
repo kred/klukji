@@ -30,8 +30,8 @@ selfhost/.partition-stage2.xex
 selfhost/.partition-stage3.xex
 selfhost/.partition-pass.xex
 selfhost/.partition-stage4.xex
-selfhost/.relative-pass-build.scm
-selfhost/.relative-pass.xex
-selfhost/.relative-pass-part.xex
+selfhost/.fixup-passes-build.scm
+selfhost/.fixup-passes.xex
+selfhost/.fixup-passes-part.xex
 selfhost/.case-native.xex
 selfhost/.case-native-part.xex

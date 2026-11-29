@@ -167,26 +167,27 @@ make -C selfhost test-partition-pass
 
 ## First pass from the main compiler
 
-`selfhost/relative-pass-native.scm` is a native lowering of
-`resolve-relative-fixups!` from `atari/compiler.scm`.  It walks the fixup
-alist, looks each label up, computes the byte displacement, and writes it into
-the code vector.  List, alist, and vector pointers are words; label ids,
-offsets, and displacements are bytes.  The bootstrap now resets `named?` after entering a direct form, so a nested
+`selfhost/fixup-passes-native.scm` is a native lowering of the relative,
+absolute, and low/high-byte fixup resolvers from `atari/compiler.scm`.  They
+walk the fixup alists, look each label up, and write relative displacements,
+absolute addresses, or their low/high bytes into the code vector.  List,
+alist, and vector pointers are words; label ids, offsets, and byte fields are
+bytes.  The bootstrap now resets `named?` after entering a direct form, so a nested
 `call-word` consumes its own procedure name; byte `let*` and `case` are also
 handled by the statement compiler.  Word values from the original `let*` are hoisted to
 named globals for this first pass.
 
-The test compiles the pass resident, then moves `resolve` into bank 2.  Both
-builds write the same displacements:
+The test compiles the three passes resident, then moves them into bank 2.
+Both builds produce the same code vector:
 
 ```sh
-make -C selfhost test-relative-pass
-# relative-pass: compiler pass resolved 9/14, resident and bank 2
+make -C selfhost test-fixup-passes
+# fixup-passes: relative/absolute/byte, resident and bank 2
 ```
 
-This proves the native linker can carry a real compiler algorithm, not only a
+This proves the native linker can carry real compiler algorithms, not only a
 synthetic demo.  It does not yet compile the original source automatically;
-that requires the general closure/`let*`/`case` lowering layer below.
+that requires the general closure/`let*`/symbol lowering layer below.
 
 ## Remaining work
 
@@ -195,8 +196,9 @@ linker are now working.  A source audit shows what still separates the two
 compilers: `atari/compiler.scm` uses 59 `let*`, 21 `case`, 51 `map`, 79
 `for-each`, 12 `apply`, 88 `string-append`, 57 `symbol->string`, and many
 `lambda`s.  `bcomp` currently handles `let`, byte `let*`, byte `case`, `cond`, `when`,
-`unless`, and `while`, plus direct list/string/vector forms, but it has no
-closures, higher-order list procedures, or first-class symbols.  The
+`unless`, and `while`, word-valued `wlow`/`whigh`, plus direct
+list/string/vector forms, but it has no closures, higher-order list
+procedures, or first-class symbols.  The
 remaining pieces are:
 
 1. A native `platform.scm` implementing the API above with DOS CIO, a target

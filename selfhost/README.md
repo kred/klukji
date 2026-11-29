@@ -95,8 +95,8 @@ models the 130XE bank at `$4000-$7FFF`.
 
 | Build | SHA-1 |
 | --- | --- |
-| stage 1 (host-built) | `10410b4417d562856e30c1eeefe0f2f26708f2c5` |
-| stage 2 / stage 3 | `cd4a6229a7216c34312f8d4ee8be1daf86a03390` |
+| stage 1 (host-built) | `bab7b555fa49b4468f4b804eab82ca7b84c79eb3` |
+| stage 2 / stage 3 | `9ca2b8ca1fd2ffbed9c59107f6cb13003e94a5f9` |
 | native Tetris XEX | `07a37cebb5a94d5e2018771df8d4d348d35b14e6` |
 
 The stage-2 XEX is 37,833 bytes including its RUNAD segment; its code ends at `$B3BC`.  The native Tetris
@@ -177,24 +177,26 @@ the same 81-byte `tiny2.scm` output as the resident compiler.  It also builds
 the native Tetris XEX byte-identically (`07a37ceb...`), and that game renders
 its title screen.
 
-## First real compiler pass from `atari/compiler.scm`
+## First real compiler passes from `atari/compiler.scm`
 
-`relative-pass-native.scm` is a native lowering of the main compiler's
-`resolve-relative-fixups!` pass.  It keeps the algorithm and split between
+`fixup-passes-native.scm` is a native lowering of the main compiler's
+`resolve-relative-fixups!`, `resolve-absolute-fixups!`, and
+`resolve-byte-fixups!` passes.  It keeps the algorithms and the split between
 list/alist/vector state and byte displacements, but makes word and byte
-operations explicit for the bootstrap core.  The test uses byte `let*` and a
-nested `call-word` inside a direct form, both of which now compile correctly.
-The test compiles the pass resident, then moves `resolve` into bank 2; both
-builds must write displacements 9 and 14:
+operations explicit for the bootstrap core.  The test uses byte `let*`, native
+`case`, and nested explicit calls.  It compiles all three passes resident,
+then moves them into bank 2; both builds must produce the same code vector:
 
 ```sh
-make -C selfhost test-relative-pass
-# relative-pass: compiler pass resolved 9/14, resident and bank 2
+make -C selfhost test-fixup-passes
+# fixup-passes: relative/absolute/byte, resident and bank 2
 ```
 
-This is a lowered form, not yet an automatic compilation of the full
-`atari/compiler.scm` source.  Closures, general word-typed `let*`, first-class
-symbols, and the full native platform remain the next language layer.
+The three passes resolve relative displacements 9/14, absolute addresses
+$200A/$2014, and their low/high bytes.  This is a lowered form, not yet an
+automatic compilation of the full `atari/compiler.scm` source.  Closures,
+general word-typed `let*`, first-class symbols, and the full native platform
+remain the next language layer.
 
 ## Native `case`
 

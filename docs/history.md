@@ -272,7 +272,7 @@ can share the same frame window.
 
 Stage 1 is built by the host compiler.  Stage 1 builds stage 2 on an Atari
 130XE under DOS 2.5, stage 2 builds stage 3, and stages 2 and 3 are
-byte-identical (`cd4a6229a7216c34312f8d4ee8be1daf86a03390`).  The same stage 2
+byte-identical (`9ca2b8ca1fd2ffbed9c59107f6cb13003e94a5f9`).  The same stage 2
 builds the native Tetris source to a 24,580-byte XEX whose code segment ends
 at `$7FF7`, below the mode-4 screen.  The Atari-built XEX matches the
 Python-harness build byte for byte.
@@ -295,9 +295,10 @@ Atari800.
 A native runtime (`selfhost/native-runtime.scm`) allocates list, string, and
 vector objects from an `$AD00` bump heap and passes its probe on Atari800.
 The bootstrap now clears `named?` after entering a direct form, so nested
-explicit calls work, and it accepts byte `let*` and `case`.  A native lowering of the main
-compiler's `resolve-relative-fixups!` pass runs both resident and from a
-bank-2 overlay, resolving sample displacements 9 and 14.  It is the first real `atari/compiler.scm` algorithm to execute in the
+explicit calls work; it accepts byte `let*` and `case`; and `wlow`/`whigh`
+produce word values in word context.  Native lowerings of the main
+compiler's relative, absolute, and low/high-byte fixup passes run both resident
+and from bank-2 overlays, resolving sample addresses and displacements.  It is the first real `atari/compiler.scm` algorithm to execute in the
 native toolchain; general closure/`let*`/`case` lowering is still missing.
 
 The remaining gap is the full main compiler.  Its 5,409-line source uses
