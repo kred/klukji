@@ -24,3 +24,5 @@ selfhost/tetris-expanded.scm
 selfhost/tetris-native.scm.map
 selfhost/.native-runtime-build.scm
 selfhost/.partition.out.xex
+selfhost/partition-cross.xex
+selfhost/.partition-cross.scm

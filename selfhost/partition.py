@@ -8,9 +8,8 @@ lengths and relocation records.  Selected procedure bodies are copied into a
 contiguous overlay at $4000, recorded JSR/JMP operands are relocated,
 resident call sites are patched to descriptor stubs, and a loader copies the
 overlay image from $AE00 into bank 2 before entry.  Relative branches inside a procedure remain
-valid; overlay calls into the banked resident window are rejected until the
-cross-bank trampoline stage exists.  A dummy procedure after the moved ones
-bounds the final procedure's code length.
+valid.  Overlay calls into the banked resident window go through a resident
+$0700 trampoline and per-target overlay thunks.
 
 """
 import importlib.util
@@ -188,20 +187,35 @@ def main():
             if body <= addr < end:
                 return key
         return None
+    hidden = []
     for pos, target in relocs:
         key = owner(pos)
         if key is None:
             continue
-        body, end, length = [(b, e, l) for k, b, e, l in selected if k == key][0]
+        body = [b for k, b, e, l in selected if k == key][0]
         moved = owner(target)
         at = placement[key][3] + (pos - body)
         if moved:
-            ob, oe, length2 = [(b, e, l) for k, b, e, l in selected if k == moved][0]
+            ob = [b for k, b, e, l in selected if k == moved][0]
             new_target = placement[moved][2] + (target - ob)
             overlay[at] = new_target & 0xFF
             overlay[at + 1] = new_target >> 8
         elif 0x4000 <= target < 0x8000:
-            raise SystemExit(f"overlay call to banked resident ${target:04X} needs a trampoline")
+            hidden.append((key, pos, target))
+    # Append overlay thunks for resident targets hidden by bank 2.
+    thunk = {}
+    for _, _, target in hidden:
+        if target in thunk:
+            continue
+        thunk[target] = 0x4000 + len(overlay)
+        overlay += bytes([0xA9, target & 0xFF, 0x85, 0x06,
+                          0xA9, target >> 8, 0x85, 0x07,
+                          0x20, 0x00, 0x07, 0x60])
+    for key, pos, target in hidden:
+        body = [b for k, b, e, l in selected if k == key][0]
+        at = placement[key][3] + (pos - body)
+        overlay[at] = thunk[target] & 0xFF
+        overlay[at + 1] = thunk[target] >> 8
     # Resident call sites -> per-procedure descriptor stubs at $0500+16*i.
     stub_base = 0x0500
     generic = 0x0540
@@ -215,8 +229,8 @@ def main():
                 continue
             code_data[pos - code_start] = stub & 0xFF
             code_data[pos - code_start + 1] = stub >> 8
-    # Low-memory stubs, generic trampoline, loader.
-    low = bytearray(0x0600 - 0x0500)
+    # Low-memory stubs, generic trampoline, resident-call trampoline, loader.
+    low = bytearray(0x0800 - 0x0500)
     for i, name in enumerate(names):
         key = name[:8]
         target = placement[key][2]
@@ -233,6 +247,18 @@ def main():
     gen += b"\xad\x01\xd3\x29\xc3\x09\x30\x8d\x01\xd3"
     gen += b"\x68\x60"
     low[generic - 0x0500:generic - 0x0500 + len(gen)] = gen
+    # Overlay -> resident trampoline at $0700.  Entered with bank 2 selected
+    # and the target in $06/$07.  It switches to bank 0, jumps indirect with
+    # an RTS-order return stub, then restores bank 2 and A.
+    rc = 0x0700
+    rcb = bytearray(b"\xad\x01\xd3\x29\xc3\x09\x30\x8d\x01\xd3")
+    after = rc + 19
+    rcb += bytes([0xa9, after >> 8, 0x48, 0xa9, (after - 1) & 0xFF, 0x48])
+    rcb += b"\x6c\x06\x00"
+    rcb += b"\x48"
+    rcb += b"\xad\x01\xd3\x29\xcf\x09\x08\x8d\x01\xd3"
+    rcb += b"\x68\x60"
+    low[rc - 0x0500:rc - 0x0500 + len(rcb)] = rcb
     ldr = assemble_loader(len(overlay), loader)
     low[loader - 0x0500:loader - 0x0500 + len(ldr)] = ldr
     out_segs = [(0x0500, low), (code_start, code_data), (0xAE00, overlay)]

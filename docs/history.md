@@ -285,7 +285,8 @@ procedure partitioner (`selfhost/partition.py`) reads bcomp's explicit
 procedure-length and relocation tables from bank 2, moves multiple procedures
 to a contiguous bank-2 overlay, relocates internal JSR/JMP targets, patches
 resident call sites, installs descriptor and return stubs, and loads the
-overlay image before the program entry.  A native
+overlay image before the program entry.  Overlay calls into resident procedures in the
+banked window use a `$0700` bank-switch trampoline and per-target thunks.  A native
 runtime (`selfhost/native-runtime.scm`) now allocates list, string, and vector
 objects from an `$AD00` bump heap and passes its probe on Atari800.
 

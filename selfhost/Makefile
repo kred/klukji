@@ -32,9 +32,12 @@ partition-demo: stage1
 test-partition: partition-demo
 	cd ../selfhost && $(PYTHON) test-partition.py
 
+test-partition-cross: stage1
+	cd ../selfhost && $(PYTHON) test-partition-cross.py
+
 clean:
 	rm -rf .work bcomp-stage1.xex bcomp-self.scm bcomp-self.min.scm
 	rm -f tetris-expanded.scm tetris-native.scm.map
 	rm -f overlay-demo.xex overlay-trampoline.xex
 	rm -f native-runtime.xex .native-runtime-build.scm
-	rm -f partition-demo.xex
+	rm -f partition-demo.xex partition-cross.xex .partition-cross.scm

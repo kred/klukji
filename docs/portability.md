@@ -116,8 +116,11 @@ bootstrap compiler under the Python harness, reads procedure names from the
 bank-1 table and explicit code lengths/relocation records from bank 2, selects
 one or more procedures, and copies them into a contiguous overlay at `$4000`
 in bank 2.  The recorded JSR/JMP operands are relocated to the new addresses,
-resident call sites are patched to descriptor stubs, and calls into the banked
-resident window are rejected until the trampoline stage exists.
+resident call sites are patched to descriptor stubs.  Calls from an overlay
+into the banked resident `$4000-$7FFF` window go through a resident `$0700`
+trampoline: the linker appends a per-target overlay thunk that puts the target
+in `$06/$07`, calls `$0700`, and lets the trampoline switch to bank 0, jump
+indirectly with an RTS-order return stub, restore bank 2, and preserve A.
 
 The resident side gets:
 
@@ -139,6 +142,9 @@ end to end:
 make -C selfhost test-partition
 # partitioned inc, twice-in (43 overlay bytes at $4000)
 # partition: inc/twice-inc ran from bank 2 and returned 42
+
+make -C selfhost test-partition-cross
+# partition-cross: overlay called hidden resident code and returned 42
 ```
 
 The next extension is to record procedure lengths and relocation fixups in

@@ -140,10 +140,15 @@ make -C selfhost test-partition
 # partition: inc/twice-inc ran from bank 2 and returned 42
 ```
 
-It supports relative branches and internal JSR/JMP relocation.  Calls from an
-overlay into the banked `$4000-$7FFF` resident window still need a cross-bank
-trampoline; procedure lengths/relocation records in the map and compiler-pass
-partitioning are the next linker steps.
+```sh
+make -C selfhost test-partition-cross
+# partition-cross: overlay called hidden resident code and returned 42
+```
+
+It supports relative branches, internal JSR/JMP relocation, and overlay calls
+into hidden resident code through the `$0700` cross-bank trampoline and
+per-target overlay thunks.  The next linker step is partitioning compiler
+passes and adding the remaining language features.
 
 ## Remaining gap to the full main compiler
 
