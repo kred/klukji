@@ -10,13 +10,16 @@
 # compiler finishes by entering a one-instruction self-loop.
 set -eu
 ROOT=${0:A:h:h}
-COMPILER=${1:?compiler xex}
-INPUT=${2:?input source}
-OUTDIR=${3:?output directory}
+abspath() { case "$1" in /*) print -r -- "$1";; *) print -r -- "$PWD/$1";; esac }
+COMPILER=$(abspath "${1:?compiler xex}")
+INPUT=$(abspath "${2:?input source}")
+OUTDIR=$(abspath "${3:?output directory}")
 WAIT=${4:-900}
 ATR=${ATR:-atr}
+[[ "$ATR" == */* ]] && ATR=$(abspath "$ATR")
 ATARI800=${ATARI800:-atari800}
-DOS25=${DOS25:-$ROOT/selfhost/dos25.atr}
+[[ "$ATARI800" == */* ]] && ATARI800=$(abspath "$ATARI800")
+DOS25=$(abspath "${DOS25:-$ROOT/selfhost/dos25.atr}")
 
 if [[ ! -f "$DOS25" ]]; then
   print -u2 "missing DOS 2.5 image: $DOS25"

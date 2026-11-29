@@ -74,8 +74,11 @@ the GNU `timeout` command; the DOS 2.5 ATR is deliberately not checked in:
 ```
 
 The script expects `atr` and `atari800` on `PATH` (or set `ATR` and
-`ATARI800`) and a DOS 2.5 ATR at `dos25.atr` (or set `DOS25`).  A bootable
-DOS 2.5 image can be obtained from the usual Atari archive sites.  The Atari
+`ATARI800`) and a DOS 2.5 ATR at `dos25.atr` (or set `DOS25`).  One working
+image is the Holmes CD `Dos 2.5.atr`
+(`http://ftp.pigwa.net/stuff/collections/holmes%20cd/Holmes%201/ATR%20Programs/Applications%20A-Z/Dos%202.5.atr`);
+run `atr image.atr ls -la` to confirm that `dos.sys` is present.  The image is
+not checked in.  The Atari
 programs halt in a one-instruction self-loop, so the emulator timeout is
 normal.  Extract the output and compare hashes; the self-hosted stage 3 must
 be byte-identical to stage 2, and the Tetris XEX must match the host-emulator
