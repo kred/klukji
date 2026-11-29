@@ -91,6 +91,19 @@ Stage 2 is 33,078 bytes of code plus the RUNAD segment.  The native Tetris
 XEX is 24,580 bytes and its code segment ends at `$7FF7`, below the mode-4
 screen.  The Atari-built XEX matches the Python-harness build byte for byte.
 
+## Banked overlay call path
+
+`overlay-demo.scm` copies a nine-byte routine into 130XE bank 2 at `$4000`,
+selects bank 2, calls it, and returns to base memory.  It verifies the call
+path a segmented compiler will use:
+
+```sh
+make -C selfhost test-overlay
+# overlay: resident call into bank 2 returned 5
+```
+
+The demo was also run through Atari800 under DOS 2.5.
+
 ## Remaining gap to the full main compiler
 
 The full `../atari/compiler.scm` is 5,404 lines and depends on CHICKEN for

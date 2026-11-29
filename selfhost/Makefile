@@ -14,6 +14,12 @@ native-source:
 	cd ../atari && $(CSC) -s ../selfhost/expand-native.scm
 	cd ../selfhost && $(PYTHON) make-native.py tetris-expanded.scm tetris-native.scm
 
+overlay-demo: stage1
+	cd ../selfhost && $(PYTHON) emu-bcomp.py bcomp-stage1.xex overlay-demo.scm overlay-demo.xex
+
+test-overlay: overlay-demo
+	cd ../selfhost && $(PYTHON) test-overlay.py
+
 clean:
 	rm -rf .work bcomp-stage1.xex bcomp-self.scm bcomp-self.min.scm
 	rm -f tetris-expanded.scm tetris-native.scm.map

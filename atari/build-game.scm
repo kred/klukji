@@ -4,7 +4,8 @@
 ;;; A source file may contain either one list of top-level forms (the original
 ;;; convention) or a normal sequence of top-level forms.
 
-(import (chicken base) (chicken io) (chicken process-context) scheme)
+(import (scheme base) (scheme file) (scheme read) (scheme write)
+        (scheme process-context))
 
 (load "compiler.scm")
 
@@ -34,33 +35,33 @@
   (flatten-forms (read-all-forms path)))
 
 (define (main)
-  (let* ((args (command-line-arguments))
+  (let* ((args (cdr (command-line)))
          (model 'xl)
          (rest args))
     (when (and (pair? rest) (string=? (car rest) "-m"))
       (unless (pair? (cdr rest))
-        (print "build-game: -m requires a model")
+        (platform-print "build-game: -m requires a model")
         (exit 2))
       (set! model (string->symbol (cadr rest)))
       (set! rest (cddr rest)))
     (unless (and (pair? rest) (pair? (cdr rest)))
-      (print "usage: build-game [-m MODEL] lib.scm program.scm output.xex")
+      (platform-print "usage: build-game [-m MODEL] lib.scm program.scm output.xex")
       (exit 2))
     (set! memory-model model)
     (let ((lib (car rest))
           (game (cadr rest))
           (out (if (pair? (cddr rest)) (caddr rest) "game.xex")))
       (let ((forms (append (read-source lib) (read-source game))))
-        (print "Memory model: " memory-model)
+        (platform-print "Memory model: " memory-model)
         (if (compile-program forms out)
             (begin
-              (print "Zero page: " (- zp-next ZP-START) " of "
+              (platform-print "Zero page: " (- zp-next ZP-START) " of "
                      (+ 1 (- ZP-LIMIT ZP-START)) " bytes used (last "
                      (- zp-next 1) ", limit " ZP-LIMIT "), "
                      (+ 1 (- ZP-LIMIT zp-next)) " free")
               (exit 0))
             (begin
-              (print "BUILD FAILED")
+              (platform-print "BUILD FAILED")
               (exit 1)))))))
 
 (main)

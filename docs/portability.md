@@ -1,0 +1,85 @@
+# Compiler Portability
+
+The compiler is being moved from a CHICKEN-only implementation to one source
+with a small, explicit platform boundary.
+
+## Source boundary
+
+`atari/compiler.scm` now imports only R7RS libraries and uses `platform-*`
+names for the host services it needs:
+
+- `platform-print`
+- `platform-write-byte`
+- `platform-bitwise-and`, `platform-bitwise-ior`, `platform-arithmetic-shift`
+- `platform-exact-int?`, `platform-flonum?`
+- `platform-eval`, `platform-interaction-environment`
+
+`atari/platform.scm` is the host implementation.  It uses only R7RS
+procedures, including a small two's-complement bitwise layer, so the compiler
+source itself contains no CHICKEN imports.  `atari/build-game.scm` is also
+R7RS; `atari/compiler-tests.scm` and `selfhost/expand-native.scm` remain host
+test/build drivers.
+
+The same compiler body can therefore be concatenated with a native
+`platform-native.scm` for the Atari build.  That native platform still has to
+provide the memory allocator, strings/lists/vectors, symbol interning, macro
+evaluation, and DOS CIO.
+
+## Verified host result
+
+```text
+compiler-tests:             140 passed, 0 failed
+semantic:                    52 passed, 0 failed
+game:                        30 passed, 0 failed
+hardware:                    28 passed, 0 failed
+mutation:                    10/10 killed
+```
+
+The refactored compiler produces the same Tetris XEX as before:
+
+```text
+93dfcf1e15454b6a8eef80d2bcc2c4ac05d5faec  tetris-atari.xex
+```
+
+## Banked overlay prototype
+
+The 130XE has four 16K banks at `$4000-$7FFF`.  The native compiler already
+uses bank 1 for its tables.  `selfhost/overlay-demo.scm` now exercises the
+next step: resident code copies a nine-byte routine into bank 2, selects bank
+2, calls `$4000`, and returns to base memory.  The routine stores `5` at
+`$0600`.
+
+```sh
+make -C selfhost test-overlay
+# overlay: resident call into bank 2 returned 5
+```
+
+The same demo was run through Atari800 in 130XE mode under DOS 2.5; the
+Atari-built XEX reports `05 05` and bank 2 contains
+
+```text
+a9 02 18 69 03 8d 00 06 60
+```
+
+This proves the bank-select, call, and return path that a segmented compiler
+will use.
+
+## Remaining work
+
+The full main compiler is not native yet.  The missing pieces are:
+
+1. A native `platform.scm` implementing the API above with DOS CIO, a target
+   heap, and the compiler's string/vector/list/symbol representations.
+2. An overlay ABI: procedure descriptors, resident-to-overlay trampolines,
+   overlay-to-resident trampolines, and relocation records for absolute
+   labels.
+3. A linker that partitions the compiler's procedures into resident segments
+   and bank 2/3 overlays, rewrites calls through trampolines, and emits the
+   loader plus overlay images.
+4. Porting the optimizer, macro evaluator, closures, floats, banks, and
+   interrupt forms into the portable source subset.
+5. Rebuilding stage 1 from the host, then stage 2 and stage 3 on the Atari,
+   and checking that stages 2 and 3 are byte-identical.
+
+The overlay demo and the R7RS platform boundary are the two foundations for
+that work.

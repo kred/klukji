@@ -12,13 +12,15 @@
 ;;;  * Code is loaded at $2000. The entry trampoline jumps over procedure
 ;;;    bodies into the top-level executable forms.
 
-(import (chicken base)
-        (chicken bitwise)
-        (chicken file)
-        (chicken io)
-        (chicken string)
+(import (scheme base)
+        (scheme char)
+        (scheme file)
+        (scheme read)
+        (scheme write)
         (scheme eval)
-        scheme)
+        (scheme process-context))
+
+(include "platform.scm")
 
 ;; ---------------------------------------------------------------------
 ;; Association lists
@@ -166,11 +168,11 @@
 (define (fail msg)
   (set! errors (cons msg errors)))
 
-(define (exact-int? x)
-  (and (integer? x) (not (flonum? x))))
+(define (platform-exact-int? x)
+  (and (integer? x) (not (platform-flonum? x))))
 
 (define (describe-value value)
-  (if (exact-int? value) (number->string value) "?"))
+  (if (platform-exact-int? value) (number->string value) "?"))
 
 (define (rewrite-static-forms forms)
   ;; `define-abs` is a placement request, not a new evaluation rule.  Rewrite
@@ -198,13 +200,13 @@
    forms))
 
 (define (check-byte! value context)
-  (unless (and (exact-int? value) (>= value 0) (<= value 255))
+  (unless (and (platform-exact-int? value) (>= value 0) (<= value 255))
     (fail (string-append context ": byte out of range: "
                          (describe-value value))))
   value)
 
 (define (check-word! value context)
-  (unless (and (exact-int? value) (>= value 0) (<= value 65535))
+  (unless (and (platform-exact-int? value) (>= value 0) (<= value 65535))
     (fail (string-append context ": word out of range: "
                          (describe-value value))))
   value)
@@ -237,8 +239,8 @@
 
 (define (emit2! value)
   (check-word! value "emit2!")
-  (emit! (bitwise-and value #xFF))
-  (emit! (arithmetic-shift value -8)))
+  (emit! (platform-bitwise-and value #xFF))
+  (emit! (platform-arithmetic-shift value -8)))
 
 (define (here) code-len)
 
@@ -299,7 +301,7 @@
              (unless (and (>= rel -128) (<= rel 127))
                (fail (string-append "branch out of range: "
                                     (symbol->string name))))
-             (vector-set! (code-vector) lo-position (bitwise-and rel #xFF)))
+             (vector-set! (code-vector) lo-position (platform-bitwise-and rel #xFF)))
            (fail (string-append "unknown label: "
                                 (symbol->string name))))))
    fixups))
@@ -312,9 +314,9 @@
             (target-offset (alist-ref-default name labels #f)))
        (if target-offset
            (let ((addr (+ ORG target-offset)))
-             (vector-set! (code-vector) pos (bitwise-and addr #xFF))
+             (vector-set! (code-vector) pos (platform-bitwise-and addr #xFF))
              (vector-set! (code-vector) (+ pos 1)
-                          (arithmetic-shift addr -8)))
+                          (platform-arithmetic-shift addr -8)))
            (fail (string-append "unknown absolute label: "
                                 (symbol->string name))))))
    abs-fixups))
@@ -572,21 +574,21 @@
   (let ((op (car expr))
         (args (cdr expr)))
     (if (and (= (length args) 2)
-             (exact-int? (car args))
-             (exact-int? (cadr args)))
-        (let ((a (bitwise-and (car args) #xFF))
-              (b (bitwise-and (cadr args) #xFF))
+             (platform-exact-int? (car args))
+             (platform-exact-int? (cadr args)))
+        (let ((a (platform-bitwise-and (car args) #xFF))
+              (b (platform-bitwise-and (cadr args) #xFF))
               (value #f)
               (ok #t))
           (case op
-            ((+)  (set! value (bitwise-and (+ a b) #xFF)))
-            ((-)  (set! value (bitwise-and (- a b) #xFF)))
-            ((*)  (set! value (bitwise-and (* a b) #xFF)))
+            ((+)  (set! value (platform-bitwise-and (+ a b) #xFF)))
+            ((-)  (set! value (platform-bitwise-and (- a b) #xFF)))
+            ((*)  (set! value (platform-bitwise-and (* a b) #xFF)))
             ((=)  (set! value (if (= a b) 1 0)))
             ((<)  (set! value (if (< a b) 1 0)))
             ((>)  (set! value (if (> a b) 1 0)))
-            ((band) (set! value (bitwise-and a b)))
-            ((bor)  (set! value (bitwise-ior a b)))
+            ((band) (set! value (platform-bitwise-and a b)))
+            ((bor)  (set! value (platform-bitwise-ior a b)))
             (else (set! ok #f)))
           (if ok
               (begin
@@ -609,7 +611,7 @@
      (let ((target (alist-ref-default (car f) labels #f)))
        (if target
            (vector-set! (code-vector) (cdr f)
-                        (bitwise-and (+ ORG target) #xFF))
+                        (platform-bitwise-and (+ ORG target) #xFF))
            (fail (string-append "unknown label: "
                                 (symbol->string (car f)))))))
    low-fixups)
@@ -618,7 +620,7 @@
      (let ((target (alist-ref-default (car f) labels #f)))
        (if target
            (vector-set! (code-vector) (cdr f)
-                        (arithmetic-shift (+ ORG target) -8))
+                        (platform-arithmetic-shift (+ ORG target) -8))
            (fail (string-append "unknown label: "
                                 (symbol->string (car f)))))))
    high-fixups))
@@ -1454,7 +1456,7 @@
                        (if target
                            (let ((disp (- target (+ ORG pos 2))))
                              (if (and (>= disp -128) (<= disp 127))
-                                 (bitwise-and disp #xFF)
+                                 (platform-bitwise-and disp #xFF)
                                  (begin
                                    (fail "optimizer: branch out of range")
                                    0)))
@@ -1465,7 +1467,7 @@
                      (let ((target (alist-ref-default (cdr arg)
                                                       label-addresses #f)))
                        (if target
-                           (bitwise-and target #xFF)
+                           (platform-bitwise-and target #xFF)
                            (begin
                              (fail "optimizer: unknown low-byte target")
                              0))))
@@ -1473,7 +1475,7 @@
                      (let ((target (alist-ref-default (cdr arg)
                                                       label-addresses #f)))
                        (if target
-                           (arithmetic-shift target -8)
+                           (platform-arithmetic-shift target -8)
                            (begin
                              (fail "optimizer: unknown high-byte target")
                              0))))
@@ -1495,8 +1497,8 @@
               (else
                (fail "optimizer: bad three-byte operand")
                0))))
-        (vector-set! out (+ pos 1) (bitwise-and addr #xFF))
-        (vector-set! out (+ pos 2) (arithmetic-shift addr -8))))))))
+        (vector-set! out (+ pos 1) (platform-bitwise-and addr #xFF))
+        (vector-set! out (+ pos 2) (platform-arithmetic-shift addr -8))))))))
 
 (define (rebuild-code! insns deleted label-index old-len)
   (let* ((n (vector-length insns))
@@ -1564,7 +1566,7 @@
               #f
               (let ((result (rebuild-code! insns deleted label-index old-len)))
                 (when result
-                  (print "Second pass: " second-pass-relaxed
+                  (platform-print "Second pass: " second-pass-relaxed
                          " branches relaxed, " second-pass-threaded
                          " jumps threaded, " second-pass-jmps
                          " jumps removed, " second-pass-tail-calls
@@ -1592,7 +1594,7 @@
                f= f< f> f<= f>= f<>))))
 
 (define (compile-value expr)
-  (if (or (exact-int? expr) (char? expr) (symbol? expr) (expression-form? expr))
+  (if (or (platform-exact-int? expr) (char? expr) (symbol? expr) (expression-form? expr))
       (compile-expr expr)
       (begin
         (compile-stmt expr)
@@ -1661,7 +1663,7 @@
        (pair? (procedure-frame-ranges name))))
 
 (define (literal-byte x)
-  (cond ((and (exact-int? x) (>= x 0) (<= x 255)) x)
+  (cond ((and (platform-exact-int? x) (>= x 0) (<= x 255)) x)
         ((char? x) (char-code x "literal argument"))
         (else #f)))
 
@@ -1906,7 +1908,7 @@
     (else (fail "unknown memory model"))))
 
 (define (compile-screen! row col code)
-  (if (and (exact-int? row) (exact-int? col))
+  (if (and (platform-exact-int? row) (platform-exact-int? col))
       (if (and (< row 24) (< col 40))
           (let ((offset (+ (* row 40) col)))
             (if (< offset 256)
@@ -1917,8 +1919,8 @@
                   (emit! #x91) (emit! SCREEN-LO))
                 ;; Crossing a page: build a temporary pointer after evaluating
                 ;; the value so expression temporaries cannot clobber it.
-                (let ((page (arithmetic-shift offset -8))
-                      (low (bitwise-and offset #xFF)))
+                (let ((page (platform-arithmetic-shift offset -8))
+                      (low (platform-bitwise-and offset #xFF)))
                   (compile-expr code) (pha!)
                   (lda-zp! SCREEN-HI) (clc!) (adc-imm! page)
                   (sta-zp! TEMP4)
@@ -1979,7 +1981,7 @@
     (define-label! done)))
 
 (define (power-of-two? n)
-  (and (> n 0) (zero? (bitwise-and n (- n 1)))))
+  (and (> n 0) (zero? (platform-bitwise-and n (- n 1)))))
 
 (define (setup-closure-pointer!)
   ;; A = closure id; leave entry pointer in $D2/$D3.
@@ -2105,8 +2107,8 @@
 
 (define (word-expression? expr)
   (cond
-   ((exact-int? expr) (> expr 255))
-   ((flonum? expr) #t)
+   ((platform-exact-int? expr) (> expr 255))
+   ((platform-flonum? expr) #t)
    ((char? expr) #f)
    ((string? expr) #t)
    ((vector? expr) #t)
@@ -2135,9 +2137,9 @@
   (emit-pop-word!))
 
 (define (emit-alloc! size)
-  (lda-imm! (bitwise-and size #xFF))
+  (lda-imm! (platform-bitwise-and size #xFF))
   (sta-abs! WOP)
-  (lda-imm! (arithmetic-shift size -8))
+  (lda-imm! (platform-arithmetic-shift size -8))
   (sta-abs! (+ WOP 1))
   (emit-abs-jump! #x20 '%%alloc))
 
@@ -2242,8 +2244,8 @@
     (define-label! data)
     (let ((data-start (here)))
       (emit! 1)
-      (emit! (bitwise-and len #xFF))
-      (emit! (arithmetic-shift len -8))
+      (emit! (platform-bitwise-and len #xFF))
+      (emit! (platform-arithmetic-shift len -8))
       (for-each
        (lambda (ch)
          (let ((n (char->integer ch)))
@@ -2326,17 +2328,17 @@
     (define-label! data)
     (let ((data-start (here)))
       (emit! 2)
-      (emit! (bitwise-and len #xFF))
-      (emit! (arithmetic-shift len -8))
+      (emit! (platform-bitwise-and len #xFF))
+      (emit! (platform-arithmetic-shift len -8))
       (let loop ((i 0))
         (when (< i len)
           (let ((e (vector-ref v i)))
             (cond
-             ((exact-int? e)
+             ((platform-exact-int? e)
               (unless (<= 0 e 65535)
                 (fail "vector literal element out of range"))
-              (emit! (bitwise-and e #xFF))
-              (emit! (arithmetic-shift e -8)))
+              (emit! (platform-bitwise-and e #xFF))
+              (emit! (platform-arithmetic-shift e -8)))
              ((char? e)
               (emit! (char-code e "vector literal"))
               (emit! 0))
@@ -2371,10 +2373,10 @@
     (lda-imm! 2)
     (sta-ind-y! TEMP1)
     (ldy-imm! 1)
-    (lda-imm! (bitwise-and (length args) #xFF))
+    (lda-imm! (platform-bitwise-and (length args) #xFF))
     (sta-ind-y! TEMP1)
     (iny!)
-    (lda-imm! (arithmetic-shift (length args) -8))
+    (lda-imm! (platform-arithmetic-shift (length args) -8))
     (sta-ind-y! TEMP1)
     (let loop ((i (- (length args) 1)))
       (when (>= i 0)
@@ -2921,15 +2923,15 @@
 
 (define (compile-word-expr expr)
   (cond
-   ((exact-int? expr)
+   ((platform-exact-int? expr)
     (unless (<= 0 expr 65535)
       (fail (string-append "word literal out of range: "
                            (number->string expr))))
-    (lda-imm! (bitwise-and expr #xFF))
+    (lda-imm! (platform-bitwise-and expr #xFF))
     (sta-abs! WACC)
-    (lda-imm! (arithmetic-shift expr -8))
+    (lda-imm! (platform-arithmetic-shift expr -8))
     (sta-abs! (+ WACC 1)))
-   ((flonum? expr) (compile-float-literal! expr))
+   ((platform-flonum? expr) (compile-float-literal! expr))
    ((string? expr) (compile-string-literal! expr))
    ((vector? expr) (compile-vector-literal! expr))
    ((char? expr)
@@ -2993,7 +2995,7 @@
 
 (define (compile-expr expr)
   (cond
-   ((exact-int? expr) (lda-imm! expr))
+   ((platform-exact-int? expr) (lda-imm! expr))
    ((char? expr) (lda-imm! (char-code expr "character literal")))
    ((symbol? expr)
     (if (word-variable? expr)
@@ -3013,11 +3015,11 @@
         (case op
           ((+)
            (let ((a (cadr expr)) (b (caddr expr)))
-             (cond ((exact-int? b)
+             (cond ((platform-exact-int? b)
                     (if (zero? b)
                         (compile-expr a)
                         (begin (compile-expr a) (clc!) (adc-imm! b))))
-                   ((exact-int? a)
+                   ((platform-exact-int? a)
                     (if (zero? a)
                         (compile-expr b)
                         (begin (compile-expr b) (clc!) (adc-imm! a))))
@@ -3027,9 +3029,9 @@
                     (pla!) (clc!) (adc-zp! TEMP2)))))
           ((-)
            (let ((a (cadr expr)) (b (caddr expr)))
-             (cond ((and (exact-int? b) (zero? b))
+             (cond ((and (platform-exact-int? b) (zero? b))
                     (compile-expr a))
-                   ((exact-int? b)
+                   ((platform-exact-int? b)
                     (compile-expr a) (sec!) (sbc-imm! b))
                    (else
                     (compile-expr a) (pha!)
@@ -3037,9 +3039,9 @@
                     (pla!) (sec!) (sbc-zp! TEMP2)))))
           ((=)
            (let ((a (cadr expr)) (b (caddr expr)))
-             (cond ((exact-int? b)
+             (cond ((platform-exact-int? b)
                     (compile-expr a) (cmp-imm! b))
-                   ((exact-int? a)
+                   ((platform-exact-int? a)
                     (compile-expr b) (cmp-imm! a))
                    (else
                     (compile-expr a) (pha!)
@@ -3048,10 +3050,10 @@
              (emit-equal-result!)))
           ((<)
            (let ((a (cadr expr)) (b (caddr expr)))
-             (cond ((exact-int? b)
+             (cond ((platform-exact-int? b)
                     (compile-expr a) (cmp-imm! b)
                     (emit-less-result!))
-                   ((exact-int? a)
+                   ((platform-exact-int? a)
                     (compile-expr b) (cmp-imm! a)
                     (emit-greater-result!))
                    (else
@@ -3061,10 +3063,10 @@
                     (emit-less-result!)))))
           ((>)
            (let ((a (cadr expr)) (b (caddr expr)))
-             (cond ((exact-int? b)
+             (cond ((platform-exact-int? b)
                     (compile-expr a) (cmp-imm! b)
                     (emit-greater-result!))
-                   ((exact-int? a)
+                   ((platform-exact-int? a)
                     (compile-expr b) (cmp-imm! a)
                     (emit-less-result!))
                    (else
@@ -3074,10 +3076,10 @@
                     (emit-greater-result!)))))
           ((*)
            (let ((a (cadr expr)) (b (caddr expr)))
-             (cond ((and (exact-int? b)
+             (cond ((and (platform-exact-int? b)
                          (or (zero? b) (= b 1) (power-of-two? b)))
                     (compile-multiply-constant a b))
-                   ((and (exact-int? a)
+                   ((and (platform-exact-int? a)
                          (or (zero? a) (= a 1) (power-of-two? a)))
                     (compile-multiply-constant b a))
                    (else
@@ -3115,7 +3117,7 @@
           ((vector-length) (compile-vector-length! (cadr expr)))
           ((peek)
            (let ((addr (cadr expr)))
-             (if (exact-int? addr) (lda-abs! addr)
+             (if (platform-exact-int? addr) (lda-abs! addr)
                  (fail "peek needs a literal address"))))
           ((peek-page)
            ;; (peek-page page off): read $4000 + page*256 + off, 0<=page<64.
@@ -3127,8 +3129,8 @@
           ((abyte)
            (let ((base (cadr expr))
                  (idx (caddr expr)))
-             (if (exact-int? idx)
-                 (lda-abs! (bitwise-and (+ base idx) #xFFFF))
+             (if (platform-exact-int? idx)
+                 (lda-abs! (platform-bitwise-and (+ base idx) #xFFFF))
                  (begin
                    (compile-expr idx)
                    (tax!)
@@ -3162,10 +3164,10 @@
                  (lda-zp! TEMP1))))
           ((quotient modulo remainder)
            (let ((a (cadr expr)) (b (caddr expr)))
-             (cond ((and (exact-int? b) (zero? b))
+             (cond ((and (platform-exact-int? b) (zero? b))
                     (compile-expr a)
                     (when (eq? op 'quotient) (lda-imm! 0)))
-                   ((and (exact-int? b) (power-of-two? b))
+                   ((and (platform-exact-int? b) (power-of-two? b))
                     (compile-expr a)
                     (if (eq? op 'quotient)
                         (let loop ((v b))
@@ -3180,11 +3182,11 @@
                     (emit-divmod! (eq? op 'quotient))))))
           ((band)
            (let ((a (cadr expr)) (b (caddr expr)))
-             (cond ((exact-int? b)
+             (cond ((platform-exact-int? b)
                     (cond ((= b 255) (compile-expr a))
                           ((zero? b) (compile-expr a) (lda-imm! 0))
                           (else (compile-expr a) (and-imm! b))))
-                   ((exact-int? a)
+                   ((platform-exact-int? a)
                     (cond ((= a 255) (compile-expr b))
                           ((zero? a) (compile-expr b) (lda-imm! 0))
                           (else (compile-expr b) (and-imm! a))))
@@ -3194,11 +3196,11 @@
                     (pla!) (and-zp! TEMP2)))))
           ((bor)
            (let ((a (cadr expr)) (b (caddr expr)))
-             (cond ((exact-int? b)
+             (cond ((platform-exact-int? b)
                     (cond ((zero? b) (compile-expr a))
                           ((= b 255) (compile-expr a) (lda-imm! 255))
                           (else (compile-expr a) (ora-imm! b))))
-                   ((exact-int? a)
+                   ((platform-exact-int? a)
                     (cond ((zero? a) (compile-expr b))
                           ((= a 255) (compile-expr b) (lda-imm! 255))
                           (else (compile-expr b) (ora-imm! a))))
@@ -3217,7 +3219,7 @@
 
 (define (compile-stmt stmt)
   (cond
-   ((exact-int? stmt) (lda-imm! stmt))
+   ((platform-exact-int? stmt) (lda-imm! stmt))
    ((char? stmt) (lda-imm! (char-code stmt "character literal")))
    ((symbol? stmt) (compile-expr stmt))
    ((not (pair? stmt)) (fail "bad statement"))
@@ -3364,7 +3366,7 @@
          (emit! #x91) (emit! TEMP3))
         ((poke)
          (let ((addr (cadr stmt)))
-           (if (exact-int? addr)
+           (if (platform-exact-int? addr)
                (begin (compile-expr (caddr stmt)) (sta-abs! addr))
                (fail "poke needs a literal address"))))
         ((screen!) (compile-screen! (cadr stmt) (caddr stmt) (cadddr stmt)))
@@ -3372,10 +3374,10 @@
          (let ((base (cadr stmt))
                (idx (caddr stmt))
                (value (cadddr stmt)))
-           (if (exact-int? idx)
+           (if (platform-exact-int? idx)
                (begin
                  (compile-expr value)
-                 (sta-abs! (bitwise-and (+ base idx) #xFFFF)))
+                 (sta-abs! (platform-bitwise-and (+ base idx) #xFFFF)))
                (begin
                  (compile-expr value) (pha!)
                  (compile-expr idx) (tax!)
@@ -3412,7 +3414,7 @@
              (fail "return-word outside a word procedure")))
         ((jsr)
          (let ((addr (cadr stmt)))
-           (if (exact-int? addr)
+           (if (platform-exact-int? addr)
                (begin (emit! #x20) (emit2! addr))
                (fail "jsr needs a literal address"))))
         ((label)
@@ -3450,9 +3452,9 @@
   (if (> (length expr) n) (list-ref expr n) #f))
 
 (define (validate-int! v context)
-  (unless (and (exact-int? v) (>= v 0) (<= v 255))
+  (unless (and (platform-exact-int? v) (>= v 0) (<= v 255))
     (fail (string-append context ": literal must be 0..255"
-                         (if (exact-int? v)
+                         (if (platform-exact-int? v)
                              (string-append ", got " (number->string v))
                              "")))))
 
@@ -3462,9 +3464,9 @@
       (fail (string-append context ": character code out of range")))))
 
 (define (validate-word-int! v context)
-  (unless (and (exact-int? v) (>= v 0) (<= v 65535))
+  (unless (and (platform-exact-int? v) (>= v 0) (<= v 65535))
     (fail (string-append context ": word literal must be 0..65535"
-                         (if (exact-int? v)
+                         (if (platform-exact-int? v)
                              (string-append ", got " (number->string v))
                              "")))))
 
@@ -3484,7 +3486,7 @@
     (when (< i (vector-length v))
       (let ((e (vector-ref v i)))
         (cond
-         ((exact-int? e) (validate-word-int! e context))
+         ((platform-exact-int? e) (validate-word-int! e context))
          ((char? e) (validate-char! e context))
          (else
           (fail (string-append context
@@ -3493,8 +3495,8 @@
 
 (define (validate-word-expr! expr context)
   (cond
-   ((exact-int? expr) (validate-word-int! expr context))
-   ((flonum? expr)
+   ((platform-exact-int? expr) (validate-word-int! expr context))
+   ((platform-flonum? expr)
     (unless (finite? expr)
       (fail (string-append context ": float literal must be finite"))))
    ((string? expr) (validate-string-literal! expr context))
@@ -3548,7 +3550,7 @@
          (arity! expr 2 2 "vector-ref")
          (validate-word-expr! (cadr expr) context)
          (let ((idx (arg-at expr 2)))
-           (when (and (exact-int? idx) (> idx 125))
+           (when (and (platform-exact-int? idx) (> idx 125))
              (fail "vector-ref: literal index must be 0..125"))
            (validate-expr! idx context)))
         (else
@@ -3557,9 +3559,9 @@
    (else (fail (string-append context ": malformed word expression")))))
 
 (define (validate-addr! v context)
-  (unless (and (exact-int? v) (>= v 0) (<= v 65535))
+  (unless (and (platform-exact-int? v) (>= v 0) (<= v 65535))
     (fail (string-append context ": address must be a literal 0..65535"
-                         (if (exact-int? v)
+                         (if (platform-exact-int? v)
                              (string-append ", got " (number->string v))
                              "")))))
 
@@ -3585,7 +3587,7 @@
 
 (define (validate-expr! expr context)
   (cond
-   ((exact-int? expr) (validate-int! expr context))
+   ((platform-exact-int? expr) (validate-int! expr context))
    ((char? expr) (validate-char! expr context))
    ((symbol? expr) #t)
    ((pair? expr)
@@ -3639,7 +3641,7 @@
          (arity! expr 2 2 "string-ref")
          (validate-word-expr! (cadr expr) context)
          (let ((idx (arg-at expr 2)))
-           (when (and (exact-int? idx) (> idx 251))
+           (when (and (platform-exact-int? idx) (> idx 251))
              (fail "string-ref: literal index must be 0..251"))
            (validate-expr! idx context)))
         ((string=?)
@@ -3679,7 +3681,7 @@
    (else (fail (string-append context ": malformed expression")))))
 
 (define (validate-value! expr context)
-  (if (or (exact-int? expr) (char? expr) (symbol? expr) (expression-form? expr))
+  (if (or (platform-exact-int? expr) (char? expr) (symbol? expr) (expression-form? expr))
       (validate-expr! expr context)
       (validate-stmt! expr context)))
 
@@ -3733,7 +3735,7 @@
     (arity! expr 1 1 "bank!")
     (let ((n (arg-at expr 1)))
       (when n (validate-expr! n "bank!"))
-      (when (exact-int? n)
+      (when (platform-exact-int? n)
       (let ((n n)
             (limit (bank-limit memory-model)))
         (when (bank-supported? memory-model)
@@ -3743,7 +3745,7 @@
 
 (define (validate-stmt! stmt context)
   (cond
-   ((exact-int? stmt) (validate-int! stmt context))
+   ((platform-exact-int? stmt) (validate-int! stmt context))
    ((char? stmt) (validate-char! stmt context))
    ((symbol? stmt) #t)
    ((not (pair? stmt)) (fail (string-append context ": malformed statement")))
@@ -3786,7 +3788,7 @@
          (arity! stmt 3 3 "vector-set!")
          (validate-word-expr! (cadr stmt) context)
          (let ((idx (arg-at stmt 2)))
-           (when (and (exact-int? idx) (> idx 125))
+           (when (and (platform-exact-int? idx) (> idx 125))
              (fail "vector-set!: literal index must be 0..125"))
            (validate-expr! idx context))
          (validate-word-expr! (cadddr stmt) context))
@@ -3826,7 +3828,7 @@
          (arity! stmt 2 2 "vector!")
          (let ((addr (arg-at stmt 1)) (name (arg-at stmt 2)))
            (validate-addr! addr "vector! address")
-           (when (and (exact-int? addr) (= addr 65535))
+           (when (and (platform-exact-int? addr) (= addr 65535))
              (fail "vector!: address must be at most 65534"))
            (check-symbol! name "vector! handler")
            (when (symbol? name)
@@ -3981,11 +3983,12 @@
             (params (cdr head))
             (body (cddr form)))
         (let ((transformer
-               (handle-exceptions exn
-                 (begin (fail "define-macro: transformer could not be built")
-                        #f)
-                 (eval `(lambda ,params ,@body)
-                       (interaction-environment)))))
+               (guard (exn
+                       (else
+                        (begin (fail "define-macro: transformer could not be built")
+                               #f)))
+                 (platform-eval `(lambda ,params ,@body)
+                       (platform-interaction-environment)))))
           (if (procedure? transformer)
               (set! macro-defs (alist-set! name transformer macro-defs))
               (fail "define-macro: transformer is not a procedure")))))
@@ -3993,10 +3996,11 @@
       (let ((name head)
             (transformer-expr (caddr form)))
         (let ((transformer
-               (handle-exceptions exn
-                 (begin (fail "define-macro: transformer could not be built")
-                        #f)
-                 (eval transformer-expr (interaction-environment)))))
+               (guard (exn
+                       (else
+                        (begin (fail "define-macro: transformer could not be built")
+                               #f)))
+                 (platform-eval transformer-expr (platform-interaction-environment)))))
           (if (procedure? transformer)
               (set! macro-defs (alist-set! name transformer macro-defs))
               (fail "define-macro: transformer is not a procedure")))))
@@ -4016,8 +4020,8 @@
         (begin (fail "macro expansion limit exceeded") form)
         (let ((transformer (cdr (assoc (car form) macro-defs))))
           (let ((result
-                 (handle-exceptions exn
-                   (begin (fail "macro expansion failed") #f)
+                 (guard (exn
+                         (else (begin (fail "macro expansion failed") #f)))
                    (apply transformer (cdr form)))))
             (if result (expand-macros-in-form result) form)))))
    ((pair? form)
@@ -4091,8 +4095,8 @@
 (define (expand-quote datum)
   (cond
    ((null? datum) 0)
-   ((exact-int? datum) datum)
-   ((flonum? datum) datum)
+   ((platform-exact-int? datum) datum)
+   ((platform-flonum? datum) datum)
    ((char? datum) datum)
    ((string? datum) datum)
    ((vector? datum) datum)
@@ -4425,7 +4429,7 @@
   (cond
    ((string? form) #t)
    ((vector? form) #t)
-   ((flonum? form) #t)
+   ((platform-flonum? form) #t)
    ((not (pair? form)) #f)
    (else
     (or (memv (car form)
@@ -4868,18 +4872,18 @@
   (when (= (vector-length bytes) 0)
     (fail "refusing to write an empty XEX"))
   (let ((port (open-output-file path)))
-    (write-byte #xFF port)
-    (write-byte #xFF port)
-    (write-byte (bitwise-and org #xFF) port)
-    (write-byte (arithmetic-shift org -8) port)
+    (platform-write-byte #xFF port)
+    (platform-write-byte #xFF port)
+    (platform-write-byte (platform-bitwise-and org #xFF) port)
+    (platform-write-byte (platform-arithmetic-shift org -8) port)
     (let ((end (+ org (vector-length bytes) -1)))
-      (write-byte (bitwise-and end #xFF) port)
-      (write-byte (arithmetic-shift end -8) port))
-    (for-each (lambda (b) (write-byte b port)) (vector->list bytes))
-    (write-byte #xE0 port) (write-byte #x02 port)
-    (write-byte #xE1 port) (write-byte #x02 port)
-    (write-byte (bitwise-and run-address #xFF) port)
-    (write-byte (arithmetic-shift run-address -8) port)
+      (platform-write-byte (platform-bitwise-and end #xFF) port)
+      (platform-write-byte (platform-arithmetic-shift end -8) port))
+    (for-each (lambda (b) (platform-write-byte b port)) (vector->list bytes))
+    (platform-write-byte #xE0 port) (platform-write-byte #x02 port)
+    (platform-write-byte #xE1 port) (platform-write-byte #x02 port)
+    (platform-write-byte (platform-bitwise-and run-address #xFF) port)
+    (platform-write-byte (platform-arithmetic-shift run-address -8) port)
     (close-output-port port)))
 
 ;; ---------------------------------------------------------------------
@@ -5238,10 +5242,11 @@
   (set! forms (rewrite-static-forms forms))
   ;; PASS 0: expand user macros, then built-ins, then lift lambdas.
   (set! forms
-        (handle-exceptions exn
-          (begin
-            (fail "malformed source form rejected during expansion")
-            forms)
+        (guard (exn
+                (else
+                 (begin
+                   (fail "malformed source form rejected during expansion")
+                   forms)))
           (begin
             (set! forms (expand-macros! forms))
             (set! forms (expand-forms! forms))
@@ -5252,12 +5257,12 @@
   (when (pair? errors) (set! forms '()))
   ;; PASS 1: analyze the full source and validate every definition.
   (analyze-program! forms)
-  (handle-exceptions exn
-    (fail "malformed source form rejected by validator")
+  (guard (exn
+          (else (fail "malformed source form rejected by validator")))
     (validate-forms! forms))
   (if (pair? errors)
       (begin
-        (for-each (lambda (e) (print "VALIDATION ERROR: " e))
+        (for-each (lambda (e) (platform-print "VALIDATION ERROR: " e))
                   (reverse errors))
         #f)
       (begin
@@ -5268,7 +5273,7 @@
           (set! forms (car pruned))
           (set! dead-procedures (cdr pruned)))
         (when (> dead-procedures 0)
-          (print "Dead procedures: " dead-procedures
+          (platform-print "Dead procedures: " dead-procedures
                  " unused definition(s) removed"))
         (analyze-program! forms)
         (preallocate-globals! forms)
@@ -5295,7 +5300,7 @@
               (sta-abs! (+ HEAP-PTR 1))
               (bcs! fail)
               (lda-abs! (+ HEAP-PTR 1))
-              (cmp-imm! (arithmetic-shift HEAP-LIMIT -8))
+              (cmp-imm! (platform-arithmetic-shift HEAP-LIMIT -8))
               (bcs! fail)
               (lda-abs! WTMP)
               (sta-abs! WACC)
@@ -5347,14 +5352,14 @@
                    (rts!))))
              (map car lambda-info)))
           (define-label! init)
-          (lda-imm! (arithmetic-shift SCREEN-BASE -8))
+          (lda-imm! (platform-arithmetic-shift SCREEN-BASE -8))
           (sta-zp! SCREEN-HI)
           (lda-imm! 0)
           (sta-zp! SCREEN-LO)
           (when heap-used?
-            (lda-imm! (bitwise-and HEAP-BASE #xFF))
+            (lda-imm! (platform-bitwise-and HEAP-BASE #xFF))
             (sta-abs! HEAP-PTR)
-            (lda-imm! (arithmetic-shift HEAP-BASE -8))
+            (lda-imm! (platform-arithmetic-shift HEAP-BASE -8))
             (sta-abs! (+ HEAP-PTR 1)))
           (when first-class-used?
             (lda-imm! (length user-procedure-order))
@@ -5388,17 +5393,17 @@
           (resolve-byte-fixups!)
           (if (pair? errors)
               (begin
-                (for-each (lambda (e) (print "ERROR: " e)) (reverse errors))
+                (for-each (lambda (e) (platform-print "ERROR: " e)) (reverse errors))
                 #f)
               (if (or (> (+ ORG code-len) CODE-LIMIT)
                       (and heap-used? (>= (+ ORG code-len) HEAP-BASE)))
                   (begin
-                    (print "ERROR: code overlaps reserved Atari memory: ends at $"
+                    (platform-print "ERROR: code overlaps reserved Atari memory: ends at $"
                            (number->string (+ ORG code-len) 16))
                     #f)
                   (begin
                     (write-xex path (code-vector) ORG ORG)
-                    (print "Wrote " path " (" code-len " bytes, zp used up to "
+                    (platform-print "Wrote " path " (" code-len " bytes, zp used up to "
                            (- zp-next 1) ")")
-                    (print "Constant folds: " const-fold-count)
+                    (platform-print "Constant folds: " const-fold-count)
                     #t)))))))

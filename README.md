@@ -128,6 +128,7 @@ state. Short effects temporarily overlay the harmony voice.
 | [Library Reference](docs/reference/library.md) | Complete API for the Atari hardware library, with parameters and examples. |
 | [Atari Reference](docs/reference/atari.md) | Memory map, display modes, font codes, palette, PMG, POKEY, and banking. |
 | [Compiler Internals](docs/compiler.md) | Pipeline, zero-page ABI, code generation, closures, tail calls, and XEX layout. |
+| [Portability](docs/portability.md) | R7RS/platform boundary, banked overlay prototype, and the remaining native-compiler work. |
 | [Optimization](docs/optimization.md) | Second-pass design, safety rules, measured savings, and research references. |
 | [Tetris Guide](docs/tetris.md) | Game rules, architecture, rendering, audio, PMG mask, and source tour. |
 | [Testing](docs/testing.md) | Test suites, emulator probes, monitor recipes, mutation testing, and current results. |

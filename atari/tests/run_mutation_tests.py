@@ -15,9 +15,9 @@ MUTANTS = [
  ("bne-opcode", '(define (bne! label) (long-branch! #xF0 label))',
                  '(define (bne! label) (long-branch! #xD0 label))'),
  ("relative-fixup", '(- target (+ lo-position 1))', '(- target (+ lo-position 2))'),
- ("fold-minus", '((-)  (set! value (bitwise-and (- a b) #xFF)))',
-                '((-)  (set! value (bitwise-and (- b a) #xFF)))'),
- ("value-classifier", '(if (or (exact-int? expr) (char? expr) (symbol? expr) (expression-form? expr))',
+ ("fold-minus", '((-)  (set! value (platform-bitwise-and (- a b) #xFF)))',
+                '((-)  (set! value (platform-bitwise-and (- b a) #xFF)))'),
+ ("value-classifier", '(if (or (platform-exact-int? expr) (char? expr) (symbol? expr) (expression-form? expr))',
                       '(if (expression-form? expr)'),
  ("or-variadic", '''(for-each
                   (lambda (e)

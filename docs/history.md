@@ -275,6 +275,11 @@ builds the native Tetris source to a 24,580-byte XEX whose code segment ends
 at `$7FF7`, below the mode-4 screen.  The Atari-built XEX matches the
 Python-harness build byte for byte.
 
+The compiler source itself is now R7RS plus a `platform-*` boundary.  The host
+implementation lives in `atari/platform.scm`; the CHICKEN-only imports are
+gone from `compiler.scm`.  A bank-2 overlay demo (`selfhost/overlay-demo.scm`)
+proves resident-to-overlay calls on a 130XE.
+
 The remaining gap is the full main compiler.  Its 5,404-line source uses
 strings, lists, vectors, closures, floats, banks, and host-side macro
 evaluation.  Those features do not fit in the resident code window with the
