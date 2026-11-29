@@ -26,10 +26,12 @@ Klukji is a self-contained 8-bit development stack:
   test suite.
 - **A native bootstrap**: `selfhost/` contains the portable compiler core that
   runs under DOS 2.5 on a 130XE, compiles itself byte-identically, and builds
-  Tetris natively. It uses the 130XE extended bank for compiler tables and a
-  single above-code frame window. The full optimizing compiler with macros,
-  closures, strings, lists, vectors, floats, and banks remains the host tool;
-  see [selfhost/README.md](selfhost/README.md) for the architecture, verified
+  Tetris natively. It uses the 130XE extended banks for compiler tables, map
+  metadata, and executable overlays. A real code-generation pass (`s-cond`)
+  now runs from bank 2 and the partitioned compiler still reproduces stage 3
+  byte-for-byte. The full optimizing compiler with macros, closures, strings,
+  lists, vectors, floats, and banks remains the host tool; see
+  [selfhost/README.md](selfhost/README.md) for the architecture, verified
   hashes, and the remaining gap.
 - **A book and a reference manual** that explain the machine, the language,
   the library, the compiler, and the game from first principles.

@@ -262,16 +262,17 @@ strings, lists, vectors, floats, banks, and interrupts.
 The native core uses the 130XE extended bank at `$4000-$7FFF` for procedure,
 global, local, label, and source-label tables.  Table helpers stay below
 `$4000`, select bank 1 through `PORTB`, access the table, and return to base
-memory.  Compiler code runs at `$2000-$AF75`; compiler globals live below
-`$B000`, procedure frames start at `$B000`, scratch stacks sit at
-`$B500-$B6FF`, and DOS buffers at `$B700-$B77F`.  Bank 1 holds symbol/label
-tables and bank 2 holds procedure lengths and relocation records.  Target frame addresses are emitted into the output XEX
+memory.  Compiler code runs at `$2000-$B09C`; compiler globals live below
+`$B800`, procedure frames start at `$B800`, scratch stacks sit at
+`$BE00-$BEFF`, and DOS names/buffers/token data at `$BF20-$BF8F`.  Bank 1
+holds symbol/label tables, bank 2 holds executable overlays, and bank 3 holds
+procedure lengths and relocation records.  Target frame addresses are emitted into the output XEX
 but are never written into live compiler memory, so the compiler and target
 can share the same frame window.
 
 Stage 1 is built by the host compiler.  Stage 1 builds stage 2 on an Atari
 130XE under DOS 2.5, stage 2 builds stage 3, and stages 2 and 3 are
-byte-identical (`3a862fcf0f39c53345df49dfff8b08639d0eeff1`).  The same stage 2
+byte-identical (`855b4e04b1b7bbf004ebd5b3dab58d558590823f`).  The same stage 2
 builds the native Tetris source to a 24,580-byte XEX whose code segment ends
 at `$7FF7`, below the mode-4 screen.  The Atari-built XEX matches the
 Python-harness build byte for byte.
@@ -282,15 +283,19 @@ gone from `compiler.scm`.  Bank-2 overlay demos (`selfhost/overlay-demo.scm` and
 `overlay-trampoline.scm`) prove resident-to-overlay and overlay-to-resident
 calls on a 130XE, including the bank-switching return-stub ABI.  A first
 procedure partitioner (`selfhost/partition.py`) reads bcomp's explicit
-procedure-length and relocation tables from bank 2, moves multiple procedures
+procedure-length and relocation tables from bank 3, moves multiple procedures
 to a contiguous bank-2 overlay, relocates internal JSR/JMP targets, patches
 resident call sites, installs descriptor and return stubs, and loads the
-overlay image before the program entry.  Overlay calls into resident procedures in the
-banked window use a `$0700` bank-switch trampoline and per-target thunks.  A native
-runtime (`selfhost/native-runtime.scm`) now allocates list, string, and vector
-objects from an `$AD00` bump heap and passes its probe on Atari800.
+overlay before the program entry.  Overlay calls to any resident address use a
+high-memory bank-switch trampoline and per-target thunks, because resident
+table helpers may leave bank 1 or 3 selected.  The `cond` code generator
+(`s-cond`) now runs from a 590-byte bank-2 overlay; the partitioned compiler
+rebuilds itself and Tetris byte-identically, and it also ran under DOS 2.5 on
+Atari800.
+A native runtime (`selfhost/native-runtime.scm`) allocates list, string, and
+vector objects from an `$AD00` bump heap and passes its probe on Atari800.
 
-The remaining gap is the full main compiler.  Its 5,404-line source uses
+The remaining gap is the full main compiler.  Its 5,409-line source uses
 strings, lists, vectors, closures, floats, banks, and host-side macro
 evaluation.  Those features do not fit in the resident code window with the
 core; the next step is a segmented executable with cold feature code in

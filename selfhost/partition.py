@@ -7,9 +7,10 @@ The compiler is run under the Python 6502 harness to obtain its procedure
 lengths and relocation records.  Selected procedure bodies are copied into a
 contiguous overlay at $4000, recorded JSR/JMP operands are relocated,
 resident call sites are patched to descriptor stubs, and a loader copies the
-overlay image from $AE00 into bank 2 before entry.  Relative branches inside a procedure remain
-valid.  Overlay calls into the banked resident window go through a resident
-$0700 trampoline and per-target overlay thunks.
+staged overlay into bank 2 before entry.  Relative branches inside a
+procedure remain valid.  Every overlay call to resident code goes through a
+high-memory trampoline and a per-target overlay thunk, because a resident
+helper may leave bank 1 or 3 selected.
 
 """
 import importlib.util
@@ -73,7 +74,7 @@ def compile_with_map(compiler, source):
         raise SystemExit("compiler produced no output")
     out = bytearray(cio.output)
     tables = cpu.banks[1]
-    mapbank = cpu.banks[2]
+    mapbank = cpu.banks[3]
     procs = []
     for i in range(256):
         base = 0x4000 + i * 16
@@ -137,18 +138,32 @@ def disasm(code, start, end):
         a += ln
 
 
-def assemble_loader(length, base=0x0580):
+def assemble_loader(length, stage, base=0x0580):
+    """Copy `length` bytes from `stage` to $4000 in bank 2, then enter $2000."""
+    pages, rem = divmod(length, 256)
     code = bytearray()
-    code += b"\xad\x01\xd3\x29\xcf\x09\x08\x8d\x01\xd3"
-    code += b"\xa2\x00"
+    code += b"\xad\x01\xd3\x29\xc3\x09\x08\x8d\x01\xd3"  # bank 2
+    code += b"\xa9" + bytes([stage & 0xFF]) + b"\x85\x08\xa9" + bytes([stage >> 8]) + b"\x85\x09"  # src
+    code += b"\xa9\x00\x85\x0a\xa9\x40\x85\x0b"          # dst = $4000
+    code += bytes([0xa2, pages & 0xFF])
+    code += bytes([0xf0, 0x10])                                  # no full page
     loop = len(code)
-    code += b"\xbd\x00\xae"
-    code += b"\x9d\x00\x40"
-    code += b"\xe8"
-    code += b"\xe0" + bytes([length])
-    off = loop - (len(code) + 2)
-    code += b"\xd0" + bytes([off & 0xFF])
-    code += b"\xad\x01\xd3\x29\xc3\x09\x30\x8d\x01\xd3"
+    code += b"\xa0\x00"
+    page = len(code)
+    code += b"\xb1\x08\x91\x0a\xc8"
+    code += bytes([0xd0, (page - (len(code) + 2)) & 0xFF])
+    code += b"\xe6\x09\xe6\x0b\xca"
+    code += bytes([0xd0, (loop - (len(code) + 2)) & 0xFF])
+    partial = len(code)
+    code += bytes([0xa0, rem & 0xFF])
+    code += b"\xf0\x09"
+    part = len(code)
+    code += b"\xb1\x08\x91\x0a\xc8"
+    code += bytes([0xc0, rem & 0xFF])
+    code += bytes([0xd0, (part - (len(code) + 2)) & 0xFF])
+    # Patch the no-full-page branch, now that `partial` is known.
+    code[29] = (partial - 30) & 0xFF
+    code += b"\xad\x01\xd3\x29\xc3\x09\x30\x8d\x01\xd3"  # base bank
     code += b"\x4c\x00\x20"
     return bytes(code)
 
@@ -200,14 +215,18 @@ def main():
             new_target = placement[moved][2] + (target - ob)
             overlay[at] = new_target & 0xFF
             overlay[at + 1] = new_target >> 8
-        elif 0x4000 <= target < 0x8000:
+        else:
+            # Every resident call goes through the restoring trampoline.
+            # A direct call may leave bank 1/3 selected and hide the overlay.
             hidden.append((key, pos, target))
-    # Append overlay thunks for resident targets hidden by bank 2.
+    # Append overlay thunks for every resident target.
     thunk = {}
+    thunk_sites = []
     for _, _, target in hidden:
         if target in thunk:
             continue
         thunk[target] = 0x4000 + len(overlay)
+        thunk_sites.append(thunk[target])
         overlay += bytes([0xA9, target & 0xFF, 0x85, 0x06,
                           0xA9, target >> 8, 0x85, 0x07,
                           0x20, 0x00, 0x07, 0x60])
@@ -216,10 +235,15 @@ def main():
         at = placement[key][3] + (pos - body)
         overlay[at] = thunk[target] & 0xFF
         overlay[at + 1] = thunk[target] >> 8
-    # Resident call sites -> per-procedure descriptor stubs at $0500+16*i.
-    stub_base = 0x0500
-    generic = 0x0540
-    loader = 0x0580
+    # Resident call sites -> per-procedure descriptor stubs.
+    # Keep the runtime above $8000: DOS owns low memory, and bank 2 hides
+    # $4000-$7FFF while an overlay is executing.
+    runtime_base = max(code_end, 0x8000)
+    RUNTIME_SIZE = 200
+    stub_base = runtime_base
+    generic = runtime_base + 64
+    rc = runtime_base + 96
+    loader = runtime_base + 128
     for i, (key, body, end, length) in enumerate(selected):
         stub = stub_base + 16 * i
         for pos, target in relocs:
@@ -229,39 +253,45 @@ def main():
                 continue
             code_data[pos - code_start] = stub & 0xFF
             code_data[pos - code_start + 1] = stub >> 8
-    # Low-memory stubs, generic trampoline, resident-call trampoline, loader.
-    low = bytearray(0x0800 - 0x0500)
+    for site in thunk_sites:
+        overlay[site - 0x4000 + 9] = rc & 0xFF
+        overlay[site - 0x4000 + 10] = rc >> 8
+    runtime = bytearray(RUNTIME_SIZE)
     for i, name in enumerate(names):
         key = name[:8]
         target = placement[key][2]
         stub = bytes([0xA9, target & 0xFF, 0x85, 0x04,
                       0xA9, target >> 8, 0x85, 0x05,
                       0x4C, generic & 0xFF, generic >> 8])
-        low[16 * i:16 * i + len(stub)] = stub
+        runtime[16 * i:16 * i + len(stub)] = stub
     gen = bytearray()
-    gen += b"\xad\x01\xd3\x29\xcf\x09\x08\x8d\x01\xd3"
+    gen += b"\xad\x01\xd3\x29\xc3\x09\x08\x8d\x01\xd3"
     ret = generic + 19
     gen += bytes([0xA9, ret >> 8, 0x48, 0xA9, (ret - 1) & 0xFF, 0x48])
     gen += b"\x6c\x04\x00"
     gen += b"\x48"
     gen += b"\xad\x01\xd3\x29\xc3\x09\x30\x8d\x01\xd3"
     gen += b"\x68\x60"
-    low[generic - 0x0500:generic - 0x0500 + len(gen)] = gen
-    # Overlay -> resident trampoline at $0700.  Entered with bank 2 selected
-    # and the target in $06/$07.  It switches to bank 0, jumps indirect with
-    # an RTS-order return stub, then restores bank 2 and A.
-    rc = 0x0700
+    runtime[generic - runtime_base:generic - runtime_base + len(gen)] = gen
+    # Overlay -> resident trampoline.  Entered with bank 2 selected and the
+    # target in $06/$07.  Switch to base memory, jump indirectly with an
+    # RTS-order return stub, then restore bank 2 and A.
     rcb = bytearray(b"\xad\x01\xd3\x29\xc3\x09\x30\x8d\x01\xd3")
     after = rc + 19
     rcb += bytes([0xa9, after >> 8, 0x48, 0xa9, (after - 1) & 0xFF, 0x48])
     rcb += b"\x6c\x06\x00"
     rcb += b"\x48"
-    rcb += b"\xad\x01\xd3\x29\xcf\x09\x08\x8d\x01\xd3"
+    rcb += b"\xad\x01\xd3\x29\xc3\x09\x08\x8d\x01\xd3"
     rcb += b"\x68\x60"
-    low[rc - 0x0500:rc - 0x0500 + len(rcb)] = rcb
-    ldr = assemble_loader(len(overlay), loader)
-    low[loader - 0x0500:loader - 0x0500 + len(ldr)] = ldr
-    out_segs = [(0x0500, low), (code_start, code_data), (0xAE00, overlay)]
+    runtime[rc - runtime_base:rc - runtime_base + len(rcb)] = rcb
+    # Staging follows the runtime, still below compiler state at $B800.
+    stage = runtime_base + RUNTIME_SIZE
+    if stage + len(overlay) > 0xB800:
+        raise SystemExit(f"overlay needs {len(overlay)} bytes but only "
+                         f"{0xB800 - stage} fit before compiler state")
+    ldr = assemble_loader(len(overlay), stage, loader)
+    runtime[loader - runtime_base:loader - runtime_base + len(ldr)] = ldr
+    out_segs = [(code_start, code_data), (runtime_base, runtime), (stage, overlay)]
     write_xex(out_segs, loader, outpath)
     print("partitioned " + ", ".join(k for k, *_ in selected) +
           f" ({len(overlay)} overlay bytes at $4000)")

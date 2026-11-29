@@ -76,11 +76,12 @@ produced the same bytes.
 
 ## Banked overlay prototype
 
-The 130XE has four 16K banks at `$4000-$7FFF`.  The native compiler already
-uses bank 1 for its tables.  `selfhost/overlay-demo.scm` now exercises the
-next step: resident code copies a nine-byte routine into bank 2, selects bank
-2, calls `$4000`, and returns to base memory.  The routine stores `5` at
-`$0600`.
+The 130XE has four 16K banks at `$4000-$7FFF`.  The native compiler uses
+bank 1 for its tables, bank 2 for executable procedure overlays, and bank 3
+for procedure lengths and relocation records.  `selfhost/overlay-demo.scm`
+exercises the basic step: resident code copies a nine-byte routine into bank
+2, selects bank 2, calls `$4000`, and returns to base memory.  The routine
+stores `5` at `$0600`.
 
 ```sh
 make -C selfhost test-overlay
@@ -109,64 +110,82 @@ overlay: bank 2 called back into resident code; result 11
 This is the two-way call ABI a segmented compiler will use.  Both demos were
 also run through Atari800 in 130XE mode under DOS 2.5.
 
-## First procedure partitioner
+## Procedure partitioner and banked compiler pass
 
 `selfhost/partition.py` is the first descriptor/linker step.  It runs the
 bootstrap compiler under the Python harness, reads procedure names from the
-bank-1 table and explicit code lengths/relocation records from bank 2, selects
+bank-1 table and explicit code lengths/relocation records from bank 3, selects
 one or more procedures, and copies them into a contiguous overlay at `$4000`
 in bank 2.  The recorded JSR/JMP operands are relocated to the new addresses,
-resident call sites are patched to descriptor stubs.  Calls from an overlay
-into the banked resident `$4000-$7FFF` window go through a resident `$0700`
+and resident call sites are patched to descriptor stubs.
+
+Every overlay call to resident code goes through a high-memory cross-bank
 trampoline: the linker appends a per-target overlay thunk that puts the target
-in `$06/$07`, calls `$0700`, and lets the trampoline switch to bank 0, jump
-indirectly with an RTS-order return stub, restore bank 2, and preserve A.
+in `$06/$07` and calls the trampoline, which switches to base memory, jumps
+indirectly with an RTS-order return stub, restores bank 2, and preserves A.
+This is required even for resident helpers below `$4000`, because a helper may
+select bank 1 or 3 for a table access and return with base memory selected.
+The trampoline, descriptor stubs, and loader sit above `$8000`, outside the
+DOS-owned low-memory area and outside the window bank 2 hides.
 
 The resident side gets:
 
-- a descriptor stub at `$0500` that loads the overlay address and jumps to the
+- per-procedure descriptor stubs that load the overlay address and jump to the
   generic bank trampoline;
-- a generic trampoline at `$0510` that selects bank 2, pushes an RTS-order
-  return stub, and jumps through `$04/$05`;
-- a return stub that saves A, restores bank 0, restores A, and returns;
-- a loader at `$0540` that copies the overlay image from `$AE00` into bank 2
-  at `$4000` before jumping to the program entry.
+- a generic trampoline that selects bank 2, pushes an RTS-order return stub,
+  and jumps through `$04/$05`;
+- a return stub that saves A, restores base memory, restores A, and returns;
+- an overlay-to-resident trampoline with the mirror-image ABI;
+- a loader that copies the staged overlay into bank 2 at `$4000` before
+  jumping to the program entry.
 
-The demo moves `inc` and `twice-inc`; `twice-inc` calls `inc` twice, so the
-linker relocates an internal JSR.  Relative branches inside a moved procedure
-remain valid because each procedure body is copied contiguously.  It
-demonstrates the descriptor, loader, stub, relocation, and bank-return path
-end to end:
+The demo moves `inc`, `twice-inc`, and `branchy`; `twice-inc` calls `inc`
+twice, so the linker relocates an internal JSR.  `branchy` uses `if` and
+`while`, so the relocated conditional jumps are exercised as well.  Relative
+branches inside a moved procedure remain valid because each procedure body is
+copied contiguously.  The demo demonstrates the descriptor, loader, stub,
+relocation, and bank-return path end to end:
 
 ```sh
 make -C selfhost test-partition
-# partitioned inc, twice-in (43 overlay bytes at $4000)
-# partition: inc/twice-inc ran from bank 2 and returned 42
+# partitioned inc, twice-in, branchy (174 overlay bytes at $4000)
+# partition: inc/twice-inc/branchy ran from bank 2 and returned 42/9
 
 make -C selfhost test-partition-cross
 # partition-cross: overlay called hidden resident code and returned 42
 ```
 
-The next extension is to record procedure lengths and relocation fixups in
-the map itself, then add overlay-to-resident trampolines for targets in the
-banked `$4000-$7FFF` window and partition compiler passes.
+The map is now explicit: bank 3 holds a per-procedure length table and up to
+3,072 relocation records.  A real compiler pass, `s-cond`, has been moved into
+a 590-byte bank-2 overlay.  The partitioned compiler rebuilds itself and Tetris
+byte-identically, and it also ran under DOS 2.5 on Atari800:
+
+```sh
+make -C selfhost test-partition-pass
+# partition-pass: s-cond ran from bank 2; stage3 == stage4
+```
 
 ## Remaining work
 
-The full main compiler is not native yet.  The missing pieces are:
+The full main compiler is not native yet.  The overlay ABI and the first
+linker are now working.  A source audit shows what still separates the two
+compilers: `atari/compiler.scm` uses 59 `let*`, 21 `case`, 51 `map`, 79
+`for-each`, 12 `apply`, 88 `string-append`, 57 `symbol->string`, and many
+`lambda`s.  `bcomp` currently handles `let`, `cond`, `when`, `unless`, and
+`while`, plus direct list/string/vector forms, but it has no closures,
+`let*`/`case`, higher-order list procedures, or first-class symbols.  The
+remaining pieces are:
 
 1. A native `platform.scm` implementing the API above with DOS CIO, a target
    heap, and the compiler's string/vector/list/symbol representations.
-2. An overlay ABI: procedure descriptors, resident-to-overlay trampolines,
-   overlay-to-resident trampolines, and relocation records for absolute
-   labels.
-3. A linker that partitions the compiler's procedures into resident segments
-   and bank 2/3 overlays, rewrites calls through trampolines, and emits the
-   loader plus overlay images.
-4. Porting the optimizer, macro evaluator, closures, floats, banks, and
+2. A compactor that removes moved procedure bodies from the resident image,
+   so overlays free space rather than only running code from bank 2.
+3. Porting the optimizer, macro evaluator, closures, floats, banks, and
    interrupt forms into the portable source subset.
+4. Partitioning the main compiler's code-generation and optimizer passes
+   into bank-2 overlays, with lengths and relocations stored in bank 3.
 5. Rebuilding stage 1 from the host, then stage 2 and stage 3 on the Atari,
    and checking that stages 2 and 3 are byte-identical.
 
-The overlay demo and the R7RS platform boundary are the two foundations for
-that work.
+The overlay ABI, the explicit length/relocation map, and the R7RS platform
+boundary are the foundations for that work.

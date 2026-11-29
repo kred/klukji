@@ -10,6 +10,9 @@ self-source: stage1
 	cd ../selfhost && $(PYTHON) rename_long.py bcomp.scm bcomp-self.scm
 	cd ../selfhost && $(PYTHON) minify.py bcomp-self.scm bcomp-self.min.scm
 
+stage2: stage1 self-source
+	cd ../selfhost && $(PYTHON) emu-bcomp.py bcomp-stage1.xex bcomp-self.min.scm .partition-stage2.xex
+
 native-source:
 	cd ../atari && $(CSC) -s ../selfhost/expand-native.scm
 	cd ../selfhost && $(PYTHON) make-native.py tetris-expanded.scm tetris-native.scm
@@ -27,7 +30,7 @@ native-runtime: stage1
 test-runtime: native-runtime
 
 partition-demo: stage1
-	cd ../selfhost && $(PYTHON) partition.py bcomp-stage1.xex partition-demo.scm inc,twice-inc partition-demo.xex
+	cd ../selfhost && $(PYTHON) partition.py bcomp-stage1.xex partition-demo.scm inc,twice-inc,branchy partition-demo.xex
 
 test-partition: partition-demo
 	cd ../selfhost && $(PYTHON) test-partition.py
@@ -35,9 +38,14 @@ test-partition: partition-demo
 test-partition-cross: stage1
 	cd ../selfhost && $(PYTHON) test-partition-cross.py
 
+test-partition-pass: stage2
+	cd ../selfhost && $(PYTHON) test-partition-pass.py
+
 clean:
 	rm -rf .work bcomp-stage1.xex bcomp-self.scm bcomp-self.min.scm
 	rm -f tetris-expanded.scm tetris-native.scm.map
 	rm -f overlay-demo.xex overlay-trampoline.xex
 	rm -f native-runtime.xex .native-runtime-build.scm
 	rm -f partition-demo.xex partition-cross.xex .partition-cross.scm
+	rm -f .partition-stage2.xex .partition-stage3.xex
+	rm -f .partition-pass.xex .partition-stage4.xex

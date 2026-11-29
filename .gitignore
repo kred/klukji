@@ -26,3 +26,7 @@ selfhost/.native-runtime-build.scm
 selfhost/.partition.out.xex
 selfhost/partition-cross.xex
 selfhost/.partition-cross.scm
+selfhost/.partition-stage2.xex
+selfhost/.partition-stage3.xex
+selfhost/.partition-pass.xex
+selfhost/.partition-stage4.xex

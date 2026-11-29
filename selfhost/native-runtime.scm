@@ -3,7 +3,7 @@
 ;;;   list:   tag 0, car word, cdr word
 ;;;   string: tag 1, length word, bytes
 ;;;   vector: tag 2, length word, element words
-;;; The heap is a bump arena at $B000.  Allocation returns 0 when full.
+;;; The heap is a bump arena at $AD00.  Allocation returns 0 when full.
 
 (define-word hptr 44288)
 (define-word hlimit 44800)

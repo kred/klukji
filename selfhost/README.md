@@ -24,15 +24,25 @@ changing the bank bits.
 
 | Range | Use |
 | --- | --- |
-| `$2000-$AF75` | compiler code (stage 2; grows upward) |
-| `$AFFF-$AFxx` | compiler globals (downward from `$B000`) |
-| `$B000-$B9FF` | procedure frames (upward from `$B000`) |
-| `$B500-$B6FF` | label/word/let scratch stacks |
-| `$B700-$B77F` | DOS names, byte buffer, and token buffer |
+| `$2000-$B09C` | compiler code (stage 2; grows upward) |
+| `$B7A7-$B7FF` | compiler globals (downward from `$B800`) |
+| `$B800-$BDFF` | procedure frames (upward from `$B800`) |
+| `$BE00-$BE7F` | label-id stack |
+| `$BE80-$BEFF` | word scratch stack |
+| `$BF00-$BF1F` | `let` arena |
+| `$BF20-$BF3F` | DOS byte buffer |
+| `$BF40-$BF7F` | DOS input/output names |
+| `$BF80-$BF8F` | token buffer |
 | `$4000-$7FFF` bank 1 | procedure/global/local tables, labels, slices, source labels |
-| `$4000-$7FFF` bank 2 | procedure code lengths and relocation records |
+| `$4000-$7FFF` bank 2 | executable procedure overlays |
+| `$4000-$7FFF` bank 3 | procedure code lengths and relocation records |
 
-The target program's frames are allocated at the same `$B000` base.  That is
+During a partitioned run the bank-call runtime sits just above compiler code
+(`$B09D-$B164` in the current build) and overlay staging follows it.  The
+loader, descriptor stubs, and both bank trampolines live above `$8000`, outside
+the DOS-owned low-memory area and outside the window bank 2 hides.
+
+The target program's frames are allocated at the same `$B800` base.  That is
 safe because frame addresses are only emitted into the output XEX; the
 compiler never writes target frames into live memory.  The Tetris XEX keeps
 its code below the screen at `$8000` (last byte `$7FF7`).
@@ -84,11 +94,11 @@ models the 130XE bank at `$4000-$7FFF`.
 
 | Build | SHA-1 |
 | --- | --- |
-| stage 1 (host-built) | `d02a76343dc46c47ed1fbf7ad109938e4f58fa67` |
-| stage 2 / stage 3 | `3a862fcf0f39c53345df49dfff8b08639d0eeff1` |
-| native Tetris XEX | `54c7825789229930c01694ebae3a0d774a2cc1b3` |
+| stage 1 (host-built) | `7a7e2c4702bf48002f6ec846ddcac7f369d4dcc8` |
+| stage 2 / stage 3 | `855b4e04b1b7bbf004ebd5b3dab58d558590823f` |
+| native Tetris XEX | `07a37cebb5a94d5e2018771df8d4d348d35b14e6` |
 
-Stage 2 is 36,738 bytes of code plus the RUNAD segment.  The native Tetris
+The stage-2 XEX is 37,033 bytes including its RUNAD segment; its code ends at `$B09C`.  The native Tetris
 XEX is 24,580 bytes and its code segment ends at `$7FF7`, below the mode-4
 screen.  The Atari-built XEX matches the Python-harness build byte for byte.
 
@@ -127,17 +137,19 @@ bank 2 and calls an overlay, and the overlay calls a resident routine through
 the `$0540` trampoline before returning to base memory.  Both demos were also
 run through Atari800 under DOS 2.5.
 
-## First procedure partitioner
+## Procedure partitioner and banked compiler pass
 
-`partition.py` reads bcomp's procedure map, moves one or more procedures into
-a contiguous bank-2 overlay, relocates internal JSR/JMP targets, installs
-resident descriptor/trampoline/return stubs, and adds a loader that copies
-the overlay image from `$AE00` to `$4000`:
+`partition.py` reads bcomp's explicit procedure-length and relocation map from
+bank 3, moves one or more procedures into a contiguous bank-2 overlay,
+relocates internal JSR/JMP targets, installs resident descriptor/trampoline/
+return stubs, and adds a loader that copies the overlay from base RAM into
+bank 2.  The runtime and staging area are above `$8000`, clear of DOS and of
+the memory bank 2 hides while an overlay runs:
 
 ```sh
 make -C selfhost test-partition
-# partitioned inc, twice-in (43 overlay bytes at $4000)
-# partition: inc/twice-inc ran from bank 2 and returned 42
+# partitioned inc, twice-in, branchy (174 overlay bytes at $4000)
+# partition: inc/twice-inc/branchy ran from bank 2 and returned 42/9
 ```
 
 ```sh
@@ -146,14 +158,28 @@ make -C selfhost test-partition-cross
 ```
 
 It supports relative branches, internal JSR/JMP relocation, and overlay calls
-into hidden resident code through the `$0700` cross-bank trampoline and
-per-target overlay thunks.  The next linker step is partitioning compiler
-passes and adding the remaining language features.
+to any resident address through the high-memory cross-bank trampoline and
+per-target overlay thunks.  Every overlay-to-resident call is thunked because
+a resident helper may select bank 1 or 3 and return with base memory selected.
+
+A real compiler pass now runs this way.  `s-cond`, the `cond` code generator,
+is moved into a 590-byte bank-2 overlay.  The partitioned compiler builds
+stage 4 from the same source and stage 4 is byte-identical to stage 3:
+
+```sh
+make -C selfhost test-partition-pass
+# partition-pass: s-cond ran from bank 2; stage3 == stage4
+```
+
+The same partitioned compiler was run under DOS 2.5 on Atari800 and produced
+the same 81-byte `tiny2.scm` output as the resident compiler.  It also builds
+the native Tetris XEX byte-identically (`07a37ceb...`), and that game renders
+its title screen.
 
 ## Remaining gap to the full main compiler
 
-The full `../atari/compiler.scm` is 5,404 lines and depends on CHICKEN for
-file I/O, macro evaluation, and the optimizing back end.  It also uses
+The full `../atari/compiler.scm` is 5,409 lines and depends on the host Scheme
+for file I/O, macro evaluation, and the optimizing back end.  It also uses
 strings, lists, vectors, closures, floats, bank switching, and IRQ handlers.
 Those features do not fit in the roughly 32 KB resident code window together
 with the compiler core.  The next architectural step is a segmented
