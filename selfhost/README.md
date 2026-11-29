@@ -214,6 +214,22 @@ The DOS-built XEX matches the Python build byte-for-byte and inverts
 `BPL..BEQ` to `BMI,BPL,BVS,BVC,BCS,BCC,BEQ,BNE`, with `NOP` setting the error
 flag.
 
+## Non-tail funcall frame preservation
+
+The full compiler now saves the current procedure frame around a non-tail
+`funcall`.  Without that, a dynamic call could overwrite live word parameters
+of a recursive caller.  The probe uses the compiler's actual `all?`/`any?`
+logic with a predicate closure over a list:
+
+```sh
+make -C selfhost test-closures
+# closures: all?/any? with a predicate closure, recursive
+```
+
+This fixes static closure predicate parameters through recursion.  Captured
+closures inside recursive word procedures still need separate verification;
+the general closure runtime is not complete.
+
 ## Named-let lowering
 
 `lower-named-let.py` extracts the optimizer's `fixup-position-map` from

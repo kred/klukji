@@ -206,6 +206,21 @@ This is a compiler-internal symbol representation, not yet a general
 first-class symbol runtime.  It removes the quoted-symbol syntax from this
 pass without changing its dispatch logic.
 
+## Funcall frame preservation
+
+A non-tail `funcall` now saves and restores the current procedure frame, just
+as a cyclic named call does.  The full compiler can run `all?`/`any?` with a
+predicate closure and recursive list traversal:
+
+```sh
+make -C selfhost test-closures
+# closures: all?/any? with a predicate closure, recursive
+```
+
+This is real work on the full compiler's closure support, not bcomp.  Captured
+closures through recursive word procedures still need testing and possibly
+more frame analysis.
+
 ## Named-let closure elimination
 
 `selfhost/lower-named-let.py` extracts the optimizer helper

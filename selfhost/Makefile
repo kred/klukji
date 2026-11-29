@@ -50,6 +50,10 @@ test-invert-branch: stage1
 test-named-let: stage1
 	cd ../selfhost && $(PYTHON) test-named-let.py
 
+test-closures:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-closures.py
+
 test-case: stage1
 	cd ../selfhost && $(PYTHON) test-case.py
 
@@ -67,3 +71,4 @@ clean:
 	rm -f .invert-native.xex .invert-native-part.xex
 	rm -f .named-let-native.scm .named-let-build.scm
 	rm -f .named-let.xex .named-let-part.xex
+	rm -f .closures-native.xex

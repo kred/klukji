@@ -2047,6 +2047,7 @@
     (unless tail?
       (lda-zp! CLOSURE-PTR-LO) (sta-abs! SAVED-CLO-LO)
       (lda-zp! CLOSURE-PTR-HI) (sta-abs! SAVED-CLO-HI))
+    (unless tail? (emit-save-frame! current-procedure))
     (lda-abs! CALL-ID)
     (setup-closure-pointer!)
     (load-closure-code!)
@@ -2057,6 +2058,7 @@
           (sta-zp! TEMP4)
           (lda-abs! SAVED-CLO-HI) (sta-zp! CLOSURE-PTR-HI)
           (lda-abs! SAVED-CLO-LO) (sta-zp! CLOSURE-PTR-LO)
+          (emit-restore-frame! current-procedure)
           (lda-zp! TEMP4)))))
 
 (define (compile-multiply-constant expr n)
