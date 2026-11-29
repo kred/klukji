@@ -323,27 +323,35 @@ class CPU:
 
 def load_xex(path):
     data = open(path, "rb").read()
-    if data[:2] != b"\xff\xff":
-        raise ValueError("not an XEX (missing FFFF)")
-    i = 2
+    i = 0
     segs = []
     run = None
     mem = bytearray(65536)
-    while i + 4 <= len(data):
-        start = data[i] | (data[i+1] << 8)
-        end = data[i+2] | (data[i+3] << 8)
+    while i + 2 <= len(data):
+        if data[i:i + 2] == b"\xff\xff":
+            i += 2
+            continue
+        if data[i:i + 2] == b"\xe0\x02":
+            if i + 6 > len(data):
+                raise ValueError("truncated RUNAD")
+            run = data[i + 4] | (data[i + 5] << 8)
+            mem[0x02E0] = data[i + 4]
+            mem[0x02E1] = data[i + 5]
+            break
+        if i + 4 > len(data):
+            raise ValueError("truncated XEX segment header")
+        start = data[i] | (data[i + 1] << 8)
+        end = data[i + 2] | (data[i + 3] << 8)
         i += 4
         n = end - start + 1
-        if i + n > len(data):
+        if n < 0 or i + n > len(data):
             raise ValueError(f"truncated segment {start:04X}-{end:04X}")
-        payload = data[i:i+n]
+        payload = data[i:i + n]
         i += n
         segs.append((start, end, bytes(payload)))
-        mem[start:start+n] = payload
-    if len(data) >= 2:
-        pass
-    # RUNAD is the word at $02E0 if loaded
-    run = mem[0x02E0] | (mem[0x02E1] << 8)
+        mem[start:start + n] = payload
+    if run is None:
+        run = mem[0x02E0] | (mem[0x02E1] << 8)
     return mem, segs, run, data
 
 

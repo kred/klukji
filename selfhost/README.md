@@ -126,6 +126,22 @@ bank 2 and calls an overlay, and the overlay calls a resident routine through
 the `$0540` trampoline before returning to base memory.  Both demos were also
 run through Atari800 under DOS 2.5.
 
+## First procedure partitioner
+
+`partition.py` reads bcomp's procedure map, moves a straight-line leaf
+procedure into bank 2, installs resident descriptor/trampoline/return stubs,
+and adds a loader that copies the overlay image from `$B000` to `$4000`:
+
+```sh
+make -C selfhost test-partition
+# partitioned plus1: 14 bytes at $203D -> $4000
+# partition: plus1 ran from bank 2 and returned 42
+```
+
+It currently handles one leaf procedure and rejects branches/calls.  Procedure
+lengths/relocation records and multi-procedure overlays are the next linker
+step.
+
 ## Remaining gap to the full main compiler
 
 The full `../atari/compiler.scm` is 5,404 lines and depends on CHICKEN for

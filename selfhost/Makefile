@@ -26,8 +26,15 @@ native-runtime: stage1
 
 test-runtime: native-runtime
 
+partition-demo: stage1
+	cd ../selfhost && $(PYTHON) partition.py bcomp-stage1.xex partition-demo.scm plus1 partition-demo.xex
+
+test-partition: partition-demo
+	cd ../selfhost && $(PYTHON) test-partition.py
+
 clean:
 	rm -rf .work bcomp-stage1.xex bcomp-self.scm bcomp-self.min.scm
 	rm -f tetris-expanded.scm tetris-native.scm.map
 	rm -f overlay-demo.xex overlay-trampoline.xex
 	rm -f native-runtime.xex .native-runtime-build.scm
+	rm -f partition-demo.xex

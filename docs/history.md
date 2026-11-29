@@ -279,7 +279,10 @@ The compiler source itself is now R7RS plus a `platform-*` boundary.  The host
 implementation lives in `atari/platform.scm`; the CHICKEN-only imports are
 gone from `compiler.scm`.  Bank-2 overlay demos (`selfhost/overlay-demo.scm` and
 `overlay-trampoline.scm`) prove resident-to-overlay and overlay-to-resident
-calls on a 130XE, including the bank-switching return-stub ABI.  A native
+calls on a 130XE, including the bank-switching return-stub ABI.  A first
+procedure partitioner (`selfhost/partition.py`) reads bcomp's procedure map,
+moves a straight-line leaf procedure to bank 2, installs descriptor and
+return stubs, and loads the overlay image before the program entry.  A native
 runtime (`selfhost/native-runtime.scm`) now allocates list, string, and vector
 objects from a `$B000` bump heap and passes its probe on Atari800.
 

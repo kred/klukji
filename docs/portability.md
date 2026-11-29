@@ -109,6 +109,36 @@ overlay: bank 2 called back into resident code; result 11
 This is the two-way call ABI a segmented compiler will use.  Both demos were
 also run through Atari800 in 130XE mode under DOS 2.5.
 
+## First procedure partitioner
+
+`selfhost/partition.py` is the first descriptor/linker step.  It runs the
+bootstrap compiler under the Python harness, reads the procedure map from the
+compiler's bank-1 table, selects a straight-line leaf procedure, copies its
+body to `$4000` in bank 2, and patches the original entry with `JMP $0500`.
+
+The resident side gets:
+
+- a descriptor stub at `$0500` that loads the overlay address and jumps to the
+  generic bank trampoline;
+- a generic trampoline at `$0510` that selects bank 2, pushes an RTS-order
+  return stub, and jumps through `$04/$05`;
+- a return stub that saves A, restores bank 0, restores A, and returns;
+- a loader at `$0540` that copies the overlay image from `$B000` into bank 2
+  at `$4000` before jumping to the program entry.
+
+The current partitioner only accepts leaf procedures with no branches or
+calls, so no relocation is needed yet.  It demonstrates the descriptor,
+loader, stub, and bank-return path end to end:
+
+```sh
+make -C selfhost test-partition
+# partitioned plus1: 14 bytes at $203D -> $4000
+# partition: plus1 ran from bank 2 and returned 42
+```
+
+The next extension is to record procedure lengths and relocation fixups in
+the map, then allow branches/calls and multiple procedures per overlay.
+
 ## Remaining work
 
 The full main compiler is not native yet.  The missing pieces are:
