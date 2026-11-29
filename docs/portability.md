@@ -61,8 +61,11 @@ make -C selfhost test-runtime
 # runtime: list/string/vector heap objects OK
 ```
 
-The probe builds `(17 34)`, `"HELLO"`, and a two-element vector
-`(4660 22136)`, then checks the bytes at `$0600-$0608`:
+The probe now uses the compiler's direct forms `(cons ...)`, `(car ...)`,
+`(string-alloc ...)`, `(string-set! ...)`, `(vector-ref ...)`, and so on.  The
+compiler maps them to runtime procedures through its named-call path.  It
+builds `(17 34)`, `"HELLO"`, and a two-element vector `(4660 22136)`, then
+checks the bytes at `$0600-$0608`:
 
 ```text
 11 22 05 45 02 34 12 78 56

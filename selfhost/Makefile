@@ -4,7 +4,7 @@ CSC ?= csi
 all: stage1 native-source
 
 stage1:
-	cd ../atari && ./build-game tests/empty.scm ../selfhost/bcomp.scm ../selfhost/bcomp-stage1.xex
+	cd ../atari && ./build-game -l 40960 tests/empty.scm ../selfhost/bcomp.scm ../selfhost/bcomp-stage1.xex
 
 self-source: stage1
 	cd ../selfhost && $(PYTHON) rename_long.py bcomp.scm bcomp-self.scm

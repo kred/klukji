@@ -39,6 +39,7 @@
  (define-abs label-seq 0)
  (define-abs write? 0)
  (define-abs mode 0)
+ (define-abs named? 0)
  (define-abs err 0)
  (define-abs bind-count 0)
  (define-abs scope 255)
@@ -996,7 +997,7 @@
                   (wbytes tmp 0)))
    (return 0))
  (define-abs (do-call w tail)
-   (call take-tok)
+   (if (zero? named?) (call take-tok))
    (set! callee (call proc-find))
    (if (= callee 255)
        (begin (set! err 4) (call skip-bal) (return 0)))
@@ -1073,6 +1074,11 @@
  ;; ------------------------------------------------------------------
  ;; Word dispatcher
  ;; ------------------------------------------------------------------
+ (define-abs (named-call w)
+   (set! named? 1)
+   (call do-call w 0)
+   (set! named? 0)
+   (return 0))
  (define-abs (compile-word)
    (call peek-tok)
    (if (= tok-type 4)
@@ -1098,6 +1104,15 @@
      ((call tok-does 6 119 98 121 116) (call word-bytes))
      ((call tok-does 4 119 108 111 119) (call expr-wlow))
      ((call tok-does 5 119 104 105 103) (call expr-whigh))
+     ((call tok-does 4 99 111 110 115) (call named-call 1)) ; cons
+     ((call tok-does 3 99 97 114 0) (call named-call 1))     ; car
+     ((call tok-does 3 99 100 114 0) (call named-call 1))     ; cdr
+     ((call tok-does 13 115 116 114 105) (call named-call 1)) ; string-length
+     ((call tok-does 10 115 116 114 105) (call named-call 1)) ; string-ref
+     ((call tok-does 12 115 116 114 105) (call named-call 1)) ; string-alloc
+     ((call tok-does 13 118 101 99 116) (call named-call 1)) ; vector-length
+     ((call tok-does 10 118 101 99 116) (call named-call 1)) ; vector-ref
+     ((call tok-does 12 118 101 99 116) (call named-call 1)) ; vector-alloc
      ((call tok-does 9 99 97 108 108) (call do-call 1 0))
      (else
        (begin
@@ -1538,6 +1553,8 @@
      ((call tok-does 3 108 100 120 0) (call stmt-ldx))
      ((call tok-does 3 115 116 121 0) (call stmt-sty))
      ((call tok-does 3 106 115 114 0) (call stmt-jsr))
+     ((call tok-does 11 115 116 114 105) (call named-call 1)) ; string-set!
+     ((call tok-does 11 118 101 99 116) (call named-call 1)) ; vector-set!
      ((call tok-does 4 99 111 110 100) (call stmt-cond))
      ((call tok-does 5 108 97 98 101) (call stmt-label))
      ((call tok-does 4 103 111 116 111) (call stmt-goto))

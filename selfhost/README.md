@@ -83,19 +83,20 @@ models the 130XE bank at `$4000-$7FFF`.
 
 | Build | SHA-1 |
 | --- | --- |
-| stage 1 (host-built) | `d817212a839a3c86e31652c840eff6b6c4603ab8` |
-| stage 2 / stage 3 | `6b49c165535bb25087e66ea23924ca5db51fd97b` |
+| stage 1 (host-built) | `4949debf542fa840e730c2e26ce512db188ebb14` |
+| stage 2 / stage 3 | `436480646725e550cb85d2888ad0f9333e8757cb` |
 | native Tetris XEX | `729997a393936ec23da8709fe4d8c79da4c29640` |
 
-Stage 2 is 33,081 bytes of code plus the RUNAD segment.  The native Tetris
+Stage 2 is 33,831 bytes of code plus the RUNAD segment.  The native Tetris
 XEX is 24,580 bytes and its code segment ends at `$7FF7`, below the mode-4
 screen.  The Atari-built XEX matches the Python-harness build byte for byte.
 
 ## Native runtime
 
 `native-runtime.scm` provides the first heap objects: list cells, strings, and
-vectors, with a bump arena at `$B000`.  Its probe is compiled by stage 1 and
-run on the Atari:
+vectors, with a bump arena at `$B000`.  The compiler maps direct `cons`,
+`car`, `cdr`, `string-*`, and `vector-*` forms to these runtime procedures.
+The probe is compiled by stage 1 and run on the Atari:
 
 ```sh
 make -C selfhost test-runtime

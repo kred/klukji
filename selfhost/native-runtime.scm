@@ -82,3 +82,14 @@
   (mem-write (whigh hobj) (wlow hobj) (wlow x))
   (mem-write (whigh (w+ hobj 1)) (wlow (w+ hobj 1)) (whigh x))
   (return-word 0))
+
+;; Direct-form aliases.  bcomp stores eight-character names, so these are
+;; exactly the names the compiler's expression dispatcher looks up.
+(define-word (string-length s) (return-word (call-word slen s)))
+(define-word (string-ref s n) (return-word (call-word sref s n)))
+(define-word (string-set! s n v) (return-word (call-word sset s n v)))
+(define-word (string-alloc n) (return-word (call-word salloc n)))
+(define-word (vector-length v) (return-word (call-word vlen v)))
+(define-word (vector-ref v n) (return-word (call-word vref v n)))
+(define-word (vector-set! v n x) (return-word (call-word vset v n x)))
+(define-word (vector-alloc n) (return-word (call-word valloc n)))
