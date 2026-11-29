@@ -22,12 +22,27 @@ class CPU:
         self.cio_hook = None
         self.pc_hook = None
         self.wr_hook = None
+        # 130XE extended RAM: four 16K banks at $4000-$7FFF.
+        self.banks = [bytearray(0x4000) for _ in range(4)]
+        self.bank = 0
 
-    def rd(self, a): return self.mem[a & 0xFFFF]
+    def rd(self, a):
+        a &= 0xFFFF
+        if 0x4000 <= a < 0x8000 and self.bank:
+            return self.banks[self.bank][a - 0x4000]
+        return self.mem[a]
     def wr(self, a, v):
+        a &= 0xFFFF
         if self.wr_hook is not None:
             self.wr_hook(self, a, v)
-        self.mem[a & 0xFFFF] = v & 0xFF
+        if a == 0xD301:
+            self.mem[a] = v & 0xFF
+            self.bank = 0 if (v & 0x10) else ((v >> 2) & 0x03)
+            return
+        if 0x4000 <= a < 0x8000 and self.bank:
+            self.banks[self.bank][a - 0x4000] = v & 0xFF
+            return
+        self.mem[a] = v & 0xFF
     def push(self, v): self.wr(0x100 + self.sp, v); self.sp = (self.sp - 1) & 0xFF
     def pull(self): self.sp = (self.sp + 1) & 0xFF; return self.rd(0x100 + self.sp)
     def nz(self, v):
@@ -142,6 +157,10 @@ class CPU:
                 zp = self.rd(self.pc); self.pc += 1
                 a = (self.rd(zp) | (self.rd((zp+1) & 0xFF) << 8)) + self.y
                 self.a = self.nz(self.rd(a))
+            elif op == 0xD1:
+                zp = self.rd(self.pc); self.pc += 1
+                a = (self.rd(zp) | (self.rd((zp+1) & 0xFF) << 8)) + self.y
+                self.cmp(self.rd(a))
             elif op == 0x85:
                 self.wr(self.rd(self.pc), self.a); self.pc += 1
             elif op == 0x8D:

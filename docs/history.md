@@ -251,27 +251,36 @@ note table, scroll-shadow placement, and several validator bounds.
 
 ## 13. Native self-hosting
 
-The compiler now bootstraps itself on the target machine.  The host compiler
-gained static-placement forms (`define-abs`, `define-abs-word`, and static
-procedure frames) so the bootstrap compiler's variables, frames, and scratch
-stacks do not consume the tiny zero page.  `selfhost/bcomp.scm` is a compact
-two-pass compiler that reads `D:INPUT.SCM`, writes `D2:OUTPUT.XEX`, and uses
-only DOS CIO, a small label/word stack, and ordinary 6502 instructions.
+The compiler bootstraps on the target machine, but the first bootstrap was a
+Tetris-shaped subset compiler.  The current bootstrap is a general compiler
+core: it handles top-level definitions, byte and word procedures,
+`let`/`let-word`, `if`/`cond`/`when`/`unless`/`while`, global initializer
+expressions, labels, memory primitives, and byte/word arithmetic.  The host
+compiler remains the full compiler with the optimizer, macros, closures,
+strings, lists, vectors, floats, banks, and interrupts.
 
-Stage 1 is built by the host compiler.  Stage 1 then builds stage 2 on an
-Atari 130XE under DOS 2.5, stage 2 builds stage 3, and stages 2 and 3 are
-byte-identical.  The same stage-2 executable compiles a native Tetris source
-to a 24,568-byte XEX that ends at `$7FEB`, below the mode-4 screen.  The native
-build keeps the title, playfield, HUD, previews, scoring, gravity, and input;
-the interrupt-driven POKEY score is omitted because the bootstrap compiler
-does not implement `vector!`/IRQ handlers.
+The native core uses the 130XE extended bank at `$4000-$7FFF` for procedure,
+global, local, label, and source-label tables.  Table helpers stay below
+`$4000`, select bank 1 through `PORTB`, access the table, and return to base
+memory.  Compiler code runs at `$2000-$A129`; compiler globals live below
+`$A600`, procedure frames start at `$A700`, and scratch stacks and DOS buffers
+sit at `$BA00-$BF6F`.  Target frame addresses are emitted into the output XEX
+but are never written into live compiler memory, so the compiler and target
+can share the same frame window.
 
-The work uncovered and fixed several bootstrap-only code-generation bugs:
-word-variable high-byte addressing, word-argument push order, `aset!` index
-and value order, `mem-write` pointer construction, label ids clobbered by the
-tokenizer, and scratch tables overlapping the compiler's own code.  The
-bootstrap memory map and reproducible build commands are in
-[`selfhost/README.md`](../selfhost/README.md).
+Stage 1 is built by the host compiler.  Stage 1 builds stage 2 on an Atari
+130XE under DOS 2.5, stage 2 builds stage 3, and stages 2 and 3 are
+byte-identical (`3dfae914a6e393bc4c66e1e7f02eb6905ac8b36a`).  The same stage 2
+builds the native Tetris source to a 24,580-byte XEX whose code segment ends
+at `$7FF7`, below the mode-4 screen.  The Atari-built XEX matches the
+Python-harness build byte for byte.
+
+The remaining gap is the full main compiler.  Its 5,404-line source uses
+strings, lists, vectors, closures, floats, banks, and host-side macro
+evaluation.  Those features do not fit in the resident code window with the
+core; the next step is a segmented executable with cold feature code in
+banked overlays and fixed trampolines.  The bootstrap memory map, build
+commands, and verified hashes are in [`selfhost/README.md`](../selfhost/README.md).
 
 ## 14. Publication
 

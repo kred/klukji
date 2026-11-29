@@ -297,8 +297,9 @@ a byte procedure and a `funcall` when dynamic dispatch is required.
 
 ### `(define-abs name expr)` and `(define-abs-word name expr)`
 
-Static-placement variants of `define`/`define-word`.  They allocate in the
-absolute arena at `$9500` instead of zero page and are intended for
+Static-placement variants of `define`/`define-word`.  The host compiler
+allocates them in the absolute arena at `$9500`; the native bootstrap places
+its own compiler state above its code instead.  They are intended for
 self-hosting code, where zero page is needed for compiler temporaries.  A
 procedure definition with `(define-abs (name args...) body...)` likewise gets a
 private static frame.  These forms are rewritten to ordinary definitions before
