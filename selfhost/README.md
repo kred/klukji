@@ -83,13 +83,30 @@ models the 130XE bank at `$4000-$7FFF`.
 
 | Build | SHA-1 |
 | --- | --- |
-| stage 1 (host-built) | `5999b4debf6ee100345207b566a75fa8545651d4` |
-| stage 2 / stage 3 | `3dfae914a6e393bc4c66e1e7f02eb6905ac8b36a` |
+| stage 1 (host-built) | `d817212a839a3c86e31652c840eff6b6c4603ab8` |
+| stage 2 / stage 3 | `6b49c165535bb25087e66ea23924ca5db51fd97b` |
 | native Tetris XEX | `729997a393936ec23da8709fe4d8c79da4c29640` |
 
-Stage 2 is 33,078 bytes of code plus the RUNAD segment.  The native Tetris
+Stage 2 is 33,081 bytes of code plus the RUNAD segment.  The native Tetris
 XEX is 24,580 bytes and its code segment ends at `$7FF7`, below the mode-4
 screen.  The Atari-built XEX matches the Python-harness build byte for byte.
+
+## Native runtime
+
+`native-runtime.scm` provides the first heap objects: list cells, strings, and
+vectors, with a bump arena at `$B000`.  Its probe is compiled by stage 1 and
+run on the Atari:
+
+```sh
+make -C selfhost test-runtime
+# runtime: list/string/vector heap objects OK
+```
+
+Expected probe bytes at `$0600`:
+
+```text
+11 22 05 45 02 34 12 78 56
+```
 
 ## Banked overlay call path
 

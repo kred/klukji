@@ -21,7 +21,13 @@ overlay-demo: stage1
 test-overlay: overlay-demo
 	cd ../selfhost && $(PYTHON) test-overlay.py
 
+native-runtime: stage1
+	cd ../selfhost && $(PYTHON) test-runtime.py
+
+test-runtime: native-runtime
+
 clean:
 	rm -rf .work bcomp-stage1.xex bcomp-self.scm bcomp-self.min.scm
 	rm -f tetris-expanded.scm tetris-native.scm.map
 	rm -f overlay-demo.xex overlay-trampoline.xex
+	rm -f native-runtime.xex .native-runtime-build.scm

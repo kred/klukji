@@ -270,7 +270,7 @@ can share the same frame window.
 
 Stage 1 is built by the host compiler.  Stage 1 builds stage 2 on an Atari
 130XE under DOS 2.5, stage 2 builds stage 3, and stages 2 and 3 are
-byte-identical (`3dfae914a6e393bc4c66e1e7f02eb6905ac8b36a`).  The same stage 2
+byte-identical (`6b49c165535bb25087e66ea23924ca5db51fd97b`).  The same stage 2
 builds the native Tetris source to a 24,580-byte XEX whose code segment ends
 at `$7FF7`, below the mode-4 screen.  The Atari-built XEX matches the
 Python-harness build byte for byte.
@@ -279,7 +279,9 @@ The compiler source itself is now R7RS plus a `platform-*` boundary.  The host
 implementation lives in `atari/platform.scm`; the CHICKEN-only imports are
 gone from `compiler.scm`.  Bank-2 overlay demos (`selfhost/overlay-demo.scm` and
 `overlay-trampoline.scm`) prove resident-to-overlay and overlay-to-resident
-calls on a 130XE, including the bank-switching return-stub ABI.
+calls on a 130XE, including the bank-switching return-stub ABI.  A native
+runtime (`selfhost/native-runtime.scm`) now allocates list, string, and vector
+objects from a `$B000` bump heap and passes its probe on Atari800.
 
 The remaining gap is the full main compiler.  Its 5,404-line source uses
 strings, lists, vectors, closures, floats, banks, and host-side macro

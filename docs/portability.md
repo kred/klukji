@@ -41,6 +41,36 @@ The refactored compiler produces the same Tetris XEX as before:
 93dfcf1e15454b6a8eef80d2bcc2c4ac05d5faec  tetris-atari.xex
 ```
 
+## Native runtime foundation
+
+`selfhost/native-runtime.scm` implements the first platform-native objects in
+the portable core.  It uses the host compiler's object layout:
+
+| Object | Bytes |
+| --- | --- |
+| list | tag 0, car word, cdr word |
+| string | tag 1, length word, bytes |
+| vector | tag 2, length word, element words |
+
+The heap is a bump arena at `$B000`.  `alloc`, `cons`, `car`, `cdr`,
+`salloc`, `slen`, `sset`, `sref`, `valloc`, `vlen`, `vset`, and `vref` are
+ordinary core word procedures, compiled by `bcomp.scm` and run on the Atari.
+
+```sh
+make -C selfhost test-runtime
+# runtime: list/string/vector heap objects OK
+```
+
+The probe builds `(17 34)`, `"HELLO"`, and a two-element vector
+`(4660 22136)`, then checks the bytes at `$0600-$0608`:
+
+```text
+11 22 05 45 02 34 12 78 56
+```
+
+The same XEX was run through Atari800 in 130XE mode under DOS 2.5 and
+produced the same bytes.
+
 ## Banked overlay prototype
 
 The 130XE has four 16K banks at `$4000-$7FFF`.  The native compiler already

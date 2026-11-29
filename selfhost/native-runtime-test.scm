@@ -1,0 +1,27 @@
+;;; Native runtime probe: list, string, and vector objects.
+(define-word l 0)
+(set-word! l (call-word cons 17 (call-word cons 34 0)))
+(poke 1536 (wlow (call-word car l)))
+(poke 1537 (wlow (call-word car (call-word cdr l))))
+
+(define-word s 0)
+(set-word! s (call-word salloc 5))
+(call-word sset s 0 72)
+(call-word sset s 1 69)
+(call-word sset s 2 76)
+(call-word sset s 3 76)
+(call-word sset s 4 79)
+(poke 1538 (wlow (call-word slen s)))
+(poke 1539 (wlow (call-word sref s 1)))
+
+(define-word v 0)
+(set-word! v (call-word valloc 2))
+(call-word vset v 0 4660)
+(call-word vset v 1 22136)
+(poke 1540 (wlow (call-word vlen v)))
+(poke 1541 (wlow (call-word vref v 0)))
+(poke 1542 (whigh (call-word vref v 0)))
+(poke 1543 (wlow (call-word vref v 1)))
+(poke 1544 (whigh (call-word vref v 1)))
+
+(label DONE) (goto DONE)

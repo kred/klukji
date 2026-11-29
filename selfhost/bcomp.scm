@@ -1645,7 +1645,7 @@
          (call take-tok)
          (call peek-tok)
          (if (= tok-type 1)
-             (call skip-bal)
+             (begin (call skip-bal) (goto GI-TOP))
              (begin
                (call find-byte-var)
                (set-word! taddr
