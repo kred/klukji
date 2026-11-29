@@ -24,7 +24,7 @@ changing the bank bits.
 
 | Range | Use |
 | --- | --- |
-| `$2000-$B0DA` | compiler code (stage 2; grows upward) |
+| `$2000-$B3BC` | compiler code (stage 2; grows upward) |
 | `$B7A7-$B7FF` | compiler globals (downward from `$B800`) |
 | `$B800-$BDFF` | procedure frames (upward from `$B800`) |
 | `$BE00-$BE7F` | label-id stack |
@@ -38,7 +38,7 @@ changing the bank bits.
 | `$4000-$7FFF` bank 3 | procedure code lengths and relocation records |
 
 During a partitioned run the bank-call runtime sits just above compiler code
-(`$B0DB-$B1A2` in the current build) and overlay staging follows it.  The
+(`$B3BD-$B484` in the current build) and overlay staging follows it.  The
 loader, descriptor stubs, and both bank trampolines live above `$8000`, outside
 the DOS-owned low-memory area and outside the window bank 2 hides.
 
@@ -83,8 +83,9 @@ The script needs `atr` and `atari800` on `PATH` (or set `ATR` and
 `ATARI800`) plus a DOS 2.5 ATR containing `dos.sys` (set `DOS25`).  One
 working image is the Holmes CD `Dos 2.5.atr`
 (`http://ftp.pigwa.net/stuff/collections/holmes%20cd/Holmes%201/ATR%20Programs/Applications%20A-Z/Dos%202.5.atr`).
-The image is not checked in.  The emulator timeout is normal: the compiler
-finishes by entering a one-instruction self-loop.
+The image is not checked in.  The script polls the output disk and stops the
+emulator as soon as `OUTPUT.XEX` appears; the compiler finishes by entering a
+one-instruction self-loop.
 
 For a quick check without DOS, `emu-bcomp.py COMPILER.xex INPUT.scm OUT.xex`
 runs the compiler under the Python 6502 harness with a CIO shim.  The harness
@@ -94,11 +95,11 @@ models the 130XE bank at `$4000-$7FFF`.
 
 | Build | SHA-1 |
 | --- | --- |
-| stage 1 (host-built) | `65638fc6404f4f26183ca837e8cc5fecbfb2105d` |
-| stage 2 / stage 3 | `f3ce350bb30c666301ee7faa5709ba8d97895875` |
+| stage 1 (host-built) | `10410b4417d562856e30c1eeefe0f2f26708f2c5` |
+| stage 2 / stage 3 | `cd4a6229a7216c34312f8d4ee8be1daf86a03390` |
 | native Tetris XEX | `07a37cebb5a94d5e2018771df8d4d348d35b14e6` |
 
-The stage-2 XEX is 37,095 bytes including its RUNAD segment; its code ends at `$B0DA`.  The native Tetris
+The stage-2 XEX is 37,833 bytes including its RUNAD segment; its code ends at `$B3BC`.  The native Tetris
 XEX is 24,580 bytes and its code segment ends at `$7FF7`, below the mode-4
 screen.  The Atari-built XEX matches the Python-harness build byte for byte.
 
@@ -192,8 +193,18 @@ make -C selfhost test-relative-pass
 ```
 
 This is a lowered form, not yet an automatic compilation of the full
-`atari/compiler.scm` source.  Closures, `case`, general word-typed `let*`,
+`atari/compiler.scm` source.  Closures, general word-typed `let*`, first-class
 symbols, and the full native platform remain the next language layer.
+
+## Native `case`
+
+The bootstrap now compiles byte `case` with single or multiple datums and an
+`else` clause.  The probe is compiled resident and partitioned:
+
+```sh
+make -C selfhost test-case
+# case: 10/20/20/30, resident and bank 2
+```
 
 ## Remaining gap to the full main compiler
 

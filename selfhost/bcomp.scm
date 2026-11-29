@@ -35,6 +35,7 @@
  (define-abs local-next 0)
  (define-abs cur-proc 0)
  (define-abs this-proc 0)
+ (define-abs cs-skip 0)
  (define-abs-word cur-base 0)
  (define-abs cur-len 0)
  (define-abs cur-params 0)
@@ -1567,6 +1568,76 @@
    (call emit (whigh laddr))
    (call take-tok)
    (return 0))
+ (define-abs (stmt-case)
+   ;; Key expression stays in A while each datum is compared.
+   (set! ln (call label-new))          ; whole-case end label
+   (call lpush ln)
+   (call compile-expr)
+   (label KC-CLAUSE)
+   (call peek-tok)
+   (if (= tok-type 2)
+       (begin
+         (call take-tok)
+         (set! ln (call lpop))
+         (call label-def ln)
+         (return 0)))
+   (call take-tok)                     ; consume '(' of clause
+   (call peek-tok)
+   (if (call tok-does 4 101 108 115 101)
+       (begin
+         (call take-tok)               ; else
+         (label CELSE)
+         (call peek-tok)
+         (if (neq? tok-type 2)
+             (begin
+               (call lpush ln)
+               (call compile-stmt)
+               (set! ln (call lpop))
+               (goto CELSE)))
+         (call take-tok)               ; consume clause ')'
+         (set! ln (call lpop))
+         (call label-def ln)
+         (return 0)))
+   ;; Datum list begins with '('.
+   (call take-tok)
+   (set! lj (call label-new))          ; clause body
+   (set! cs-skip (call label-new))     ; skip one failed comparison
+   (label KC-DATUM)
+   (call peek-tok)
+   (if (= tok-type 2)
+       (begin
+         (call take-tok)               ; consume datum-list ')'
+         (set! tmp (call label-new))   ; next clause
+         (call emit-jmp tmp)
+         (call label-def lj)
+         (call lpush tmp)
+         (call lpush ln)
+         (label KC-BODY)
+         (call peek-tok)
+         (if (neq? tok-type 2)
+             (begin
+               (call lpush tmp)
+               (call lpush ln)
+               (call compile-stmt)
+               (set! ln (call lpop))
+               (set! tmp (call lpop))
+               (goto KC-BODY)))
+         (call take-tok)               ; consume clause ')'
+         (set! ln (call lpop))
+         (call emit-jmp ln)
+         (set! tmp (call lpop))
+         (call label-def tmp)
+         (goto KC-CLAUSE)))
+   ;; Compare A with a byte datum.
+   (call take-tok)
+   (call emit 201)
+   (call emit (wlow tok-val))
+   (call emit-bne cs-skip)
+   (call emit-jmp lj)
+   (call label-def cs-skip)
+   (set! cs-skip (call label-new))
+   (goto KC-DATUM))
+
  (define-abs (stmt-cond)
    (set! lj (call label-new))
    (label CCLAUSE)
@@ -1636,6 +1707,7 @@
      ((call tok-does 3 106 115 114 0) (call stmt-jsr))
      ((call tok-does 11 115 116 114 105) (call named-call 1)) ; string-set!
      ((call tok-does 11 118 101 99 116) (call named-call 1)) ; vector-set!
+     ((call tok-does 4 99 97 115 101) (call stmt-case))
      ((call tok-does 4 99 111 110 100) (call stmt-cond))
      ((call tok-does 5 108 97 98 101) (call stmt-label))
      ((call tok-does 4 103 111 116 111) (call stmt-goto))

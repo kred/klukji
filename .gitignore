@@ -33,3 +33,5 @@ selfhost/.partition-stage4.xex
 selfhost/.relative-pass-build.scm
 selfhost/.relative-pass.xex
 selfhost/.relative-pass-part.xex
+selfhost/.case-native.xex
+selfhost/.case-native-part.xex

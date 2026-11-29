@@ -262,7 +262,7 @@ strings, lists, vectors, floats, banks, and interrupts.
 The native core uses the 130XE extended bank at `$4000-$7FFF` for procedure,
 global, local, label, and source-label tables.  Table helpers stay below
 `$4000`, select bank 1 through `PORTB`, access the table, and return to base
-memory.  Compiler code runs at `$2000-$B0DA`; compiler globals live below
+memory.  Compiler code runs at `$2000-$B3BC`; compiler globals live below
 `$B800`, procedure frames start at `$B800`, scratch stacks sit at
 `$BE00-$BEFF`, and DOS names/buffers/token data at `$BF20-$BF8F`.  Bank 1
 holds symbol/label tables, bank 2 holds executable overlays, and bank 3 holds
@@ -272,7 +272,7 @@ can share the same frame window.
 
 Stage 1 is built by the host compiler.  Stage 1 builds stage 2 on an Atari
 130XE under DOS 2.5, stage 2 builds stage 3, and stages 2 and 3 are
-byte-identical (`f3ce350bb30c666301ee7faa5709ba8d97895875`).  The same stage 2
+byte-identical (`cd4a6229a7216c34312f8d4ee8be1daf86a03390`).  The same stage 2
 builds the native Tetris source to a 24,580-byte XEX whose code segment ends
 at `$7FF7`, below the mode-4 screen.  The Atari-built XEX matches the
 Python-harness build byte for byte.
@@ -295,7 +295,7 @@ Atari800.
 A native runtime (`selfhost/native-runtime.scm`) allocates list, string, and
 vector objects from an `$AD00` bump heap and passes its probe on Atari800.
 The bootstrap now clears `named?` after entering a direct form, so nested
-explicit calls work, and it accepts byte `let*`.  A native lowering of the main
+explicit calls work, and it accepts byte `let*` and `case`.  A native lowering of the main
 compiler's `resolve-relative-fixups!` pass runs both resident and from a
 bank-2 overlay, resolving sample displacements 9 and 14.  It is the first real `atari/compiler.scm` algorithm to execute in the
 native toolchain; general closure/`let*`/`case` lowering is still missing.

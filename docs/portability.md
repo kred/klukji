@@ -172,8 +172,8 @@ make -C selfhost test-partition-pass
 alist, looks each label up, computes the byte displacement, and writes it into
 the code vector.  List, alist, and vector pointers are words; label ids,
 offsets, and displacements are bytes.  The bootstrap now resets `named?` after entering a direct form, so a nested
-`call-word` consumes its own procedure name; byte `let*` is also handled by
-the statement compiler.  Word values from the original `let*` are hoisted to
+`call-word` consumes its own procedure name; byte `let*` and `case` are also
+handled by the statement compiler.  Word values from the original `let*` are hoisted to
 named globals for this first pass.
 
 The test compiles the pass resident, then moves `resolve` into bank 2.  Both
@@ -194,9 +194,9 @@ The full main compiler is not native yet.  The overlay ABI and the first
 linker are now working.  A source audit shows what still separates the two
 compilers: `atari/compiler.scm` uses 59 `let*`, 21 `case`, 51 `map`, 79
 `for-each`, 12 `apply`, 88 `string-append`, 57 `symbol->string`, and many
-`lambda`s.  `bcomp` currently handles `let`, byte `let*`, `cond`, `when`, `unless`, and
-`while`, plus direct list/string/vector forms, but it has no closures, `case`,
-higher-order list procedures, or first-class symbols.  The
+`lambda`s.  `bcomp` currently handles `let`, byte `let*`, byte `case`, `cond`, `when`,
+`unless`, and `while`, plus direct list/string/vector forms, but it has no
+closures, higher-order list procedures, or first-class symbols.  The
 remaining pieces are:
 
 1. A native `platform.scm` implementing the API above with DOS CIO, a target

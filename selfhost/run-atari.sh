@@ -6,8 +6,8 @@
 #     ./run-atari.sh COMPILER.xex INPUT.scm OUTDIR [SECONDS]
 #
 # The compiler is copied to disk 1 as AUTORUN.SYS and the source to INPUT.SCM.
-# Disk 2 is formatted and receives output.xex.  A timeout is normal: the
-# compiler finishes by entering a one-instruction self-loop.
+# Disk 2 is formatted and receives output.xex.  The script polls the output
+# disk and stops the emulator when output.xex appears (or after the wait).
 set -eu
 ROOT=${0:A:h:h}
 abspath() { case "$1" in /*) print -r -- "$1";; *) print -r -- "$PWD/$1";; esac }
@@ -63,11 +63,27 @@ PY
 "$ATR" disk2.atr mkfs dos2.5 >/dev/null
 
 set +e
-timeout "$WAIT" env SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
-  "$ATARI800" disk1.atr disk2.atr -xe -nosound -windowed -turbo >/dev/null 2>&1
-STATUS=$?
+env SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
+  "$ATARI800" disk1.atr disk2.atr -xe -nosound -windowed -turbo >/dev/null 2>&1 &
+EMU=$!
+STATUS=124
+END=$((SECONDS + WAIT))
+while kill -0 "$EMU" 2>/dev/null && (( SECONDS < END )); do
+  if "$ATR" "$WORK/disk2.atr" ls 2>/dev/null | grep -qi 'output\.xex'; then
+    sleep 1
+    kill -TERM "$EMU" 2>/dev/null
+    STATUS=0
+    break
+  fi
+  sleep 2
+done
+wait "$EMU" 2>/dev/null
+if (( STATUS != 0 )); then
+  kill -TERM "$EMU" 2>/dev/null
+  wait "$EMU" 2>/dev/null
+fi
 set -e
-print "emulator status: $STATUS (timeout is expected)"
+print "emulator status: $STATUS"
 
 cd "$OUTDIR"
 rm -f output.xex
