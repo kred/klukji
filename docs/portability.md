@@ -189,6 +189,23 @@ This proves the native linker can carry real compiler algorithms, not only a
 synthetic demo.  It does not yet compile the original source automatically;
 that requires the general closure/`let*`/symbol lowering layer below.
 
+## Symbol ids and branch inversion
+
+`selfhost/lower-invert.py` extracts the optimizer's `invert-branch-op` from
+`atari/compiler.scm` and lowers its quoted opcode symbols to stable numeric
+ids.  The `case` datums are rewritten to the same ids, and the failure path
+records an error instead of formatting a host string.  The pass runs resident
+and from bank 2:
+
+```sh
+make -C selfhost test-invert-branch
+# invert-branch: BPL..BEQ inverted, resident and bank 2
+```
+
+This is a compiler-internal symbol representation, not yet a general
+first-class symbol runtime.  It removes the quoted-symbol syntax from this
+pass without changing its dispatch logic.
+
 ## Remaining work
 
 The full main compiler is not native yet.  The overlay ABI and the first

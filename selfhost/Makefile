@@ -44,6 +44,9 @@ test-partition-pass: stage2
 test-fixup-passes: stage1
 	cd ../selfhost && $(PYTHON) test-fixup-passes.py
 
+test-invert-branch: stage1
+	cd ../selfhost && $(PYTHON) test-invert-branch.py
+
 test-case: stage1
 	cd ../selfhost && $(PYTHON) test-case.py
 
@@ -57,3 +60,5 @@ clean:
 	rm -f .partition-pass.xex .partition-stage4.xex
 	rm -f .fixup-passes-build.scm .fixup-passes.xex .fixup-passes-part.xex
 	rm -f .case-native.xex .case-native-part.xex
+	rm -f .invert-native.scm .invert-native.map
+	rm -f .invert-native.xex .invert-native-part.xex

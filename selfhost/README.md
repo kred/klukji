@@ -198,6 +198,22 @@ automatic compilation of the full `atari/compiler.scm` source.  Closures,
 general word-typed `let*`, first-class symbols, and the full native platform
 remain the next language layer.
 
+## Symbol lowering and branch inversion
+
+`lower-invert.py` extracts `invert-branch-op` from `atari/compiler.scm`,
+assigns the quoted opcode symbols stable numeric ids, rewrites the `case`
+datums, and turns the host error path into an `err` flag.  The pass is compiled
+resident and from bank 2:
+
+```sh
+make -C selfhost test-invert-branch
+# invert-branch: BPL..BEQ inverted, resident and bank 2
+```
+
+The DOS-built XEX matches the Python build byte-for-byte and inverts
+`BPL..BEQ` to `BMI,BPL,BVS,BVC,BCS,BCC,BEQ,BNE`, with `NOP` setting the error
+flag.
+
 ## Native `case`
 
 The bootstrap now compiles byte `case` with single or multiple datums and an

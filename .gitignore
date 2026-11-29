@@ -35,3 +35,7 @@ selfhost/.fixup-passes.xex
 selfhost/.fixup-passes-part.xex
 selfhost/.case-native.xex
 selfhost/.case-native-part.xex
+selfhost/.invert-native.scm
+selfhost/.invert-native.map
+selfhost/.invert-native.xex
+selfhost/.invert-native-part.xex
