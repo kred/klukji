@@ -22,10 +22,10 @@ def main():
     cpu = CPU(mem)
     cpu.pc = run
     cpu.run(3000000)
-    got = bytes(cpu.mem[0x600:0x602])
-    if got != bytes([0, 1]):
+    got = bytes(cpu.mem[0x600:0x604])
+    if got != bytes([0, 1, 0, 1]):
         raise SystemExit("closure probe produced " + got.hex())
-    print("closures: all?/any? with a predicate closure, recursive")
+    print("closures: captured/static predicates through recursive all?/any?")
     return 0
 
 

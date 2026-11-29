@@ -4637,7 +4637,7 @@
        (let ((alist
               (let loop ((ps params) (i 0) (a '()))
                 (if (null? ps) a
-                    (loop (cdr ps) (+ i width)
+                    (loop (cdr ps) (+ i 1)
                           (alist-set! (car ps)
                                       (+ base (* i width))
                                       a))))))
@@ -4698,7 +4698,7 @@
                             (alist
                              (let loop ((ps params) (i 0) (a '()))
                                (if (null? ps) a
-                                   (loop (cdr ps) (+ i width)
+                                   (loop (cdr ps) (+ i 1)
                                          (alist-set! (car ps)
                                                      (+ base (* i width))
                                                      a))))))

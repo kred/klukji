@@ -209,17 +209,18 @@ pass without changing its dispatch logic.
 ## Funcall frame preservation
 
 A non-tail `funcall` now saves and restores the current procedure frame, just
-as a cyclic named call does.  The full compiler can run `all?`/`any?` with a
-predicate closure and recursive list traversal:
+as a cyclic named call does.  Word parameter slots also use the correct byte
+spacing; previously every word procedure reserved four bytes per parameter, so
+adjacent procedures and globals overlapped.  The full compiler now runs
+`all?`/`any?` with static and captured predicate closures over recursive list
+traversal:
 
 ```sh
 make -C selfhost test-closures
-# closures: all?/any? with a predicate closure, recursive
+# closures: captured/static predicates through recursive all?/any?
 ```
 
-This is real work on the full compiler's closure support, not bcomp.  Captured
-closures through recursive word procedures still need testing and possibly
-more frame analysis.
+This is real work on the full compiler's closure support, not bcomp.
 
 ## Named-let closure elimination
 

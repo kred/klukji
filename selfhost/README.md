@@ -95,7 +95,7 @@ models the 130XE bank at `$4000-$7FFF`.
 
 | Build | SHA-1 |
 | --- | --- |
-| stage 1 (host-built) | `bab7b555fa49b4468f4b804eab82ca7b84c79eb3` |
+| stage 1 (host-built) | `7162ae4ac51006db4c05d1c4dcaabf890ae24bcd` |
 | stage 2 / stage 3 | `9ca2b8ca1fd2ffbed9c59107f6cb13003e94a5f9` |
 | native Tetris XEX | `07a37cebb5a94d5e2018771df8d4d348d35b14e6` |
 
@@ -217,18 +217,19 @@ flag.
 ## Non-tail funcall frame preservation
 
 The full compiler now saves the current procedure frame around a non-tail
-`funcall`.  Without that, a dynamic call could overwrite live word parameters
-of a recursive caller.  The probe uses the compiler's actual `all?`/`any?`
-logic with a predicate closure over a list:
+`funcall` and lays out word parameters with the correct byte spacing.  Without
+those fixes, dynamic calls could overwrite live word parameters, and adjacent
+word procedures/globals could share zero-page bytes.  The probe uses the
+compiler's actual `all?`/`any?` logic with both static and captured predicate
+closures:
 
 ```sh
 make -C selfhost test-closures
-# closures: all?/any? with a predicate closure, recursive
+# closures: captured/static predicates through recursive all?/any?
 ```
 
-This fixes static closure predicate parameters through recursion.  Captured
-closures inside recursive word procedures still need separate verification;
-the general closure runtime is not complete.
+Static and captured closures now traverse recursive word procedures
+correctly.
 
 ## Named-let lowering
 
