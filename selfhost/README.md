@@ -100,9 +100,13 @@ path a segmented compiler will use:
 ```sh
 make -C selfhost test-overlay
 # overlay: resident call into bank 2 returned 5
+# overlay: bank 2 called back into resident code; result 11
 ```
 
-The demo was also run through Atari800 under DOS 2.5.
+`overlay-trampoline.scm` exercises both directions: resident code switches to
+bank 2 and calls an overlay, and the overlay calls a resident routine through
+the `$0540` trampoline before returning to base memory.  Both demos were also
+run through Atari800 under DOS 2.5.
 
 ## Remaining gap to the full main compiler
 

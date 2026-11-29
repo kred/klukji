@@ -277,8 +277,9 @@ Python-harness build byte for byte.
 
 The compiler source itself is now R7RS plus a `platform-*` boundary.  The host
 implementation lives in `atari/platform.scm`; the CHICKEN-only imports are
-gone from `compiler.scm`.  A bank-2 overlay demo (`selfhost/overlay-demo.scm`)
-proves resident-to-overlay calls on a 130XE.
+gone from `compiler.scm`.  Bank-2 overlay demos (`selfhost/overlay-demo.scm` and
+`overlay-trampoline.scm`) prove resident-to-overlay and overlay-to-resident
+calls on a 130XE, including the bank-switching return-stub ABI.
 
 The remaining gap is the full main compiler.  Its 5,404-line source uses
 strings, lists, vectors, closures, floats, banks, and host-side macro

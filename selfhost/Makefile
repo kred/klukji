@@ -16,6 +16,7 @@ native-source:
 
 overlay-demo: stage1
 	cd ../selfhost && $(PYTHON) emu-bcomp.py bcomp-stage1.xex overlay-demo.scm overlay-demo.xex
+	cd ../selfhost && $(PYTHON) emu-bcomp.py bcomp-stage1.xex overlay-trampoline.scm overlay-trampoline.xex
 
 test-overlay: overlay-demo
 	cd ../selfhost && $(PYTHON) test-overlay.py
@@ -23,3 +24,4 @@ test-overlay: overlay-demo
 clean:
 	rm -rf .work bcomp-stage1.xex bcomp-self.scm bcomp-self.min.scm
 	rm -f tetris-expanded.scm tetris-native.scm.map
+	rm -f overlay-demo.xex overlay-trampoline.xex

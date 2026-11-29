@@ -61,8 +61,20 @@ Atari-built XEX reports `05 05` and bank 2 contains
 a9 02 18 69 03 8d 00 06 60
 ```
 
-This proves the bank-select, call, and return path that a segmented compiler
-will use.
+`overlay-trampoline.scm` adds the other direction.  Resident trampolines at
+`$0500` and `$0540` switch banks, push a return stub in RTS order (address
+minus one, high byte first), jump through `$04/$05`, and restore the caller's
+bank.  The bank-2 routine calls a resident routine at `$0600`; the resident
+routine increments a counter, the overlay copies it back, and the resident
+code reads `11`.
+
+```text
+overlay: resident call into bank 2 returned 5
+overlay: bank 2 called back into resident code; result 11
+```
+
+This is the two-way call ABI a segmented compiler will use.  Both demos were
+also run through Atari800 in 130XE mode under DOS 2.5.
 
 ## Remaining work
 
