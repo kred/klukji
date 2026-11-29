@@ -5,8 +5,8 @@
 ;;;   vector: tag 2, length word, element words
 ;;; The heap is a bump arena at $B000.  Allocation returns 0 when full.
 
-(define-word hptr 45056)
-(define-word hlimit 49152)
+(define-word hptr 44288)
+(define-word hlimit 44800)
 (define-word hobj 0)
 (define-word hret 0)
 (define-word hword 0)

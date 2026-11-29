@@ -24,14 +24,15 @@ changing the bank bits.
 
 | Range | Use |
 | --- | --- |
-| `$2000-$A129` | compiler code (stage 2; grows upward) |
-| `$A600-$A5xx` | compiler globals (downward from `$A600`) |
-| `$A700-$B9FF` | procedure frames (upward from `$A700`) |
-| `$BA00-$BBFF` | label/word/let scratch stacks |
-| `$BF00-$BF6F` | DOS names and byte buffer |
+| `$2000-$AF75` | compiler code (stage 2; grows upward) |
+| `$AFFF-$AFxx` | compiler globals (downward from `$B000`) |
+| `$B000-$B9FF` | procedure frames (upward from `$B000`) |
+| `$B500-$B6FF` | label/word/let scratch stacks |
+| `$B700-$B77F` | DOS names, byte buffer, and token buffer |
 | `$4000-$7FFF` bank 1 | procedure/global/local tables, labels, slices, source labels |
+| `$4000-$7FFF` bank 2 | procedure code lengths and relocation records |
 
-The target program's frames are allocated at the same `$A700` base.  That is
+The target program's frames are allocated at the same `$B000` base.  That is
 safe because frame addresses are only emitted into the output XEX; the
 compiler never writes target frames into live memory.  The Tetris XEX keeps
 its code below the screen at `$8000` (last byte `$7FF7`).
@@ -83,18 +84,18 @@ models the 130XE bank at `$4000-$7FFF`.
 
 | Build | SHA-1 |
 | --- | --- |
-| stage 1 (host-built) | `4949debf542fa840e730c2e26ce512db188ebb14` |
-| stage 2 / stage 3 | `436480646725e550cb85d2888ad0f9333e8757cb` |
-| native Tetris XEX | `729997a393936ec23da8709fe4d8c79da4c29640` |
+| stage 1 (host-built) | `d02a76343dc46c47ed1fbf7ad109938e4f58fa67` |
+| stage 2 / stage 3 | `3a862fcf0f39c53345df49dfff8b08639d0eeff1` |
+| native Tetris XEX | `54c7825789229930c01694ebae3a0d774a2cc1b3` |
 
-Stage 2 is 33,831 bytes of code plus the RUNAD segment.  The native Tetris
+Stage 2 is 36,738 bytes of code plus the RUNAD segment.  The native Tetris
 XEX is 24,580 bytes and its code segment ends at `$7FF7`, below the mode-4
 screen.  The Atari-built XEX matches the Python-harness build byte for byte.
 
 ## Native runtime
 
 `native-runtime.scm` provides the first heap objects: list cells, strings, and
-vectors, with a bump arena at `$B000`.  The compiler maps direct `cons`,
+vectors, with a bump arena at `$AD00`.  The compiler maps direct `cons`,
 `car`, `cdr`, `string-*`, and `vector-*` forms to these runtime procedures.
 The probe is compiled by stage 1 and run on the Atari:
 
@@ -131,7 +132,7 @@ run through Atari800 under DOS 2.5.
 `partition.py` reads bcomp's procedure map, moves one or more procedures into
 a contiguous bank-2 overlay, relocates internal JSR/JMP targets, installs
 resident descriptor/trampoline/return stubs, and adds a loader that copies
-the overlay image from `$B000` to `$4000`:
+the overlay image from `$AE00` to `$4000`:
 
 ```sh
 make -C selfhost test-partition

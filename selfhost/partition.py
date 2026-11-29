@@ -4,10 +4,10 @@
 Usage: partition.py COMPILER.xex SOURCE.scm NAME[,NAME...] OUT.xex
 
 The compiler is run under the Python 6502 harness to obtain its procedure
-map.  Selected procedure bodies are copied into a contiguous overlay at
-$4000, internal JSR/JMP operands are relocated, resident call sites are
-patched to descriptor stubs, and a loader copies the overlay image from
-$B000 into bank 2 before entry.  Relative branches inside a procedure remain
+lengths and relocation records.  Selected procedure bodies are copied into a
+contiguous overlay at $4000, recorded JSR/JMP operands are relocated,
+resident call sites are patched to descriptor stubs, and a loader copies the
+overlay image from $AE00 into bank 2 before entry.  Relative branches inside a procedure remain
 valid; overlay calls into the banked resident window are rejected until the
 cross-bank trampoline stage exists.  A dummy procedure after the moved ones
 bounds the final procedure's code length.
@@ -73,16 +73,26 @@ def compile_with_map(compiler, source):
     if not cio.output:
         raise SystemExit("compiler produced no output")
     out = bytearray(cio.output)
-    bank = cpu.banks[1]
+    tables = cpu.banks[1]
+    mapbank = cpu.banks[2]
     procs = []
     for i in range(256):
         base = 0x4000 + i * 16
-        name = bytes(bank[base - 0x4000:base - 0x4000 + 8]).split(b"\0")[0]
+        name = bytes(tables[base - 0x4000:base - 0x4000 + 8]).split(b"\0")[0]
         if not name:
             break
-        body = bank[base - 0x4000 + 13] | (bank[base - 0x4000 + 14] << 8)
-        procs.append((name.decode("latin-1"), body))
-    return bytes(out), procs
+        body = tables[base - 0x4000 + 13] | (tables[base - 0x4000 + 14] << 8)
+        loff = i * 2
+        length = mapbank[loff] | (mapbank[loff + 1] << 8)
+        procs.append((name.decode("latin-1"), body, length))
+    count = mapbank[0x200] | (mapbank[0x201] << 8)
+    relocs = []
+    for i in range(count):
+        off = 0x202 + i * 4
+        pos = mapbank[off] | (mapbank[off + 1] << 8)
+        target = mapbank[off + 2] | (mapbank[off + 3] << 8)
+        relocs.append((pos, target))
+    return bytes(out), procs, relocs
 
 
 def parse_xex(raw):
@@ -133,7 +143,7 @@ def assemble_loader(length, base=0x0580):
     code += b"\xad\x01\xd3\x29\xcf\x09\x08\x8d\x01\xd3"
     code += b"\xa2\x00"
     loop = len(code)
-    code += b"\xbd\x00\xb0"
+    code += b"\xbd\x00\xae"
     code += b"\x9d\x00\x40"
     code += b"\xe8"
     code += b"\xe0" + bytes([length])
@@ -150,20 +160,20 @@ def main():
         return 1
     compiler, source, names_arg, outpath = sys.argv[1:]
     names = [n for n in names_arg.split(",") if n]
-    raw, procs = compile_with_map(compiler, source)
+    raw, procs, relocs = compile_with_map(compiler, source)
     segs, run = parse_xex(raw)
     code_start, code_data = segs[0]
     code_end = code_start + len(code_data)
-    by_name = {name: body for name, body in procs}
+    by_name = {name: (body, length) for name, body, length in procs}
     selected = []
     for name in names:
         key = name[:8]
         if key not in by_name:
             raise SystemExit("procedure not found: " + name)
-        body = by_name[key]
-        after = [b for _, b in procs if b > body]
-        end = min(after) if after else code_end
-        selected.append((key, body, end, end - body))
+        body, length = by_name[key]
+        if length == 0:
+            raise SystemExit("missing length for " + name)
+        selected.append((key, body, body + length, length))
     if len(selected) > 4:
         raise SystemExit("at most four overlay procedures fit the stub area")
     # Assign contiguous overlay addresses.
@@ -172,35 +182,39 @@ def main():
     for key, body, end, length in selected:
         placement[key] = (body, end, 0x4000 + len(overlay), len(overlay))
         overlay += code_data[body - code_start:body - code_start + length]
-    # Relocate JSR/JMP operands inside moved procedures.
-    for key, body, end, length in selected:
-        new_base = placement[key][2]
-        off = placement[key][3]
-        for a, op, operand, ln in disasm(code_data, body, end):
-            if op not in (0x20, 0x4C) or operand is None:
-                continue
-            target = operand
-            moved = [k for k, b, e, l in selected if b <= target < e]
-            if moved:
-                k = moved[0]
-                ob, oe, nb, noff = placement[k]
-                operand = nb + (target - ob)
-                at = off + (a - body) + 1
-                overlay[at] = operand & 0xFF
-                overlay[at + 1] = operand >> 8
-            elif 0x4000 <= target < 0x8000:
-                raise SystemExit(f"overlay call to banked resident ${target:04X} needs a trampoline")
+    # Relocate recorded JSR/JMP operands inside moved procedures.
+    def owner(addr):
+        for key, body, end, length in selected:
+            if body <= addr < end:
+                return key
+        return None
+    for pos, target in relocs:
+        key = owner(pos)
+        if key is None:
+            continue
+        body, end, length = [(b, e, l) for k, b, e, l in selected if k == key][0]
+        moved = owner(target)
+        at = placement[key][3] + (pos - body)
+        if moved:
+            ob, oe, length2 = [(b, e, l) for k, b, e, l in selected if k == moved][0]
+            new_target = placement[moved][2] + (target - ob)
+            overlay[at] = new_target & 0xFF
+            overlay[at + 1] = new_target >> 8
+        elif 0x4000 <= target < 0x8000:
+            raise SystemExit(f"overlay call to banked resident ${target:04X} needs a trampoline")
     # Resident call sites -> per-procedure descriptor stubs at $0500+16*i.
     stub_base = 0x0500
     generic = 0x0540
     loader = 0x0580
     for i, (key, body, end, length) in enumerate(selected):
         stub = stub_base + 16 * i
-        target = placement[key][2]
-        for a, op, operand, ln in disasm(code_data, code_start, code_end):
-            if op in (0x20, 0x4C) and operand == body and not (body <= a < end):
-                code_data[a - code_start + 1] = stub & 0xFF
-                code_data[a - code_start + 2] = stub >> 8
+        for pos, target in relocs:
+            if target != body:
+                continue
+            if any(b <= pos < e for _, b, e, _ in selected):
+                continue
+            code_data[pos - code_start] = stub & 0xFF
+            code_data[pos - code_start + 1] = stub >> 8
     # Low-memory stubs, generic trampoline, loader.
     low = bytearray(0x0600 - 0x0500)
     for i, name in enumerate(names):
@@ -221,7 +235,7 @@ def main():
     low[generic - 0x0500:generic - 0x0500 + len(gen)] = gen
     ldr = assemble_loader(len(overlay), loader)
     low[loader - 0x0500:loader - 0x0500 + len(ldr)] = ldr
-    out_segs = [(0x0500, low), (code_start, code_data), (0xB000, overlay)]
+    out_segs = [(0x0500, low), (code_start, code_data), (0xAE00, overlay)]
     write_xex(out_segs, loader, outpath)
     print("partitioned " + ", ".join(k for k, *_ in selected) +
           f" ({len(overlay)} overlay bytes at $4000)")

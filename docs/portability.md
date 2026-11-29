@@ -52,7 +52,7 @@ the portable core.  It uses the host compiler's object layout:
 | string | tag 1, length word, bytes |
 | vector | tag 2, length word, element words |
 
-The heap is a bump arena at `$B000`.  `alloc`, `cons`, `car`, `cdr`,
+The heap is a bump arena at `$AD00`.  `alloc`, `cons`, `car`, `cdr`,
 `salloc`, `slen`, `sset`, `sref`, `valloc`, `vlen`, `vset`, and `vref` are
 ordinary core word procedures, compiled by `bcomp.scm` and run on the Atari.
 
@@ -112,12 +112,12 @@ also run through Atari800 in 130XE mode under DOS 2.5.
 ## First procedure partitioner
 
 `selfhost/partition.py` is the first descriptor/linker step.  It runs the
-bootstrap compiler under the Python harness, reads the procedure map from the
-compiler's bank-1 table, selects one or more procedures, and copies them into
-a contiguous overlay at `$4000` in bank 2.  A small 6502 disassembler finds
-JSR/JMP operands, relocates internal targets, patches resident call sites to
-descriptor stubs, and rejects calls into the banked resident window that still
-need a trampoline.
+bootstrap compiler under the Python harness, reads procedure names from the
+bank-1 table and explicit code lengths/relocation records from bank 2, selects
+one or more procedures, and copies them into a contiguous overlay at `$4000`
+in bank 2.  The recorded JSR/JMP operands are relocated to the new addresses,
+resident call sites are patched to descriptor stubs, and calls into the banked
+resident window are rejected until the trampoline stage exists.
 
 The resident side gets:
 
@@ -126,7 +126,7 @@ The resident side gets:
 - a generic trampoline at `$0510` that selects bank 2, pushes an RTS-order
   return stub, and jumps through `$04/$05`;
 - a return stub that saves A, restores bank 0, restores A, and returns;
-- a loader at `$0540` that copies the overlay image from `$B000` into bank 2
+- a loader at `$0540` that copies the overlay image from `$AE00` into bank 2
   at `$4000` before jumping to the program entry.
 
 The demo moves `inc` and `twice-inc`; `twice-inc` calls `inc` twice, so the
