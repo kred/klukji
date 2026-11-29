@@ -24,7 +24,7 @@ changing the bank bits.
 
 | Range | Use |
 | --- | --- |
-| `$2000-$B09C` | compiler code (stage 2; grows upward) |
+| `$2000-$B0DA` | compiler code (stage 2; grows upward) |
 | `$B7A7-$B7FF` | compiler globals (downward from `$B800`) |
 | `$B800-$BDFF` | procedure frames (upward from `$B800`) |
 | `$BE00-$BE7F` | label-id stack |
@@ -38,7 +38,7 @@ changing the bank bits.
 | `$4000-$7FFF` bank 3 | procedure code lengths and relocation records |
 
 During a partitioned run the bank-call runtime sits just above compiler code
-(`$B09D-$B164` in the current build) and overlay staging follows it.  The
+(`$B0DB-$B1A2` in the current build) and overlay staging follows it.  The
 loader, descriptor stubs, and both bank trampolines live above `$8000`, outside
 the DOS-owned low-memory area and outside the window bank 2 hides.
 
@@ -94,11 +94,11 @@ models the 130XE bank at `$4000-$7FFF`.
 
 | Build | SHA-1 |
 | --- | --- |
-| stage 1 (host-built) | `7a7e2c4702bf48002f6ec846ddcac7f369d4dcc8` |
-| stage 2 / stage 3 | `855b4e04b1b7bbf004ebd5b3dab58d558590823f` |
+| stage 1 (host-built) | `65638fc6404f4f26183ca837e8cc5fecbfb2105d` |
+| stage 2 / stage 3 | `f3ce350bb30c666301ee7faa5709ba8d97895875` |
 | native Tetris XEX | `07a37cebb5a94d5e2018771df8d4d348d35b14e6` |
 
-The stage-2 XEX is 37,033 bytes including its RUNAD segment; its code ends at `$B09C`.  The native Tetris
+The stage-2 XEX is 37,095 bytes including its RUNAD segment; its code ends at `$B0DA`.  The native Tetris
 XEX is 24,580 bytes and its code segment ends at `$7FF7`, below the mode-4
 screen.  The Atari-built XEX matches the Python-harness build byte for byte.
 
@@ -181,9 +181,10 @@ its title screen.
 `relative-pass-native.scm` is a native lowering of the main compiler's
 `resolve-relative-fixups!` pass.  It keeps the algorithm and split between
 list/alist/vector state and byte displacements, but makes word and byte
-operations explicit for the bootstrap core.  The test compiles it resident,
-then moves `resolve` into bank 2; both builds must write displacements 9 and
-14:
+operations explicit for the bootstrap core.  The test uses byte `let*` and a
+nested `call-word` inside a direct form, both of which now compile correctly.
+The test compiles the pass resident, then moves `resolve` into bank 2; both
+builds must write displacements 9 and 14:
 
 ```sh
 make -C selfhost test-relative-pass
@@ -191,8 +192,8 @@ make -C selfhost test-relative-pass
 ```
 
 This is a lowered form, not yet an automatic compilation of the full
-`atari/compiler.scm` source.  Closures, `let*`/`case`, symbols, and the full
-native platform remain the next language layer.
+`atari/compiler.scm` source.  Closures, `case`, general word-typed `let*`,
+symbols, and the full native platform remain the next language layer.
 
 ## Remaining gap to the full main compiler
 

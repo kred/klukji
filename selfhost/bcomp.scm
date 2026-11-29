@@ -1064,6 +1064,8 @@
    (return 0))
  (define-abs (do-call w tail)
    (if (zero? named?) (call take-tok))
+   ;; A nested explicit call inside a direct form must consume its own name.
+   (set! named? 0)
    (set! callee (call proc-find))
    (if (= callee 255)
        (begin (set! err 4) (call skip-bal) (return 0)))
@@ -1620,6 +1622,7 @@
      ((call tok-does 5 119 104 105 108) (call stmt-while))
      ((call tok-does 5 98 101 103 105) (call stmt-begin))
      ((call tok-does 3 108 101 116 0) (call stmt-let))
+     ((call tok-does 4 108 101 116 42) (call stmt-let))
      ((call tok-does 4 115 101 116 33) (call stmt-set))
      ((call tok-does 9 115 101 116 45) (call stmt-setw))
      ((call tok-does 8 114 101 116 117) (call stmt-return-t))

@@ -18,6 +18,16 @@
 (define-abs rel 0)
 (define-abs i 0)
 
+(define-abs-word (code-vector)
+  (return-word code-vec))
+
+(define-abs (clear-code)
+  (let* ((i 0) (n 8))
+    (while (< i n)
+      (vector-set! code-vec (wbytes i 0) 0)
+      (set! i (+ i 1))))
+  (return 0))
+
 ;; (alist-ref-default name labels #f) with byte keys and byte values.
 (define-abs-word (alist-ref-default key lst default)
   (label AL)
@@ -46,7 +56,8 @@
             (begin
               (set! rel
                     (wlow (w- target (w+ (wbytes lo-position 0) 1))))
-              (vector-set! code-vec (wbytes lo-position 0) rel))
+              (vector-set! (call-word code-vector)
+                           (wbytes lo-position 0) rel))
             (set! err 1))
         (set-word! fs (cdr fs))
         (goto RL)))
@@ -55,10 +66,7 @@
 ;; Test data: labels 1 -> 10, 2 -> 20; fixups at 0 and 5.
 ;; Relative displacements are 10-(0+1)=9 and 20-(5+1)=14.
 (set-word! code-vec (vector-alloc 8))
-(set! i 0)
-(while (< i 8)
-  (vector-set! code-vec (wbytes i 0) 0)
-  (set! i (+ i 1)))
+(call clear-code)
 (set-word! labels
   (cons (cons (wbytes 1 0) (wbytes 10 0))
         (cons (cons (wbytes 2 0) (wbytes 20 0)) 0)))
