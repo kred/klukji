@@ -249,7 +249,31 @@ test, and a 16-bit bass test. A later review pass fixed capture write-back
 through tail calls, funcall slot/frame analysis, semitone transpose, the 15 kHz
 note table, scroll-shadow placement, and several validator bounds.
 
-## 13. Publication
+## 13. Native self-hosting
+
+The compiler now bootstraps itself on the target machine.  The host compiler
+gained static-placement forms (`define-abs`, `define-abs-word`, and static
+procedure frames) so the bootstrap compiler's variables, frames, and scratch
+stacks do not consume the tiny zero page.  `selfhost/bcomp.scm` is a compact
+two-pass compiler that reads `D:INPUT.SCM`, writes `D2:OUTPUT.XEX`, and uses
+only DOS CIO, a small label/word stack, and ordinary 6502 instructions.
+
+Stage 1 is built by the host compiler.  Stage 1 then builds stage 2 on an
+Atari 130XE under DOS 2.5, stage 2 builds stage 3, and stages 2 and 3 are
+byte-identical.  The same stage-2 executable compiles a native Tetris source
+to a 24,568-byte XEX that ends at `$7FEB`, below the mode-4 screen.  The native
+build keeps the title, playfield, HUD, previews, scoring, gravity, and input;
+the interrupt-driven POKEY score is omitted because the bootstrap compiler
+does not implement `vector!`/IRQ handlers.
+
+The work uncovered and fixed several bootstrap-only code-generation bugs:
+word-variable high-byte addressing, word-argument push order, `aset!` index
+and value order, `mem-write` pointer construction, label ids clobbered by the
+tokenizer, and scratch tables overlapping the compiler's own code.  The
+bootstrap memory map and reproducible build commands are in
+[`selfhost/README.md`](../selfhost/README.md).
+
+## 14. Publication
 
 The project is published as **Klukji** at
 <https://github.com/kred/klukji>. The name combines *kluk*, the cluck of a hen

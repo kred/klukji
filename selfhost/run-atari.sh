@@ -1,0 +1,72 @@
+#!/bin/zsh
+# Build a bootable 130K DOS 2.5 pair, run COMPILER on INPUT, and extract
+# D2:OUTPUT.XEX.  Usage:
+#
+#   ATR=/path/to/atr ATARI800=atari800 DOS25=/path/to/dos25.atr \
+#     ./run-atari.sh COMPILER.xex INPUT.scm OUTDIR [SECONDS]
+#
+# The compiler is copied to disk 1 as AUTORUN.SYS and the source to INPUT.SCM.
+# Disk 2 is formatted and receives output.xex.  A timeout is normal: the
+# compiler finishes by entering a one-instruction self-loop.
+set -eu
+ROOT=${0:A:h:h}
+COMPILER=${1:?compiler xex}
+INPUT=${2:?input source}
+OUTDIR=${3:?output directory}
+WAIT=${4:-900}
+ATR=${ATR:-atr}
+ATARI800=${ATARI800:-atari800}
+DOS25=${DOS25:-$ROOT/selfhost/dos25.atr}
+
+if [[ ! -f "$DOS25" ]]; then
+  print -u2 "missing DOS 2.5 image: $DOS25"
+  print -u2 "download a DOS 2.5 ATR and set DOS25=/path/to/dos25.atr"
+  exit 2
+fi
+
+WORK=$ROOT/selfhost/.work
+rm -rf "$WORK"
+mkdir -p "$WORK" "$OUTDIR"
+cd "$WORK"
+"$ATR" "$DOS25" get dos.sys >/dev/null 2>&1 || {
+  print -u2 "could not extract dos.sys from $DOS25"
+  exit 2
+}
+
+python3 - "$DOS25" "$WORK/disk1.atr" "$WORK/disk2.atr" <<'PY'
+import sys
+from pathlib import Path
+src = Path(sys.argv[1]).read_bytes()
+hdr = bytearray(16)
+hdr[:8] = src[:8]
+for path in sys.argv[2:]:
+    Path(path).write_bytes(hdr + bytearray(92160))
+PY
+
+"$ATR" disk1.atr mkfs dos2.5 >/dev/null
+"$ATR" disk1.atr put dos.sys DOS.SYS >/dev/null
+"$ATR" disk1.atr put "$COMPILER" AUTORUN.SYS >/dev/null
+"$ATR" disk1.atr put "$INPUT" INPUT.SCM >/dev/null
+python3 - "$DOS25" "$WORK/disk1.atr" <<'PY'
+import sys
+from pathlib import Path
+src = Path(sys.argv[1]).read_bytes()
+p = Path(sys.argv[2])
+b = bytearray(p.read_bytes())
+b[16:16+384] = src[16:16+384]
+p.write_bytes(b)
+PY
+
+"$ATR" disk2.atr mkfs dos2.5 >/dev/null
+
+set +e
+timeout "$WAIT" env SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
+  "$ATARI800" disk1.atr disk2.atr -xe -nosound -windowed -turbo >/dev/null 2>&1
+STATUS=$?
+set -e
+print "emulator status: $STATUS (timeout is expected)"
+
+cd "$OUTDIR"
+rm -f output.xex
+"$ATR" "$WORK/disk2.atr" get output.xex
+ls -l output.xex

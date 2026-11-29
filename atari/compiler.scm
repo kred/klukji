@@ -74,6 +74,14 @@
 (define FP-FDIV #xDB28)
 (define ZP-LIMIT #xCE)       ; $CF/$D0 = screen pointer; $D4-$FF = OS FP
 
+;; Static memory for self-hosting code.  `define-abs` variables and procedure
+;; frames live here instead of the scarce zero page.  The area sits above the
+;; screen and display list and below the banked window, so a 130XE program can
+;; use it without PMG or bank switching.
+(define ABS-BASE #x9500)
+(define ABS-LIMIT #xC000)
+(define abs-next ABS-BASE)
+
 (define PORTB #xD301)
 
 ;; First-class function runtime.
@@ -105,6 +113,12 @@
 (define current-captures '())
 
 (define memory-model 'xl)
+
+;; `define-abs`/`define-abs-word` are rewritten to the ordinary definition
+;; forms before macro expansion.  These lists record what must live in the
+;; static arena instead of zero page.
+(define static-variables '())     ; name -> byte|word
+(define static-procedures '())    ; procedure names
 
 (define (bank-supported? model)
   (memv model '(xe 130xe rambo 320xe)))
@@ -157,6 +171,31 @@
 
 (define (describe-value value)
   (if (exact-int? value) (number->string value) "?"))
+
+(define (rewrite-static-forms forms)
+  ;; `define-abs` is a placement request, not a new evaluation rule.  Rewrite
+  ;; it to the normal definition form and remember the name so the allocators
+  ;; put it in the static arena.  Doing this before all the existing walkers
+  ;; means validation, dead-code elimination, macro expansion, and the
+  ;; optimizer never need to know about the extra spelling.
+  (set! static-variables '())
+  (set! static-procedures '())
+  (set! abs-next ABS-BASE)
+  (map
+   (lambda (form)
+     (if (not (and (pair? form)
+                   (memv (car form) '(define-abs define-abs-word))))
+         form
+         (let* ((word? (eq? (car form) 'define-abs-word))
+                (target (cadr form))
+                (name (if (pair? target) (car target) target)))
+           (if (pair? target)
+               (set! static-procedures (cons name static-procedures))
+               (set! static-variables
+                     (alist-set! name (if word? 'word 'byte)
+                                 static-variables)))
+           (cons (if word? 'define-word 'define) (cdr form)))))
+   forms))
 
 (define (check-byte! value context)
   (unless (and (exact-int? value) (>= value 0) (<= value 255))
@@ -294,6 +333,22 @@
 (define (word-variable? name)
   (eq? (variable-kind name) 'word))
 
+(define (static-variable-kind name)
+  (alist-ref-default name static-variables #f))
+
+(define (allocate-abs-variable! name kind width)
+  (cond
+   ((> (+ abs-next (- width 1)) (- ABS-LIMIT 1))
+    (fail (string-append "static arena exhausted at: "
+                         (symbol->string name)))
+    #f)
+   (else
+    (let ((addr abs-next))
+      (set! abs-next (+ abs-next width))
+      (set! variables (alist-set! name addr variables))
+      (set! variable-kinds (alist-set! name kind variable-kinds))
+      addr))))
+
 (define (allocate-variable! name)
   (let ((existing (alist-ref-default name variables #f))
         (kind (alist-ref-default name variable-kinds #f)))
@@ -303,6 +358,12 @@
                            (symbol->string name)))
       #f)
      (existing existing)
+     ((eq? (static-variable-kind name) 'word)
+      (fail (string-append "word variable used as byte: "
+                           (symbol->string name)))
+      #f)
+     ((eq? (static-variable-kind name) 'byte)
+      (allocate-abs-variable! name 'byte 1))
      ((> zp-next ZP-LIMIT)
       (fail (string-append "zero page exhausted at: "
                            (symbol->string name)))
@@ -323,6 +384,12 @@
                            (symbol->string name)))
       #f)
      (existing existing)
+     ((eq? (static-variable-kind name) 'byte)
+      (fail (string-append "byte variable used as word: "
+                           (symbol->string name)))
+      #f)
+     ((eq? (static-variable-kind name) 'word)
+      (allocate-abs-variable! name 'word 2))
      ((> (+ zp-next 1) ZP-LIMIT)
       (fail (string-append "zero page exhausted at: "
                            (symbol->string name)))
@@ -360,8 +427,14 @@
 ;; ---------------------------------------------------------------------
 
 (define (lda-imm! n)  (emit! #xA9) (emit! (check-byte! n "lda-imm!")))
-(define (lda-zp! a)   (emit! #xA5) (emit! a))
-(define (sta-zp! a)   (emit! #x85) (emit! a))
+(define (lda-zp! a)
+  (if (< a 256)
+      (begin (emit! #xA5) (emit! a))
+      (begin (emit! #xAD) (emit2! a))))
+(define (sta-zp! a)
+  (if (< a 256)
+      (begin (emit! #x85) (emit! a))
+      (begin (emit! #x8D) (emit2! a))))
 (define (lda-abs! a)  (emit! #xAD) (emit2! a))
 (define (sta-abs! a)  (emit! #x8D) (emit2! a))
 (define (ldx-abs! a)  (emit! #xAE) (emit2! a))
@@ -395,13 +468,18 @@
 (define (brk!)        (emit! #x00))
 (define (clc!)        (emit! #x18))
 (define (sec!)        (emit! #x38))
-(define (adc-zp! a)   (emit! #x65) (emit! a))
-(define (sbc-zp! a)   (emit! #xE5) (emit! a))
-(define (cmp-zp! a)   (emit! #xC5) (emit! a))
+(define (adc-zp! a)
+  (if (< a 256) (begin (emit! #x65) (emit! a)) (begin (emit! #x6D) (emit2! a))))
+(define (sbc-zp! a)
+  (if (< a 256) (begin (emit! #xE5) (emit! a)) (begin (emit! #xED) (emit2! a))))
+(define (cmp-zp! a)
+  (if (< a 256) (begin (emit! #xC5) (emit! a)) (begin (emit! #xCD) (emit2! a))))
 (define (cmp-imm! n)  (emit! #xC9) (emit! (check-byte! n "cmp-imm!")))
-(define (and-zp! a)   (emit! #x25) (emit! a))
+(define (and-zp! a)
+  (if (< a 256) (begin (emit! #x25) (emit! a)) (begin (emit! #x2D) (emit2! a))))
 (define (and-imm! n)  (emit! #x29) (emit! (check-byte! n "and-imm!")))
-(define (ora-zp! a)   (emit! #x05) (emit! a))
+(define (ora-zp! a)
+  (if (< a 256) (begin (emit! #x05) (emit! a)) (begin (emit! #x0D) (emit2! a))))
 (define (ora-imm! n)  (emit! #x09) (emit! (check-byte! n "ora-imm!")))
 (define (adc-imm! n)  (emit! #x69) (emit! (check-byte! n "adc-imm!")))
 (define (sbc-imm! n)  (emit! #xE9) (emit! (check-byte! n "sbc-imm!")))
@@ -414,15 +492,20 @@
 (define (dey!)        (emit! #x88))
 (define (lda-abs-x! a) (emit! #xBD) (emit2! a))
 (define (sta-abs-x! a) (emit! #x9D) (emit2! a))
-(define (asl-zp! a)   (emit! #x06) (emit! a))
+(define (asl-zp! a)
+  (if (< a 256) (begin (emit! #x06) (emit! a)) (begin (emit! #x0E) (emit2! a))))
 (define (asl-a!)      (emit! #x0A))
-(define (lsr-zp! a)   (emit! #x46) (emit! a))
+(define (lsr-zp! a)
+  (if (< a 256) (begin (emit! #x46) (emit! a)) (begin (emit! #x4E) (emit2! a))))
 (define (lsr-a!)      (emit! #x4A))
 (define (lda-ind-y! zp) (emit! #xB1) (emit! zp))
 (define (sta-ind-y! zp) (emit! #x91) (emit! zp))
-(define (rol-zp! a)   (emit! #x26) (emit! a))
-(define (inc-zp! a)   (emit! #xE6) (emit! a))
-(define (dec-zp! a)   (emit! #xC6) (emit! a))
+(define (rol-zp! a)
+  (if (< a 256) (begin (emit! #x26) (emit! a)) (begin (emit! #x2E) (emit2! a))))
+(define (inc-zp! a)
+  (if (< a 256) (begin (emit! #xE6) (emit! a)) (begin (emit! #xEE) (emit2! a))))
+(define (dec-zp! a)
+  (if (< a 256) (begin (emit! #xC6) (emit! a)) (begin (emit! #xCE) (emit2! a))))
 
 ;; ---------------------------------------------------------------------
 ;; Arithmetic helpers
@@ -3314,6 +3397,13 @@
                       (compile-expr e)
                       (emit-capture-writeback!)
                       (rts!))))))
+        ((return-t)
+         (if current-word-procedure?
+             (fail "use return-word in a word procedure")
+             (let ((e (cons 'call (cdr stmt))))
+               (if (and current-procedure (pair? e) (eq? (car e) 'call))
+                   (begin (emit-capture-writeback!) (emit-tail-call! e))
+                   (fail "return-t requires a procedure call")))))
         ((return-word)
          (if current-word-procedure?
              (begin
@@ -3782,6 +3872,12 @@
            (fail "use return-word in a word procedure"))
          (arity! stmt 1 1 "return")
          (validate-expr! (arg-at stmt 1) context))
+        ((return-t)
+         (when validating-word-procedure?
+           (fail "use return-word in a word procedure"))
+         (if (null? (cdr stmt))
+             (fail "return-t requires a procedure call")
+             (validate-procedure-call! (cons 'call (cdr stmt)) context)))
         ((return-word)
          (unless validating-word-procedure?
            (fail "return-word outside a word procedure"))
@@ -4450,7 +4546,7 @@
 (define (calls-in-form form)
   (cond
    ((pair? form)
-    (if (and (memv (car form) '(call call-word)) (pair? (cdr form)))
+    (if (and (memv (car form) '(call call-word return-t)) (pair? (cdr form)))
         (cons (cadr form)
               (let loop ((args (cddr form)) (acc '()))
                 (if (null? args) acc
@@ -4515,8 +4611,43 @@
       (assoc a used-procedure-ids)
       (assoc b used-procedure-ids)))
 
+(define (static-procedure? name)
+  (memv name static-procedures))
+
+(define (assign-static-parameter-slots! forms)
+  ;; Static procedures get a private, contiguous absolute frame: parameters
+  ;; first, then the largest let arena the body can need.  No zero-page
+  ;; coloring is necessary because the frame is unique to the procedure; a
+  ;; caller saves the whole frame around every call.
+  (for-each
+   (lambda (name)
+     (let* ((params (alist-ref-default name procedures '()))
+            (width (procedure-param-width name))
+            (base abs-next)
+            (param-bytes (* width (length params)))
+            (demand (procedure-let-demand name forms)))
+       (when (> (+ abs-next param-bytes demand -1) (- ABS-LIMIT 1))
+         (fail "static arena exhausted by procedure frame"))
+       (let ((alist
+              (let loop ((ps params) (i 0) (a '()))
+                (if (null? ps) a
+                    (loop (cdr ps) (+ i width)
+                          (alist-set! (car ps)
+                                      (+ base (* i width))
+                                      a))))))
+         (set! procedure-params
+               (alist-set! name alist procedure-params)))
+       (set! abs-next (+ abs-next param-bytes))
+       (set! procedure-let-arena
+             (alist-set! name abs-next procedure-let-arena))
+       (set! procedure-let-size
+             (alist-set! name demand procedure-let-size))
+       (set! abs-next (+ abs-next demand))))
+   static-procedures))
+
 (define (assign-parameter-slots! graph)
-  (let* ((procs (map car graph))
+  (let* ((procs (filter-list (lambda (p) (not (static-procedure? p)))
+                             (map car graph)))
          (assign
           (let loop ((ps procs) (acc '()))
             (if (null? ps) acc
@@ -4886,6 +5017,7 @@
 
 (define (reset-analysis-state!)
   (set! zp-next ZP-START)
+  (set! abs-next ABS-BASE)
   (set! variables '())
   (set! variable-kinds '())
   (set! main-let-base ZP-START)
@@ -4940,6 +5072,7 @@
          (when (> (length params) MAX-CLOSURE-ARGS)
            (fail "first-class procedure has too many parameters"))))
      user-procedure-ids))
+  (assign-static-parameter-slots! forms)
   (let* ((graph (procedure-call-graph forms))
          (assign (assign-parameter-slots! graph)))
     (set! call-graph graph)
@@ -5102,6 +5235,7 @@
   (set! second-pass-peepholes 0)
   (set! second-pass-returns 0)
   (set! dead-procedures 0)
+  (set! forms (rewrite-static-forms forms))
   ;; PASS 0: expand user macros, then built-ins, then lift lambdas.
   (set! forms
         (handle-exceptions exn

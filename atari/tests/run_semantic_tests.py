@@ -95,6 +95,30 @@ PROGRAMS = [
  (poke 1536 (call count 200 0))
  (label DONE) (goto DONE))
 ''', {0x600: [200]}),
+    ("return-t", None, '''
+(
+ (define n 0)
+ (define (spin)
+   (set! n (1+ n))
+   (if (= n 255)
+       (return n)
+       (return-t spin)))
+ (label START)
+ (poke 1536 (call spin))
+ (label DONE) (goto DONE))
+''', {0x600: [255]}),
+    ("static-abs", None, '''
+(
+ (define-abs-word w 0)
+ (define-abs x 0)
+ (label START)
+ (set! x 42)
+ (set-word! w 4660)
+ (poke 1536 x)
+ (poke 1537 (whigh w))
+ (poke 1538 (wlow w))
+ (label DONE) (goto DONE))
+''', {0x600: [42, 18, 52]}),
     ("lambda-counter", None, '''
 (
  (define (make-counter)

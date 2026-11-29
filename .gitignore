@@ -13,3 +13,12 @@ atari/tests/tmp/
 atari/tests/__pycache__/
 __pycache__/
 *.pyc
+
+# Self-hosting build products
+selfhost/.work/
+selfhost/*.atr
+selfhost/*.xex
+selfhost/bcomp-self.scm
+selfhost/bcomp-self.min.scm
+selfhost/tetris-expanded.scm
+selfhost/tetris-native.scm.map

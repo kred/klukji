@@ -136,6 +136,16 @@ executable entry sequence.
 A tail call must have the exact shape `(return (call ...))` or
 `(return (funcall ...))`; see [Tail calls](#tail-calls).
 
+### `(return-t proc arg...)`
+
+Explicit tail call.  The arguments are evaluated and placed in `proc`'s
+parameter slots, then control jumps to `proc` instead of executing a
+`JSR`/`RTS` pair.  This keeps the 6502 stack constant for state-machine loops
+such as `game-loop`, and is used by the native Tetris source.  The target must
+be a byte procedure; the form is only valid inside a procedure.  It is
+equivalent to the automatic `(return (call proc ...))` tail-call shape but does
+not depend on the compiler's cycle analysis.
+
 ### `(return-word expr)`
 
 Returns a 16-bit word from a word procedure. The word expression is evaluated
@@ -284,6 +294,15 @@ mechanism as byte procedures. Word procedures are not first-class values; use
 a byte procedure and a `funcall` when dynamic dispatch is required.
 
 ## Variables and definitions
+
+### `(define-abs name expr)` and `(define-abs-word name expr)`
+
+Static-placement variants of `define`/`define-word`.  They allocate in the
+absolute arena at `$9500` instead of zero page and are intended for
+self-hosting code, where zero page is needed for compiler temporaries.  A
+procedure definition with `(define-abs (name args...) body...)` likewise gets a
+private static frame.  These forms are rewritten to ordinary definitions before
+macro expansion, so the optimizer and validators see normal `define` forms.
 
 ### `(define name expr)`
 

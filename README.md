@@ -24,6 +24,10 @@ Klukji is a self-contained 8-bit development stack:
   ghost piece, hold/next previews, NES-inspired gravity, a 31-second classical score, sound effects,
   a black playfield well driven by PMG sprites, and an automated emulator
   test suite.
+- **A native bootstrap**: `selfhost/` contains a compact compiler that runs
+  under DOS 2.5 on a 130XE, compiles itself byte-identically, and builds Tetris
+  natively. See [selfhost/README.md](selfhost/README.md) for the bootstrap,
+  memory map, and verification hashes.
 - **A book and a reference manual** that explain the machine, the language,
   the library, the compiler, and the game from first principles.
 

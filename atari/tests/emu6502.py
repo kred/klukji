@@ -19,9 +19,15 @@ class CPU:
         self.steps = 0
         self.halted = False
         self.reason = ""
+        self.cio_hook = None
+        self.pc_hook = None
+        self.wr_hook = None
 
     def rd(self, a): return self.mem[a & 0xFFFF]
-    def wr(self, a, v): self.mem[a & 0xFFFF] = v & 0xFF
+    def wr(self, a, v):
+        if self.wr_hook is not None:
+            self.wr_hook(self, a, v)
+        self.mem[a & 0xFFFF] = v & 0xFF
     def push(self, v): self.wr(0x100 + self.sp, v); self.sp = (self.sp - 1) & 0xFF
     def pull(self): self.sp = (self.sp + 1) & 0xFF; return self.rd(0x100 + self.sp)
     def nz(self, v):
@@ -47,6 +53,11 @@ class CPU:
         self.c = 1 if t >= 0 else 0
         self.nz(t)
 
+    def cpy(self, m):
+        t = self.y - m
+        self.c = 1 if t >= 0 else 0
+        self.nz(t)
+
     def branch(self, cond, off):
         if cond:
             # signed 8-bit displacement relative to next instruction
@@ -55,6 +66,13 @@ class CPU:
     def run(self, max_steps=300000):
         while not self.halted and self.steps < max_steps:
             self.steps += 1
+            if self.pc_hook is not None:
+                self.pc_hook(self)
+            if self.cio_hook is not None and self.pc == 0xE456:
+                self.cio_hook(self)
+                lo = self.pull(); hi = self.pull()
+                self.pc = ((hi << 8) | lo) + 1
+                continue
             pc0 = self.pc
             op = self.rd(self.pc); self.pc = (self.pc + 1) & 0xFFFF
             if op == 0x00:
@@ -149,6 +167,8 @@ class CPU:
                 self.y = self.nz(self.a)
             elif op == 0x8A:
                 self.a = self.nz(self.x)
+            elif op == 0x98:
+                self.a = self.nz(self.y)
             elif op == 0x60:
                 lo = self.pull(); hi = self.pull()
                 self.pc = ((hi << 8) | lo) + 1
@@ -188,6 +208,16 @@ class CPU:
             elif op == 0x0A:
                 self.c = 1 if self.a & 0x80 else 0
                 self.a = self.nz(self.a << 1)
+            elif op == 0x2A:
+                v = self.a
+                nv = ((v << 1) & 0xFF) | self.c
+                self.c = 1 if v & 0x80 else 0
+                self.a = self.nz(nv)
+            elif op == 0x6A:
+                v = self.a
+                nv = (v >> 1) | (self.c << 7)
+                self.c = v & 1
+                self.a = self.nz(nv)
             elif op == 0x46:
                 a = self.rd(self.pc); v = self.rd(a)
                 self.c = v & 1
@@ -201,6 +231,26 @@ class CPU:
                 a = self.rd(self.pc); self.wr(a, self.nz(self.rd(a) - 1)); self.pc += 1
             elif op == 0xA0:
                 self.y = self.nz(self.rd(self.pc)); self.pc += 1
+            elif op == 0xAE:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                self.x = self.nz(self.rd(a))
+            elif op == 0xAC:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                self.y = self.nz(self.rd(a))
+            elif op == 0x8E:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                self.wr(a, self.x)
+            elif op == 0x8C:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                self.wr(a, self.y)
+            elif op == 0xA6:
+                self.x = self.nz(self.rd(self.rd(self.pc))); self.pc += 1
+            elif op == 0xA4:
+                self.y = self.nz(self.rd(self.rd(self.pc))); self.pc += 1
+            elif op == 0x86:
+                self.wr(self.rd(self.pc), self.x); self.pc += 1
+            elif op == 0x84:
+                self.wr(self.rd(self.pc), self.y); self.pc += 1
             elif op == 0xA2:
                 self.x = self.nz(self.rd(self.pc)); self.pc += 1
             elif op == 0xE8:
@@ -211,6 +261,15 @@ class CPU:
                 self.y = self.nz(self.y + 1)
             elif op == 0x88:
                 self.y = self.nz(self.y - 1)
+            elif op == 0xC4:
+                self.cpy(self.rd(self.rd(self.pc))); self.pc += 1
+            elif op == 0xC0:
+                self.cpy(self.rd(self.pc)); self.pc += 1
+            elif op == 0xCC:
+                a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
+                self.cpy(self.rd(a))
+            elif op == 0xE4:
+                self.cpx(self.rd(self.rd(self.pc))); self.pc += 1
             elif op == 0xE0:
                 self.cpx(self.rd(self.pc)); self.pc += 1
             elif op == 0x4C:
