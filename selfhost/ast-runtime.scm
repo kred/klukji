@@ -60,6 +60,13 @@
       (return-word 1)
       (return-word 0)))
 
+(define-word (ast-list? x)
+  (label ALIST)
+  (if (neq? (wlow (call-word ast-null? x)) 0) (return-word 1))
+  (if (zero? (wlow (call-word ast-pair? x))) (return-word 0))
+  (set-word! x (cdr x))
+  (goto ALIST))
+
 ;; Character objects use tag 5 with a byte code.
 (define-word (mk-char c)
   (set-word! a-obj (call-word alloc 2))

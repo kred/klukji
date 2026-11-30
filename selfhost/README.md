@@ -260,21 +260,41 @@ The DOS-built extended reader matches the Python build byte-for-byte.
 `reader-runtime.scm` keeps an explicit stack for nested list heads and tails,
 so a list inside a list cannot overwrite the outer list.
 
-## Real compiler pass over reader output
+## Real compiler passes over reader output
 
 `lower-expand-cond.py` extracts `expand-cond` from `atari/compiler.scm` and
 mechanically lowers its quoted symbols and quasiquotes to tagged cons
-construction.  The test feeds it the unchanged `cond` form from the compiler's
-`alist-set!` and `compile-value` helpers through `D:INPUT.SCM` and compares the native dump with the
-host compiler's `expand-cond` result:
+construction.  The test feeds it the unchanged `cond` forms from the compiler's
+`alist-set!` and `compile-value` helpers through `D:INPUT.SCM` and compares the
+native dump with the host compiler's `expand-cond` result:
 
 ```sh
 make -C selfhost test-expand-cond
 # expand-cond: compiler.scm alist-set! and compile-value forms, resident and bank 2
 ```
 
-The pass runs resident and from bank 2.  The DOS-built XEX matches the Python
+`lower-expand-quote.py` applies the same extraction to `expand-quote`, adding
+the compiler's platform predicates and a native `map` helper.  It expands a
+nested quoted list and compares the result with the host compiler:
+
+```sh
+make -C selfhost test-expand-quote
+# expand-quote: nested quoted list, resident and bank 2
+```
+
+Both passes run resident and from bank 2.  The DOS-built XEX matches the Python
 build byte-for-byte.
+
+## Native output port
+
+`dos-output.scm` opens `D2:OUTPUT.XEX` through DOS CIO and writes it with the
+same IOCB path the bootstrap compiler uses.  The probe writes `HELLO` and runs
+resident and from bank 2:
+
+```sh
+make -C selfhost test-dos-output
+# dos-output: HELLO written, resident and bank 2
+```
 
 ## Native word equality
 

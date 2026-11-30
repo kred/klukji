@@ -72,3 +72,15 @@ selfhost/.expand-cond-build.scm
 selfhost/.expand-cond.xex
 selfhost/.expand-cond-part.xex
 selfhost/.expand-cond.out
+selfhost/.expand-quote-input.scm
+selfhost/.expand-quote-expected.scm
+selfhost/.expand-quote-native.scm
+selfhost/.expand-quote-build.scm
+selfhost/.expand-quote.xex
+selfhost/.expand-quote-part.xex
+selfhost/.expand-quote.out
+selfhost/.dos-output-build.scm
+selfhost/.dos-output.xex
+selfhost/.dos-output-part.xex
+selfhost/.dos-output.in
+selfhost/.dos-output.bin

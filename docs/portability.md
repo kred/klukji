@@ -239,12 +239,31 @@ overwrite the outer list's head and tail.
 
 `selfhost/lower-expand-cond.py` extracts the compiler's `expand-cond` and
 lowers its quasiquotes and tagged predicates mechanically.  The test reads the
-unchanged `cond` form from `alist-set!` through `D:INPUT.SCM`, runs the pass,
-and compares the native result with the host compiler:
+unchanged `cond` forms from `alist-set!` and `compile-value` through
+`D:INPUT.SCM`, runs the pass, and compares the native result with the host
+compiler:
 
 ```sh
 make -C selfhost test-expand-cond
 # expand-cond: compiler.scm alist-set! and compile-value forms, resident and bank 2
+```
+
+`selfhost/lower-expand-quote.py` extracts `expand-quote` and maps its platform
+predicates and recursive `map` to the native tagged runtime.  It expands a
+nested quoted list and matches the host compiler:
+
+```sh
+make -C selfhost test-expand-quote
+# expand-quote: nested quoted list, resident and bank 2
+```
+
+The native DOS layer now has both directions.  `selfhost/dos-input.scm` reads
+`D:INPUT.SCM`; `selfhost/dos-output.scm` opens `D2:OUTPUT.XEX` and writes bytes
+through CIO:
+
+```sh
+make -C selfhost test-dos-output
+# dos-output: HELLO written, resident and bank 2
 ```
 
 ## Symbol ids and branch inversion

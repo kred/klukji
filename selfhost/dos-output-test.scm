@@ -1,0 +1,10 @@
+;;; Write HELLO through the native DOS output port.
+(call make-out-name)
+(call open-out)
+(call put-ch 72)
+(call put-ch 69)
+(call put-ch 76)
+(call put-ch 76)
+(call put-ch 79)
+(call close-out)
+(label DONE) (goto DONE)

@@ -312,7 +312,10 @@ tagged values from an in-memory buffer or `D:INPUT.SCM`, and a tagged
 branch-inversion pass consumes the result.  Nested lists use an explicit reader
 stack, and `lower-expand-cond.py` extracts the compiler's real `expand-cond`
 pass, lowers its quasiquotes, and runs it over the `alist-set!` and `compile-value` cond forms read
-from DOS with output identical to the host compiler.  Word
+from DOS with output identical to the host compiler.  `lower-expand-quote.py`
+does the same for `expand-quote`, including recursive list mapping; the native
+DOS layer now writes bytes to `D2:OUTPUT.XEX` as well as reading
+`D:INPUT.SCM`.  Word
 equality now emits absolute comparisons and preserves its labels, so pointer
 equality works for the native runtime.  The compiler's `fixup-position-map` named let is
 lowered to a native loop and runs resident and from bank 2.  The full compiler

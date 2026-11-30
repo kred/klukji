@@ -71,6 +71,12 @@ test-reader-ext: stage1
 test-expand-cond: stage1
 	cd ../selfhost && $(PYTHON) test-expand-cond.py
 
+test-expand-quote: stage1
+	cd ../selfhost && $(PYTHON) test-expand-quote.py
+
+test-dos-output: stage1
+	cd ../selfhost && $(PYTHON) test-dos-output.py
+
 test-named-let: stage1
 	cd ../selfhost && $(PYTHON) test-named-let.py
 
@@ -104,6 +110,11 @@ clean:
 	rm -f .expand-cond-input.scm .expand-cond-expected.scm
 	rm -f .expand-cond-native.scm .expand-cond-build.scm
 	rm -f .expand-cond.xex .expand-cond-part.xex .expand-cond.out
+	rm -f .expand-quote-input.scm .expand-quote-expected.scm
+	rm -f .expand-quote-native.scm .expand-quote-build.scm
+	rm -f .expand-quote.xex .expand-quote-part.xex .expand-quote.out
+	rm -f .dos-output-build.scm .dos-output.xex .dos-output-part.xex
+	rm -f .dos-output.in .dos-output.bin
 	rm -f .named-let-native.scm .named-let-build.scm
 	rm -f .named-let.xex .named-let-part.xex
 	rm -f .closures-native.xex
