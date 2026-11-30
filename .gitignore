@@ -99,3 +99,7 @@ selfhost/.higher-order-native.scm
 selfhost/.higher-order-build.scm
 selfhost/.higher-order.xex
 selfhost/.higher-order-part.xex
+selfhost/.filter-list-native.scm
+selfhost/.closure-build.scm
+selfhost/.closure.xex
+selfhost/.closure-part.xex

@@ -293,6 +293,26 @@ make -C selfhost test-expand-quote
 Both passes run resident and from bank 2.  The DOS-built XEX matches the Python
 build byte-for-byte.
 
+## Closure values and dynamic funcall
+
+`closure-runtime.scm` provides native closure objects (code id plus capture
+slots) and mutable capture boxes.  `lower-filter-list.py` compiles the real
+`filter-list` from `atari/compiler.scm` with `(pred x)` turned into a dynamic
+`funcall1` dispatch.  The test passes two different closures through a vector,
+so the selected predicate is not known until runtime:
+
+```sh
+make -C selfhost test-closure
+# closure: filter-list, dynamic funcall, mutable capture, resident and bank 2
+```
+
+One predicate mutates a shared counter box on every call; the other captures a
+read-only value.  `filter-list` returns `(1 2 3)` for the counting predicate
+and `(2)` for the equality predicate, with the counter ending at 3.
+
+The dispatch table is generated for the closure bodies in the compiled unit;
+this is defunctionalized funcall, not a raw code-pointer call.
+
 ## Higher-order list operations
 
 `lower-higher-order.py` lifts `map` and `for-each` lambdas into helper

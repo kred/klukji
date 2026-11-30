@@ -38,7 +38,9 @@ Klukji is a self-contained 8-bit development stack:
   hex, an interned symbol table that owns its names,
   mechanically lowered `expand-cond`, `expand-quote`, and `emit!`/`emit2!`
   passes over unchanged compiler forms, lifted `map`/`for-each` lambdas with
-  read-only captures, a native platform bitwise subset, a
+  read-only captures, native closure values with mutable capture boxes and
+  dynamic funcall over the real `filter-list` pass, a native platform bitwise
+  subset, a
   native DOS output port, an
   interned
   opcode list in the conditional-branch helper, correct word equality, and a

@@ -265,6 +265,19 @@ make -C selfhost test-expand-quote
 # expand-quote: nested quoted list, resident and bank 2
 ```
 
+`selfhost/closure-runtime.scm` provides native closure values with code ids,
+capture slots, and mutable capture boxes.  `selfhost/lower-filter-list.py`
+compiles the real `filter-list` with dynamic `funcall1` dispatch.  The test
+selects one of two closures at runtime; one mutates a shared counter:
+
+```sh
+make -C selfhost test-closure
+# closure: filter-list, dynamic funcall, mutable capture, resident and bank 2
+```
+
+The dispatch table is generated for the closure bodies in the unit
+(defunctionalized funcall), not a raw code-pointer call.
+
 `selfhost/lower-higher-order.py` lifts `map`/`for-each` lambdas into helper
 procedures with captures as extra parameters.  It lowers the real
 `emit-save-frame!` function and checks a capturing map lambda resident and

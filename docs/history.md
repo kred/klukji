@@ -321,7 +321,9 @@ DOS layer now writes bytes to `D2:OUTPUT.XEX` as well as reading
 platform bitwise/shift subset now run resident and from bank 2.  `map` and
 `for-each` lambdas are lifted to native helpers with their read-only captures
 passed as explicit arguments; the real `emit-save-frame!` function and a
-capturing map lambda run resident and from bank 2.  Word
+capturing map lambda run resident and from bank 2.  Native closure values,
+mutable capture boxes, and a generated dynamic `funcall1` now run the real
+`filter-list` pass with two runtime-selected predicates.  Word
 equality now emits absolute comparisons and preserves its labels, so pointer
 equality works for the native runtime.  The compiler's `fixup-position-map` named let is
 lowered to a native loop and runs resident and from bank 2.  The full compiler
