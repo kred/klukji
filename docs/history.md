@@ -301,7 +301,8 @@ compiler's relative, absolute, and low/high-byte fixup passes run both resident
 and from bank-2 overlays, resolving sample addresses and displacements.
 Symbol-id lowerings of the optimizer's branch-inversion and
 conditional-branch helpers also run resident and from bank 2.  A reusable
-static symbol table maps byte ids to names through `symbol->string`.  Word
+symbol table interns equal strings into byte ids and maps them back through
+`symbol->string`.  Word
 equality now emits absolute comparisons and preserves its labels, so pointer
 equality works for the native runtime.  The compiler's `fixup-position-map` named let is
 lowered to a native loop and runs resident and from bank 2.  The full compiler

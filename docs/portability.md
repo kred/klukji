@@ -203,12 +203,14 @@ make -C selfhost test-invert-branch
 ```
 
 `selfhost/symbol-runtime.scm` packages the representation as a reusable
-runtime table: byte-sized ids, a name vector, `sym-add`, `symbol?`, and
-`symbol->string`.  The probe registers `BPL`/`BMI` and reads both names back:
+runtime table: byte-sized ids, a name vector, `sym-add`, `symbol?`,
+`symbol->string`, and runtime `string->symbol` interning.  The probe registers
+`BPL`, `BMI`, a fresh `BPL`, and `NOP`; the fresh copy reuses id 1 and `NOP`
+gets id 3:
 
 ```sh
 make -C selfhost test-symbols
-# symbols: BPL/BMI interned ids and names, resident and bank 2
+# symbols: runtime interning, ids/names, resident and bank 2
 ```
 
 `conditional-branch?` extends the same representation to a quoted opcode
@@ -219,10 +221,10 @@ make -C selfhost test-cond-branch
 # conditional-branch: opcode symbol list, resident and bank 2
 ```
 
-This is a static, build-time symbol representation: ids are assigned by the
-front end and names are registered at startup.  Word equality is now correct,
-so pointer identity can back a runtime intern table; runtime `string->symbol`
-interning is still missing.
+This is a runtime intern table: ids are byte-sized, pointer identity is the
+fast path, and equal string contents share an id.  The front end still owns
+the source-level id assignment for `case`/quoted lists; symbol literals in the
+native reader are the remaining integration step.
 
 ## Funcall frame preservation
 

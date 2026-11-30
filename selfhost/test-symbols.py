@@ -14,7 +14,7 @@ COMPILER = os.path.join(SELF, "bcomp-stage1.xex")
 BUILD = os.path.join(SELF, ".symbol-build.scm")
 RESIDENT = os.path.join(SELF, ".symbol.xex")
 PARTITIONED = os.path.join(SELF, ".symbol-part.xex")
-EXPECTED = bytes([1, 2, 0, 1, 1, 0, 3, 66, 80, 76, 3, 66, 77, 73])
+EXPECTED = bytes([1, 2, 1, 1, 3, 0, 1, 1, 1, 0, 3, 78, 79, 80, 3, 66, 80, 76])
 
 
 def run(args):
@@ -26,7 +26,7 @@ def result(xex):
     cpu = CPU(mem)
     cpu.pc = run_addr
     cpu.run(10000000)
-    return bytes(cpu.mem[0x600:0x60E])
+    return bytes(cpu.mem[0x600:0x612])
 
 
 def main():
@@ -41,11 +41,11 @@ def main():
     run([os.path.join(SELF, "emu-bcomp.py"), COMPILER, BUILD, RESIDENT])
     if result(RESIDENT) != EXPECTED:
         raise SystemExit("resident symbol table produced wrong bytes")
-    run([os.path.join(SELF, "partition.py"), COMPILER, BUILD, "sym-add",
-         PARTITIONED])
+    run([os.path.join(SELF, "partition.py"), COMPILER, BUILD,
+         "string->,symbol->,sym-add", PARTITIONED])
     if result(PARTITIONED) != EXPECTED:
         raise SystemExit("partitioned symbol table produced wrong bytes")
-    print("symbols: BPL/BMI interned ids and names, resident and bank 2")
+    print("symbols: runtime interning, ids/names, resident and bank 2")
     return 0
 
 

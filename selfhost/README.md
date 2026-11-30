@@ -214,17 +214,25 @@ Expected bytes: `01 00 03`.
 ## Native static symbol table
 
 `symbol-runtime.scm` provides reusable byte-sized symbol ids with a name
-table.  The front end assigns ids; `sym-add` registers a string, `symbol?`
-validates an id, and `symbol->string` returns its name.  The probe registers
-`BPL` and `BMI`, checks ids `1`/`2`, and reads both names back:
+table.  `string->symbol` interns by pointer identity first, then by string
+content; `sym-add` registers a name, `symbol?` validates an id, and
+`symbol->string` returns its name.  The probe registers `BPL`, `BMI`, a
+freshly allocated `BPL`, and `NOP`; the fresh `BPL` reuses id 1 and `NOP`
+gets id 3:
 
 ```sh
 make -C selfhost test-symbols
-# symbols: BPL/BMI interned ids and names, resident and bank 2
+# symbols: runtime interning, ids/names, resident and bank 2
 ```
 
-The DOS-built XEX matches the Python build byte-for-byte.  This is static id
-interning at build time; runtime `string->symbol` is not implemented yet.
+Expected bytes:
+
+```text
+01 02 01 01 03 00 01 01 01 00
+03 4E 4F 50 03 42 50 4C
+```
+
+The DOS-built XEX matches the Python build byte-for-byte.
 
 ## Symbol lowering and branch inversion
 
