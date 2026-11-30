@@ -284,9 +284,10 @@ gone from `compiler.scm`.  Bank-2 overlay demos (`selfhost/overlay-demo.scm` and
 calls on a 130XE, including the bank-switching return-stub ABI.  A first
 procedure partitioner (`selfhost/partition.py`) reads bcomp's explicit
 procedure-length and relocation tables from bank 3, moves multiple procedures
-to a contiguous bank-2 overlay, relocates internal JSR/JMP targets, patches
-resident call sites, installs descriptor and return stubs, and loads the
-overlay before the program entry.  Overlay calls to any resident address use a
+to a contiguous bank-2 overlay, relocates internal JSR/JMP targets, **removes
+the moved bodies and compacts the resident image**, patches resident call
+sites, installs descriptor and return stubs, and loads the overlay before the
+program entry.  Overlay calls to any resident address use a
 high-memory bank-switch trampoline and per-target thunks, because resident
 table helpers may leave bank 1 or 3 selected.  The `cond` code generator
 (`s-cond`) now runs from a 590-byte bank-2 overlay; the partitioned compiler

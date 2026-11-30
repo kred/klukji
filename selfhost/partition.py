@@ -5,9 +5,10 @@ Usage: partition.py COMPILER.xex SOURCE.scm NAME[,NAME...] OUT.xex
 
 The compiler is run under the Python 6502 harness to obtain its procedure
 lengths and relocation records.  Selected procedure bodies are copied into a
-contiguous overlay at $4000, recorded JSR/JMP operands are relocated,
-resident call sites are patched to descriptor stubs, and a loader copies the
-staged overlay into bank 2 before entry.  Relative branches inside a
+contiguous overlay at $4000, recorded JSR/JMP operands are relocated, the
+resident bodies are removed and the remaining code compacted, resident call
+sites are patched to descriptor stubs, and a loader copies the staged overlay
+into bank 2 before entry.  Relative branches inside a
 procedure remain valid.  Every overlay call to resident code goes through a
 high-memory trampoline and a per-target overlay thunk, because a resident
 helper may leave bank 1 or 3 selected.
@@ -168,6 +169,47 @@ def assemble_loader(length, stage, base=0x0580):
     return bytes(code)
 
 
+def shifted(addr, holes):
+    """Map an old code address after removing the selected procedure bodies."""
+    removed = 0
+    for body, end in holes:
+        if addr < body:
+            return addr - removed
+        if addr < end:
+            return None
+        removed += end - body
+    return addr - removed
+
+
+def compact_code(code_start, code_data, selected, relocs):
+    """Remove selected bodies and adjust resident relocations and entry JMP."""
+    holes = sorted((body, end) for _, body, end, _ in selected)
+    out = bytearray()
+    cursor = code_start
+    for body, end in holes:
+        out += code_data[cursor - code_start:body - code_start]
+        cursor = end
+    out += code_data[cursor - code_start:]
+    for pos, target in relocs:
+        npos = shifted(pos, holes)
+        if npos is None:
+            continue
+        ntarget = shifted(target, holes)
+        if ntarget is None:
+            # Resident call into a moved procedure: patched to a stub below.
+            continue
+        at = npos - code_start
+        out[at] = ntarget & 0xFF
+        out[at + 1] = ntarget >> 8
+    if out[0] == 0x4C:
+        target = out[1] | (out[2] << 8)
+        ntarget = shifted(target, holes)
+        if ntarget is not None:
+            out[1] = ntarget & 0xFF
+            out[2] = ntarget >> 8
+    return out, holes
+
+
 def main():
     if len(sys.argv) != 5:
         print(__doc__)
@@ -222,11 +264,13 @@ def main():
     # Append overlay thunks for every resident target.
     thunk = {}
     thunk_sites = []
+    thunk_targets = []
     for _, _, target in hidden:
         if target in thunk:
             continue
         thunk[target] = 0x4000 + len(overlay)
         thunk_sites.append(thunk[target])
+        thunk_targets.append(target)
         overlay += bytes([0xA9, target & 0xFF, 0x85, 0x06,
                           0xA9, target >> 8, 0x85, 0x07,
                           0x20, 0x00, 0x07, 0x60])
@@ -235,6 +279,11 @@ def main():
         at = placement[key][3] + (pos - body)
         overlay[at] = thunk[target] & 0xFF
         overlay[at + 1] = thunk[target] >> 8
+    # Remove moved bodies from the resident image and shift all following
+    # code.  Relocations and the entry JMP are rewritten to the new layout.
+    old_end = code_end
+    code_data, holes = compact_code(code_start, code_data, selected, relocs)
+    code_end = code_start + len(code_data)
     # Resident call sites -> per-procedure descriptor stubs.
     # Keep the runtime above $8000: DOS owns low memory, and bank 2 hides
     # $4000-$7FFF while an overlay is executing.
@@ -251,8 +300,17 @@ def main():
                 continue
             if any(b <= pos < e for _, b, e, _ in selected):
                 continue
-            code_data[pos - code_start] = stub & 0xFF
-            code_data[pos - code_start + 1] = stub >> 8
+            npos = shifted(pos, holes)
+            if npos is None:
+                continue
+            code_data[npos - code_start] = stub & 0xFF
+            code_data[npos - code_start + 1] = stub >> 8
+    for site, target in zip(thunk_sites, thunk_targets):
+        ntarget = shifted(target, holes)
+        if ntarget is None:
+            raise SystemExit("resident target disappeared during compaction")
+        overlay[site - 0x4000 + 1] = ntarget & 0xFF
+        overlay[site - 0x4000 + 5] = ntarget >> 8
     for site in thunk_sites:
         overlay[site - 0x4000 + 9] = rc & 0xFF
         overlay[site - 0x4000 + 10] = rc >> 8
@@ -294,7 +352,8 @@ def main():
     out_segs = [(code_start, code_data), (runtime_base, runtime), (stage, overlay)]
     write_xex(out_segs, loader, outpath)
     print("partitioned " + ", ".join(k for k, *_ in selected) +
-          f" ({len(overlay)} overlay bytes at $4000)")
+          f" ({len(overlay)} overlay bytes at $4000, "
+          f"{old_end - code_end} resident bytes saved)")
     return 0
 
 

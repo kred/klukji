@@ -20,6 +20,8 @@ def main():
          COMPILER, SOURCE, "inc,twice-inc,branchy", OUTPUT],
         check=True, capture_output=True, text=True)
     assert "branchy" in run.stdout, run.stdout
+    assert "resident bytes saved" in run.stdout, run.stdout
+    assert "0 resident bytes saved" not in run.stdout, run.stdout
     mem, segs, run, raw = load_xex(OUTPUT)
     cpu = CPU(mem)
     cpu.pc = run

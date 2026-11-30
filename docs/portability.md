@@ -117,7 +117,9 @@ bootstrap compiler under the Python harness, reads procedure names from the
 bank-1 table and explicit code lengths/relocation records from bank 3, selects
 one or more procedures, and copies them into a contiguous overlay at `$4000`
 in bank 2.  The recorded JSR/JMP operands are relocated to the new addresses,
-and resident call sites are patched to descriptor stubs.
+the moved bodies are removed from the resident image, all following code and
+relocations are shifted down, and resident call sites are patched to
+descriptor stubs.
 
 Every overlay call to resident code goes through a high-memory cross-bank
 trampoline: the linker appends a per-target overlay thunk that puts the target
@@ -148,7 +150,7 @@ relocation, and bank-return path end to end:
 
 ```sh
 make -C selfhost test-partition
-# partitioned inc, twice-in, branchy (174 overlay bytes at $4000)
+# partitioned inc, twice-in, branchy (174 overlay bytes, 174 resident bytes saved)
 # partition: inc/twice-inc/branchy ran from bank 2 and returned 42/9
 
 make -C selfhost test-partition-cross
@@ -157,7 +159,8 @@ make -C selfhost test-partition-cross
 
 The map is now explicit: bank 3 holds a per-procedure length table and up to
 3,072 relocation records.  A real compiler pass, `s-cond`, has been moved into
-a 590-byte bank-2 overlay.  The partitioned compiler rebuilds itself and Tetris
+a 590-byte bank-2 overlay and its 458 resident bytes have been removed by the
+compactor.  The partitioned compiler rebuilds itself and Tetris
 byte-identically, and it also ran under DOS 2.5 on Atari800:
 
 ```sh
@@ -272,13 +275,11 @@ remaining pieces are:
 
 1. A native `platform.scm` implementing the API above with DOS CIO, a target
    heap, and the compiler's string/vector/list/symbol representations.
-2. A compactor that removes moved procedure bodies from the resident image,
-   so overlays free space rather than only running code from bank 2.
-3. Porting the optimizer, macro evaluator, closures, floats, banks, and
+2. Porting the optimizer, macro evaluator, closures, floats, banks, and
    interrupt forms into the portable source subset.
-4. Partitioning the main compiler's code-generation and optimizer passes
+3. Partitioning the main compiler's code-generation and optimizer passes
    into bank-2 overlays, with lengths and relocations stored in bank 3.
-5. Rebuilding stage 1 from the host, then stage 2 and stage 3 on the Atari,
+4. Rebuilding stage 1 from the host, then stage 2 and stage 3 on the Atari,
    and checking that stages 2 and 3 are byte-identical.
 
 The overlay ABI, the explicit length/relocation map, and the R7RS platform

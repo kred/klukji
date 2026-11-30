@@ -29,7 +29,8 @@ Klukji is a self-contained 8-bit development stack:
   Tetris natively. It uses the 130XE extended banks for compiler tables, map
   metadata, and executable overlays. A real code-generation pass (`s-cond`)
   now runs from bank 2 and the partitioned compiler still reproduces stage 3
-  byte-for-byte. Native lowerings of the main compiler's relative, absolute,
+  byte-for-byte. The partitioner now removes moved procedure bodies and
+  compacts the resident image. Native lowerings of the main compiler's relative, absolute,
   and byte-fixup passes run both resident and from bank 2, as does a
   symbol-id lowerings of the branch-inversion and conditional-branch helpers,
   a runtime-interned symbol/name table, an interned opcode list in the

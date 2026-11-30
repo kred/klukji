@@ -142,14 +142,15 @@ run through Atari800 under DOS 2.5.
 
 `partition.py` reads bcomp's explicit procedure-length and relocation map from
 bank 3, moves one or more procedures into a contiguous bank-2 overlay,
-relocates internal JSR/JMP targets, installs resident descriptor/trampoline/
-return stubs, and adds a loader that copies the overlay from base RAM into
-bank 2.  The runtime and staging area are above `$8000`, clear of DOS and of
-the memory bank 2 hides while an overlay runs:
+relocates internal JSR/JMP targets, **removes the moved bodies and compacts
+the resident image**, installs resident descriptor/trampoline/return stubs,
+and adds a loader that copies the overlay from base RAM into bank 2.  The
+runtime and staging area are above `$8000`, clear of DOS and of the memory
+bank 2 hides while an overlay runs:
 
 ```sh
 make -C selfhost test-partition
-# partitioned inc, twice-in, branchy (174 overlay bytes at $4000)
+# partitioned inc, twice-in, branchy (174 overlay bytes, 174 resident bytes saved)
 # partition: inc/twice-inc/branchy ran from bank 2 and returned 42/9
 ```
 
@@ -164,16 +165,17 @@ per-target overlay thunks.  Every overlay-to-resident call is thunked because
 a resident helper may select bank 1 or 3 and return with base memory selected.
 
 A real compiler pass now runs this way.  `s-cond`, the `cond` code generator,
-is moved into a 590-byte bank-2 overlay.  The partitioned compiler builds
-stage 4 from the same source and stage 4 is byte-identical to stage 3:
+is moved into a 590-byte bank-2 overlay and its 458 resident bytes are
+removed.  The partitioned compiler builds stage 4 from the same source and
+stage 4 is byte-identical to stage 3:
 
 ```sh
 make -C selfhost test-partition-pass
 # partition-pass: s-cond ran from bank 2; stage3 == stage4
 ```
 
-The same partitioned compiler was run under DOS 2.5 on Atari800 and produced
-the same 81-byte `tiny2.scm` output as the resident compiler.  It also builds
+The compacted partitioned compiler was run under DOS 2.5 on Atari800 and
+reproduced the same stage-3 XEX byte-for-byte.  It also builds
 the native Tetris XEX byte-identically (`07a37ceb...`), and that game renders
 its title screen.
 
