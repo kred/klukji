@@ -62,6 +62,9 @@ test-ast: stage1
 test-reader: stage1
 	cd ../selfhost && $(PYTHON) test-reader.py
 
+test-reader-dos: stage1
+	cd ../selfhost && $(PYTHON) test-reader-dos.py
+
 test-named-let: stage1
 	cd ../selfhost && $(PYTHON) test-named-let.py
 
@@ -90,6 +93,7 @@ clean:
 	rm -f .word-eq-test.xex
 	rm -f .ast-build.scm .ast.xex .ast-part.xex
 	rm -f .reader-build.scm .reader.xex .reader-part.xex
+	rm -f .reader-dos-build.scm .reader-dos.xex .reader-dos.out
 	rm -f .named-let-native.scm .named-let-build.scm
 	rm -f .named-let.xex .named-let-part.xex
 	rm -f .closures-native.xex

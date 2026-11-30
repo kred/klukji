@@ -246,8 +246,15 @@ Expected bytes:
 01 01 02 03 42 4D 49 01 01 02
 ```
 
-The reader is currently over an in-memory source string; the DOS/file port and
-strings/quotes/vectors are the next reader extensions.
+The same reader now loads `D:INPUT.SCM` through DOS CIO before parsing:
+
+```sh
+make -C selfhost test-reader-dos
+# reader-dos: (BPL BMI) read through D:INPUT.SCM
+```
+
+Strings, quotes, vectors, characters, and hexadecimal literals are still the
+next reader extensions.
 
 ## Native word equality
 

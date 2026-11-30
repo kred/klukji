@@ -225,8 +225,16 @@ make -C selfhost test-reader
 # reader: BPL and (BPL BMI) parsed, tagged, resident and bank 2
 ```
 
-The reader currently takes an in-memory source string.  DOS file input,
-strings, quotes, and vectors are the next reader extensions.
+The reader now loads `D:INPUT.SCM` through the DOS CIO layer, then parses the
+buffer:
+
+```sh
+make -C selfhost test-reader-dos
+# reader-dos: (BPL BMI) read through D:INPUT.SCM
+```
+
+Strings, quotes, vectors, characters, and hexadecimal literals are the next
+reader extensions.
 
 ## Symbol ids and branch inversion
 
