@@ -37,15 +37,27 @@ def main():
     assert quoted[0] == 'quote' and isinstance(quoted[1], list)
     names = quoted[1]
     ids = {name: i + 1 for i, name in enumerate(names)}
+    syms = []
+    for name in names:
+        codes = ' '.join(str(ord(ch)) for ch in name)
+        syms.append(f'(call-word mk-sym {codes})')
     lines = [
         '(define-abs-word cb-hit 0)',
         '(define-abs-word cb-list 0)',
+        '(define-word (mk-sym a b c)',
+        '  (set-word! sym-name (call-word salloc 3))',
+        '  (call-word sset sym-name 0 a)',
+        '  (call-word sset sym-name 1 b)',
+        '  (call-word sset sym-name 2 c)',
+        '  (return-word (call-word string->symbol sym-name)))',
         '(define-abs (conditional-branch? op)',
         '  (set-word! cb-hit (call-word memv (wbytes op 0) cb-list))',
         '  (if (or (neq? (wlow cb-hit) 0) (neq? (whigh cb-hit) 0))',
         '      (return 1)',
         '      (return 0)))',
-        f'(set-word! cb-list {list_expr([ids[n] for n in names])})',
+        '(set-word! sym-table (call-word valloc 32))',
+        '(set-word! sym-next 0)',
+        '(set-word! cb-list (cons ' + ' (cons '.join(syms) + ' 0' + ')' * (len(syms) + 1),
     ]
     for op in range(0, len(names) + 2):
         lines.append(f'(poke {1536 + op} (call conditional-branch? {op}))')

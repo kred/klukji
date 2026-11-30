@@ -32,7 +32,8 @@ Klukji is a self-contained 8-bit development stack:
   byte-for-byte. Native lowerings of the main compiler's relative, absolute,
   and byte-fixup passes run both resident and from bank 2, as does a
   symbol-id lowerings of the branch-inversion and conditional-branch helpers,
-  a runtime-interned symbol/name table, correct word equality, and a named-let lowering of
+  a runtime-interned symbol/name table, an interned opcode list in the
+  conditional-branch helper, correct word equality, and a named-let lowering of
   `fixup-position-map`; native `case` works there too.  The full compiler now
   preserves caller frames across non-tail `funcall` and fixes word-parameter
   spacing for static and captured predicate closures. The full optimizing compiler with

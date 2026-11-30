@@ -35,18 +35,20 @@ def main():
     run([os.path.join(SELF, "lower-cond-branch.py"), SOURCE, MAP])
     with open(os.path.join(SELF, "native-runtime.scm"), "rb") as runtime:
         prefix = runtime.read()
+    with open(os.path.join(SELF, "symbol-runtime.scm"), "rb") as symbols:
+        syms = symbols.read()
     with open(SOURCE, "rb") as body:
         data = body.read()
     with open(BUILD, "wb") as out:
-        out.write(prefix + data)
+        out.write(prefix + syms + data)
     run([os.path.join(SELF, "emu-bcomp.py"), COMPILER, BUILD, RESIDENT])
     if result(RESIDENT) != EXPECTED:
         raise SystemExit("resident conditional-branch? produced wrong result")
-    run([os.path.join(SELF, "partition.py"), COMPILER, BUILD, "conditio",
-         PARTITIONED])
+    run([os.path.join(SELF, "partition.py"), COMPILER, BUILD,
+         "conditio,string->,mk-sym", PARTITIONED])
     if result(PARTITIONED) != EXPECTED:
         raise SystemExit("partitioned conditional-branch? produced wrong result")
-    print("conditional-branch: opcode symbol list, resident and bank 2")
+    print("conditional-branch: runtime-interned symbol list, resident and bank 2")
     return 0
 
 

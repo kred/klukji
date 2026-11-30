@@ -251,11 +251,12 @@ The DOS-built XEX matches the Python build byte-for-byte and inverts
 flag.
 
 `conditional-branch?` uses the compiler's quoted opcode list and native
-`memv`.  The quoted list becomes a list of the same symbol ids:
+`memv`.  The quoted names are interned at runtime with `string->symbol` and
+the resulting ids form the membership list:
 
 ```sh
 make -C selfhost test-cond-branch
-# conditional-branch: opcode symbol list, resident and bank 2
+# conditional-branch: runtime-interned symbol list, resident and bank 2
 ```
 
 Both builds return 1 for `BPL..BEQ` and 0 for other ids.  The DOS-built XEX

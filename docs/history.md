@@ -300,7 +300,8 @@ produce word values in word context.  Native lowerings of the main
 compiler's relative, absolute, and low/high-byte fixup passes run both resident
 and from bank-2 overlays, resolving sample addresses and displacements.
 Symbol-id lowerings of the optimizer's branch-inversion and
-conditional-branch helpers also run resident and from bank 2.  A reusable
+conditional-branch helpers also run resident and from bank 2; the latter builds
+its opcode-id list through runtime symbol interning.  A reusable
 symbol table interns equal strings into byte ids and maps them back through
 `symbol->string`.  Word
 equality now emits absolute comparisons and preserves its labels, so pointer

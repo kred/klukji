@@ -214,11 +214,12 @@ make -C selfhost test-symbols
 ```
 
 `conditional-branch?` extends the same representation to a quoted opcode
-list and a native word `memv`:
+list and a native word `memv`.  The opcode names are interned at runtime and
+the resulting ids form the membership list:
 
 ```sh
 make -C selfhost test-cond-branch
-# conditional-branch: opcode symbol list, resident and bank 2
+# conditional-branch: runtime-interned symbol list, resident and bank 2
 ```
 
 This is a runtime intern table: ids are byte-sized, pointer identity is the
