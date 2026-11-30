@@ -216,25 +216,23 @@ system.
 
 ## Native reader and tagged pass
 
-`selfhost/reader-runtime.scm` parses lists, numbers, and symbols into the
-tagged source-value layer.  The probe parses `BPL` and `(BPL BMI)`, runs a
-tagged branch-inversion pass, and checks ids and names:
+`selfhost/reader-runtime.scm` parses lists, decimal and `#x` numbers,
+symbols, quotes, strings with basic escapes, vectors, characters, and
+`#t`/`#f` into the tagged source-value layer.  The extended probe runs
+resident and from bank 2:
 
 ```sh
-make -C selfhost test-reader
-# reader: BPL and (BPL BMI) parsed, tagged, resident and bank 2
+make -C selfhost test-reader-ext
+# reader-ext: symbol/string/vector/char/hex, resident and bank 2
 ```
 
-The reader now loads `D:INPUT.SCM` through the DOS CIO layer, then parses the
-buffer:
+The reader also loads `D:INPUT.SCM` through DOS CIO and parses the same
+extended form:
 
 ```sh
 make -C selfhost test-reader-dos
-# reader-dos: (BPL BMI) read through D:INPUT.SCM
+# reader-dos: extended form read through D:INPUT.SCM
 ```
-
-Strings, quotes, vectors, characters, and hexadecimal literals are the next
-reader extensions.
 
 ## Symbol ids and branch inversion
 

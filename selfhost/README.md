@@ -231,30 +231,31 @@ simplified compiler front-end boundary, not a full R7RS runtime.
 
 ## Native reader and tagged pass
 
-`reader-runtime.scm` parses lists, whitespace/comments, decimal numbers, and
-symbols into the tagged value layer.  The probe parses `BPL` and `(BPL BMI)`,
-runs a tagged branch-inversion pass, and checks ids and names:
+`reader-runtime.scm` parses lists, whitespace/comments, decimal and `#x`
+numbers, symbols, quoted forms, strings (with basic escapes), vectors,
+characters, and `#t`/`#f` into the tagged value layer.  The extended probe
+parses symbols, a string, a vector, a character, and a hexadecimal number:
 
 ```sh
-make -C selfhost test-reader
-# reader: BPL and (BPL BMI) parsed, tagged, resident and bank 2
+make -C selfhost test-reader-ext
+# reader-ext: symbol/string/vector/char/hex, resident and bank 2
 ```
 
 Expected bytes:
 
 ```text
-01 01 02 03 42 4D 49 01 01 02
+01 01 01 02 48 49 02 02 03 01 02 05 41 03 1F
 ```
 
-The same reader now loads `D:INPUT.SCM` through DOS CIO before parsing:
+The same reader loads `D:INPUT.SCM` through DOS CIO and parses the extended
+form:
 
 ```sh
 make -C selfhost test-reader-dos
-# reader-dos: (BPL BMI) read through D:INPUT.SCM
+# reader-dos: extended form read through D:INPUT.SCM
 ```
 
-Strings, quotes, vectors, characters, and hexadecimal literals are still the
-next reader extensions.
+The DOS-built extended reader matches the Python build byte-for-byte.
 
 ## Native word equality
 

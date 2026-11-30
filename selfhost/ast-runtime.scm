@@ -59,3 +59,18 @@
   (if (and (zero? (wlow x)) (zero? (whigh x)))
       (return-word 1)
       (return-word 0)))
+
+;; Character objects use tag 5 with a byte code.
+(define-word (mk-char c)
+  (set-word! a-obj (call-word alloc 2))
+  (mem-write (whigh a-obj) (wlow a-obj) 5)
+  (mem-write (whigh (w+ a-obj 1)) (wlow (w+ a-obj 1)) (wlow c))
+  (return-word a-obj))
+
+(define-word (char? x)
+  (if (= (wlow (call-word ast-tag x)) 5) (return-word 1))
+  (return-word 0))
+
+(define-word (char-code x)
+  (return-word
+   (wbytes (mem-read (whigh (w+ x 1)) (wlow (w+ x 1))) 0)))

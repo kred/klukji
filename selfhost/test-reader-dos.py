@@ -37,10 +37,10 @@ def main():
     cio = mod.Cio(SAMPLE, os.path.join(SELF, ".reader-dos.out"))
     cpu.cio_hook = cio.handle
     cpu.run(30000000)
-    got = bytes(cpu.mem[0x600:0x604])
-    if got != bytes([1, 1, 2, 0]):
+    got = bytes(cpu.mem[0x600:0x60F])
+    if got != bytes([1, 1, 1, 2, 72, 73, 2, 2, 3, 1, 2, 5, 65, 3, 31]):
         raise SystemExit("DOS reader produced " + got.hex())
-    print("reader-dos: (BPL BMI) read through D:INPUT.SCM")
+    print("reader-dos: extended form read through D:INPUT.SCM")
     return 0
 
 

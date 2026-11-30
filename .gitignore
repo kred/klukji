@@ -62,3 +62,6 @@ selfhost/.reader-part.xex
 selfhost/.reader-dos-build.scm
 selfhost/.reader-dos.xex
 selfhost/.reader-dos.out
+selfhost/.reader-ext-build.scm
+selfhost/.reader-ext.xex
+selfhost/.reader-ext-part.xex
