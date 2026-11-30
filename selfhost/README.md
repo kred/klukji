@@ -200,6 +200,35 @@ automatic compilation of the full `atari/compiler.scm` source.  Closures,
 general word-typed `let*`, first-class symbols, and the full native platform
 remain the next language layer.
 
+## Simplified tagged source values
+
+The full R7RS dynamic-object model is larger than the Atari target needs.
+`ast-runtime.scm` defines the smaller source-value layer the simplified
+compiler front end uses:
+
+```text
+tag 0 pair      tag 1 string     tag 2 vector
+tag 3 number    tag 4 symbol
+```
+
+Numbers and symbols are boxed, so `number?`/`symbol?` are unambiguous while
+compiler internals remain byte/word-typed.  The probe checks every tag and
+runs resident and from bank 2:
+
+```sh
+make -C selfhost test-ast
+# ast: tagged number/symbol/pair/string/vector, resident and bank 2
+```
+
+Expected bytes:
+
+```text
+01 34 12 01 07 01 00 01 01 00 01 00
+```
+
+The DOS-built XEX matches the Python build byte-for-byte.  This is the
+simplified compiler front-end boundary, not a full R7RS runtime.
+
 ## Native word equality
 
 `w=` now emits `CMP` absolute for the high/low word bytes and preserves both

@@ -192,6 +192,28 @@ This proves the native linker can carry real compiler algorithms, not only a
 synthetic demo.  It does not yet compile the original source automatically;
 that requires the general closure/`let*`/symbol lowering layer below.
 
+## Simplified source values
+
+The unmodified compiler source assumes full R7RS dynamic values.  For the
+Atari target the plan is deliberately smaller: `selfhost/ast-runtime.scm`
+tags only the source-value kinds the compiler needs.
+
+```text
+0 pair, 1 string, 2 vector, 3 number, 4 symbol
+```
+
+Numbers and symbols are boxed, so type predicates are unambiguous; compiler
+internals still use raw bytes and words.  The probe runs resident and from
+bank 2:
+
+```sh
+make -C selfhost test-ast
+# ast: tagged number/symbol/pair/string/vector, resident and bank 2
+```
+
+This is the simplified front-end boundary rather than a full R7RS object
+system.
+
 ## Symbol ids and branch inversion
 
 `selfhost/lower-invert.py` extracts the optimizer's `invert-branch-op` from

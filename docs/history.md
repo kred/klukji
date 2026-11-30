@@ -304,7 +304,9 @@ Symbol-id lowerings of the optimizer's branch-inversion and
 conditional-branch helpers also run resident and from bank 2; the latter builds
 its opcode-id list through runtime symbol interning.  A reusable
 symbol table interns equal strings into byte ids and maps them back through
-`symbol->string`.  Word
+`symbol->string`.  The simplified source-value layer tags pairs, strings,
+vectors, numbers, and symbols so the native front end can type-check forms
+without a full R7RS object runtime.  Word
 equality now emits absolute comparisons and preserves its labels, so pointer
 equality works for the native runtime.  The compiler's `fixup-position-map` named let is
 lowered to a native loop and runs resident and from bank 2.  The full compiler

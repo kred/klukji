@@ -56,6 +56,9 @@ test-symbols: stage1
 test-word-eq: stage1
 	cd ../selfhost && $(PYTHON) test-word-eq.py
 
+test-ast: stage1
+	cd ../selfhost && $(PYTHON) test-ast.py
+
 test-named-let: stage1
 	cd ../selfhost && $(PYTHON) test-named-let.py
 
@@ -82,6 +85,7 @@ clean:
 	rm -f .cond-branch-build.scm .cond-branch.xex .cond-branch-part.xex
 	rm -f .symbol-build.scm .symbol.xex .symbol-part.xex
 	rm -f .word-eq-test.xex
+	rm -f .ast-build.scm .ast.xex .ast-part.xex
 	rm -f .named-let-native.scm .named-let-build.scm
 	rm -f .named-let.xex .named-let-part.xex
 	rm -f .closures-native.xex

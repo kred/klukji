@@ -53,3 +53,6 @@ selfhost/.symbol-build.scm
 selfhost/.symbol.xex
 selfhost/.symbol-part.xex
 selfhost/.word-eq-test.xex
+selfhost/.ast-build.scm
+selfhost/.ast.xex
+selfhost/.ast-part.xex
