@@ -220,7 +220,8 @@ make -C selfhost test-cond-branch
 ```
 
 This is a static, build-time symbol representation: ids are assigned by the
-front end and names are registered at startup.  Runtime `string->symbol`
+front end and names are registered at startup.  Word equality is now correct,
+so pointer identity can back a runtime intern table; runtime `string->symbol`
 interning is still missing.
 
 ## Funcall frame preservation

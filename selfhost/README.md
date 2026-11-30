@@ -24,7 +24,7 @@ changing the bank bits.
 
 | Range | Use |
 | --- | --- |
-| `$2000-$B3BC` | compiler code (stage 2; grows upward) |
+| `$2000-$B3D5` | compiler code (stage 2; grows upward) |
 | `$B7A7-$B7FF` | compiler globals (downward from `$B800`) |
 | `$B800-$BDFF` | procedure frames (upward from `$B800`) |
 | `$BE00-$BE7F` | label-id stack |
@@ -38,7 +38,7 @@ changing the bank bits.
 | `$4000-$7FFF` bank 3 | procedure code lengths and relocation records |
 
 During a partitioned run the bank-call runtime sits just above compiler code
-(`$B3BD-$B484` in the current build) and overlay staging follows it.  The
+(`$B3D6-$B49D` in the current build) and overlay staging follows it.  The
 loader, descriptor stubs, and both bank trampolines live above `$8000`, outside
 the DOS-owned low-memory area and outside the window bank 2 hides.
 
@@ -95,11 +95,11 @@ models the 130XE bank at `$4000-$7FFF`.
 
 | Build | SHA-1 |
 | --- | --- |
-| stage 1 (host-built) | `7162ae4ac51006db4c05d1c4dcaabf890ae24bcd` |
-| stage 2 / stage 3 | `9ca2b8ca1fd2ffbed9c59107f6cb13003e94a5f9` |
+| stage 1 (host-built) | `9f321f402717c32564cb25fdf97a8d7e2bb99c36` |
+| stage 2 / stage 3 | `6ab84529e80b763f323c343e86e961d95e7fac35` |
 | native Tetris XEX | `07a37cebb5a94d5e2018771df8d4d348d35b14e6` |
 
-The stage-2 XEX is 37,833 bytes including its RUNAD segment; its code ends at `$B3BC`.  The native Tetris
+The stage-2 XEX is 37,858 bytes including its RUNAD segment; its code ends at `$B3D5`.  The native Tetris
 XEX is 24,580 bytes and its code segment ends at `$7FF7`, below the mode-4
 screen.  The Atari-built XEX matches the Python-harness build byte for byte.
 
@@ -197,6 +197,19 @@ $200A/$2014, and their low/high bytes.  This is a lowered form, not yet an
 automatic compilation of the full `atari/compiler.scm` source.  Closures,
 general word-typed `let*`, first-class symbols, and the full native platform
 remain the next language layer.
+
+## Native word equality
+
+`w=` now emits `CMP` absolute for the high/low word bytes and preserves both
+labels across the nested boolean helper.  The probe checks literal equality,
+inequality, and a constructed word:
+
+```sh
+make -C selfhost test-word-eq
+# word-eq: equal, unequal, and constructed-word comparisons
+```
+
+Expected bytes: `01 00 03`.
 
 ## Native static symbol table
 

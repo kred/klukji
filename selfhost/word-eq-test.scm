@@ -1,0 +1,11 @@
+;;; Word equality probe.
+(define-abs x 0)
+(if (w= 2 2) (set! x 1))
+(poke 1536 x)
+(set! x 0)
+(if (w= 2 3) (set! x 2))
+(poke 1537 x)
+(set! x 0)
+(if (w= (wbytes 1 0) 1) (set! x 3))
+(poke 1538 x)
+(label DONE) (goto DONE)

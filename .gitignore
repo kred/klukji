@@ -52,3 +52,4 @@ selfhost/.cond-branch-part.xex
 selfhost/.symbol-build.scm
 selfhost/.symbol.xex
 selfhost/.symbol-part.xex
+selfhost/.word-eq-test.xex

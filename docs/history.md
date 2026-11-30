@@ -262,7 +262,7 @@ strings, lists, vectors, floats, banks, and interrupts.
 The native core uses the 130XE extended bank at `$4000-$7FFF` for procedure,
 global, local, label, and source-label tables.  Table helpers stay below
 `$4000`, select bank 1 through `PORTB`, access the table, and return to base
-memory.  Compiler code runs at `$2000-$B3BC`; compiler globals live below
+memory.  Compiler code runs at `$2000-$B3D5`; compiler globals live below
 `$B800`, procedure frames start at `$B800`, scratch stacks sit at
 `$BE00-$BEFF`, and DOS names/buffers/token data at `$BF20-$BF8F`.  Bank 1
 holds symbol/label tables, bank 2 holds executable overlays, and bank 3 holds
@@ -272,7 +272,7 @@ can share the same frame window.
 
 Stage 1 is built by the host compiler.  Stage 1 builds stage 2 on an Atari
 130XE under DOS 2.5, stage 2 builds stage 3, and stages 2 and 3 are
-byte-identical (`9ca2b8ca1fd2ffbed9c59107f6cb13003e94a5f9`).  The same stage 2
+byte-identical (`6ab84529e80b763f323c343e86e961d95e7fac35`).  The same stage 2
 builds the native Tetris source to a 24,580-byte XEX whose code segment ends
 at `$7FF7`, below the mode-4 screen.  The Atari-built XEX matches the
 Python-harness build byte for byte.
@@ -301,7 +301,9 @@ compiler's relative, absolute, and low/high-byte fixup passes run both resident
 and from bank-2 overlays, resolving sample addresses and displacements.
 Symbol-id lowerings of the optimizer's branch-inversion and
 conditional-branch helpers also run resident and from bank 2.  A reusable
-static symbol table maps byte ids to names through `symbol->string`.  The compiler's `fixup-position-map` named let is
+static symbol table maps byte ids to names through `symbol->string`.  Word
+equality now emits absolute comparisons and preserves its labels, so pointer
+equality works for the native runtime.  The compiler's `fixup-position-map` named let is
 lowered to a native loop and runs resident and from bank 2.  The full compiler
 also preserves the current frame around non-tail `funcall` and fixes word
 parameter spacing, so recursive word procedures with static and captured
