@@ -317,7 +317,8 @@ streaming DOS mode with one-byte lookahead and reuses its atom buffer, so source
 size is no longer capped at 255 bytes.  `lower-expand-quote.py`
 does the same for `expand-quote`, including recursive list mapping; the native
 DOS layer now writes bytes to `D2:OUTPUT.XEX` as well as reading
-`D:INPUT.SCM`.  Word
+`D:INPUT.SCM`.  The native code emitter (`emit!`, `emit2!`, `here`) and a
+platform bitwise/shift subset now run resident and from bank 2.  Word
 equality now emits absolute comparisons and preserves its labels, so pointer
 equality works for the native runtime.  The compiler's `fixup-position-map` named let is
 lowered to a native loop and runs resident and from bank 2.  The full compiler

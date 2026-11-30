@@ -265,6 +265,15 @@ make -C selfhost test-expand-quote
 # expand-quote: nested quoted list, resident and bank 2
 ```
 
+`selfhost/lower-emit.py` moves the first real code-generation functions into
+the native core: `emit!`, `emit2!`, and `here`.  `selfhost/platform-native.scm`
+provides the native bitwise/shift subset used by the lowering:
+
+```sh
+make -C selfhost test-emit
+# emit: 3 bytes 123434, resident and bank 2
+```
+
 The native DOS layer now has both directions.  `selfhost/dos-input.scm` reads
 `D:INPUT.SCM`; `selfhost/dos-output.scm` opens `D2:OUTPUT.XEX` and writes bytes
 through CIO:

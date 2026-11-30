@@ -89,3 +89,8 @@ selfhost/.reader-stream-build.scm
 selfhost/.reader-stream.xex
 selfhost/.reader-stream-part.xex
 selfhost/.reader-stream.out
+selfhost/.emit-native.scm
+selfhost/.emit-build.scm
+selfhost/.emit.xex
+selfhost/.emit-part.xex
+selfhost/.emit-expected.scm

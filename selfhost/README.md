@@ -293,6 +293,20 @@ make -C selfhost test-expand-quote
 Both passes run resident and from bank 2.  The DOS-built XEX matches the Python
 build byte-for-byte.
 
+## Native code emission
+
+`lower-emit.py` extracts the compiler's `emit!`, `emit2!`, and `here` and maps
+them to a native cons-updated code buffer.  `platform-native.scm` supplies the
+native bitwise/shift subset used by `emit2!`:
+
+```sh
+make -C selfhost test-emit
+# emit: 3 bytes 123434, resident and bank 2
+```
+
+The probe emits `$1234` after `$34`, checks the order, and exercises the
+platform OR primitive.
+
 ## Native output port
 
 `dos-output.scm` opens `D2:OUTPUT.XEX` through DOS CIO and writes it with the

@@ -80,6 +80,9 @@ test-expand-quote: stage1
 test-dos-output: stage1
 	cd ../selfhost && $(PYTHON) test-dos-output.py
 
+test-emit: stage1
+	cd ../selfhost && $(PYTHON) test-emit.py
+
 test-named-let: stage1
 	cd ../selfhost && $(PYTHON) test-named-let.py
 
@@ -120,6 +123,8 @@ clean:
 	rm -f .expand-quote.xex .expand-quote-part.xex .expand-quote.out
 	rm -f .dos-output-build.scm .dos-output.xex .dos-output-part.xex
 	rm -f .dos-output.in .dos-output.bin
+	rm -f .emit-native.scm .emit-build.scm .emit.xex .emit-part.xex
+	rm -f .emit-expected.scm
 	rm -f .named-let-native.scm .named-let-build.scm
 	rm -f .named-let.xex .named-let-part.xex
 	rm -f .closures-native.xex

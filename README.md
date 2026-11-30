@@ -36,8 +36,9 @@ Klukji is a self-contained 8-bit development stack:
   a runtime-interned symbol/name table, a tagged source-value layer and native
   streaming DOS-backed reader with strings, quotes, vectors, characters, and
   hex, an interned symbol table that owns its names,
-  mechanically lowered `expand-cond` and `expand-quote` passes over unchanged
-  compiler forms, a native DOS output port, an
+  mechanically lowered `expand-cond`, `expand-quote`, and `emit!`/`emit2!`
+  passes over unchanged compiler forms, a native platform bitwise subset, a
+  native DOS output port, an
   interned
   opcode list in the conditional-branch helper, correct word equality, and a
   named-let lowering of
