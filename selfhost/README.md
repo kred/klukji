@@ -257,6 +257,25 @@ make -C selfhost test-reader-dos
 
 The DOS-built extended reader matches the Python build byte-for-byte.
 
+`reader-runtime.scm` keeps an explicit stack for nested list heads and tails,
+so a list inside a list cannot overwrite the outer list.
+
+## Real compiler pass over reader output
+
+`lower-expand-cond.py` extracts `expand-cond` from `atari/compiler.scm` and
+mechanically lowers its quoted symbols and quasiquotes to tagged cons
+construction.  The test feeds it the unchanged `cond` form from the compiler's
+`alist-set!` and `compile-value` helpers through `D:INPUT.SCM` and compares the native dump with the
+host compiler's `expand-cond` result:
+
+```sh
+make -C selfhost test-expand-cond
+# expand-cond: compiler.scm alist-set! and compile-value forms, resident and bank 2
+```
+
+The pass runs resident and from bank 2.  The DOS-built XEX matches the Python
+build byte-for-byte.
+
 ## Native word equality
 
 `w=` now emits `CMP` absolute for the high/low word bytes and preserves both

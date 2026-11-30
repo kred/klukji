@@ -68,6 +68,9 @@ test-reader-dos: stage1
 test-reader-ext: stage1
 	cd ../selfhost && $(PYTHON) test-reader-ext.py
 
+test-expand-cond: stage1
+	cd ../selfhost && $(PYTHON) test-expand-cond.py
+
 test-named-let: stage1
 	cd ../selfhost && $(PYTHON) test-named-let.py
 
@@ -98,6 +101,9 @@ clean:
 	rm -f .reader-build.scm .reader.xex .reader-part.xex
 	rm -f .reader-dos-build.scm .reader-dos.xex .reader-dos.out
 	rm -f .reader-ext-build.scm .reader-ext.xex .reader-ext-part.xex
+	rm -f .expand-cond-input.scm .expand-cond-expected.scm
+	rm -f .expand-cond-native.scm .expand-cond-build.scm
+	rm -f .expand-cond.xex .expand-cond-part.xex .expand-cond.out
 	rm -f .named-let-native.scm .named-let-build.scm
 	rm -f .named-let.xex .named-let-part.xex
 	rm -f .closures-native.xex

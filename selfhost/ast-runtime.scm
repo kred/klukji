@@ -74,3 +74,20 @@
 (define-word (char-code x)
   (return-word
    (wbytes (mem-read (whigh (w+ x 1)) (wlow (w+ x 1))) 0)))
+
+;; Tagged equality: object identity, then symbol ids or numeric values.
+(define-abs-word a-eqta 0)
+(define-abs-word a-eqtb 0)
+
+(define-word (ast-eq? a b)
+  (if (w= a b) (return-word 1))
+  (set-word! a-eqta (call-word ast-tag a))
+  (set-word! a-eqtb (call-word ast-tag b))
+  (if (neq? (wlow a-eqta) (wlow a-eqtb)) (return-word 0))
+  (if (= (wlow a-eqta) 4)
+      (if (w= (call-word sym-id a) (call-word sym-id b))
+          (return-word 1)))
+  (if (= (wlow a-eqta) 3)
+      (if (w= (call-word num-val a) (call-word num-val b))
+          (return-word 1)))
+  (return-word 0))

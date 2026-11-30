@@ -234,6 +234,19 @@ make -C selfhost test-reader-dos
 # reader-dos: extended form read through D:INPUT.SCM
 ```
 
+Nested lists use an explicit reader stack, so inner list construction does not
+overwrite the outer list's head and tail.
+
+`selfhost/lower-expand-cond.py` extracts the compiler's `expand-cond` and
+lowers its quasiquotes and tagged predicates mechanically.  The test reads the
+unchanged `cond` form from `alist-set!` through `D:INPUT.SCM`, runs the pass,
+and compares the native result with the host compiler:
+
+```sh
+make -C selfhost test-expand-cond
+# expand-cond: compiler.scm alist-set! and compile-value forms, resident and bank 2
+```
+
 ## Symbol ids and branch inversion
 
 `selfhost/lower-invert.py` extracts the optimizer's `invert-branch-op` from

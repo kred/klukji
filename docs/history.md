@@ -309,7 +309,10 @@ vectors, numbers, and symbols so the native front end can type-check forms
 without a full R7RS object runtime.  A native reader parses lists, numbers, symbols,
 quotes, strings, vectors, characters, and hexadecimal literals into those
 tagged values from an in-memory buffer or `D:INPUT.SCM`, and a tagged
-branch-inversion pass consumes the result.  Word
+branch-inversion pass consumes the result.  Nested lists use an explicit reader
+stack, and `lower-expand-cond.py` extracts the compiler's real `expand-cond`
+pass, lowers its quasiquotes, and runs it over the `alist-set!` and `compile-value` cond forms read
+from DOS with output identical to the host compiler.  Word
 equality now emits absolute comparisons and preserves its labels, so pointer
 equality works for the native runtime.  The compiler's `fixup-position-map` named let is
 lowered to a native loop and runs resident and from bank 2.  The full compiler

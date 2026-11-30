@@ -65,3 +65,10 @@ selfhost/.reader-dos.out
 selfhost/.reader-ext-build.scm
 selfhost/.reader-ext.xex
 selfhost/.reader-ext-part.xex
+selfhost/.expand-cond-input.scm
+selfhost/.expand-cond-expected.scm
+selfhost/.expand-cond-native.scm
+selfhost/.expand-cond-build.scm
+selfhost/.expand-cond.xex
+selfhost/.expand-cond-part.xex
+selfhost/.expand-cond.out

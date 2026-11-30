@@ -19,6 +19,10 @@
 (define-abs-word rd-len-a 0)
 (define-abs-word rd-digits 0)
 (define-abs-word rd-tmp 0)
+(define-abs-word rd-stack 0)
+(define-abs-word rd-depth 0)
+(define-abs-word rd-svhd 0)
+(define-abs-word rd-svtl 0)
 
 (define-word (rd-peek)
   (if (< (wlow rd-pos) (wlow rd-len))
@@ -233,7 +237,28 @@
       (return-word (call-word mk-num 0)))
   (return-word 0))
 
+(define-word (rd-stack-init)
+  (if (zero? (wlow rd-stack))
+      (if (zero? (whigh rd-stack))
+          (begin
+            (set-word! rd-stack (call-word valloc 64))
+            (set-word! rd-depth 0))))
+  (return-word 0))
+
+(define-word (rd-push)
+  (call-word vset rd-stack rd-depth rd-head)
+  (call-word vset rd-stack (w+ rd-depth 1) rd-tail)
+  (set-word! rd-depth (w+ rd-depth 2))
+  (return-word 0))
+
+(define-word (rd-pop)
+  (set-word! rd-depth (w- rd-depth 2))
+  (set-word! rd-svhd (call-word vref rd-stack rd-depth))
+  (set-word! rd-svtl (call-word vref rd-stack (w+ rd-depth 1)))
+  (return-word 0))
+
 (define-word (rd-list)
+  (call-word rd-stack-init)
   (set-word! rd-head 0)
   (set-word! rd-tail 0)
   (label RLIST)
@@ -244,7 +269,11 @@
       (begin
         (set-word! rd-pos (w+ rd-pos 1))
         (return-word rd-head)))
+  (call-word rd-push)
   (set-word! rd-val (call-word rd-datum))
+  (call-word rd-pop)
+  (set-word! rd-head rd-svhd)
+  (set-word! rd-tail rd-svtl)
   (call-word rd-append)
   (goto RLIST))
 
