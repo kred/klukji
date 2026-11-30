@@ -258,7 +258,15 @@ make -C selfhost test-reader-dos
 The DOS-built extended reader matches the Python build byte-for-byte.
 
 `reader-runtime.scm` keeps an explicit stack for nested list heads and tails,
-so a list inside a list cannot overwrite the outer list.
+so a list inside a list cannot overwrite the outer list.  `read-stream` reads
+directly from the DOS port with one-byte lookahead instead of loading a fixed
+255-byte buffer; both streaming and whole-file modes reuse one atom buffer, and
+new symbol names are copied before entering the intern table:
+
+```sh
+make -C selfhost test-reader-stream
+# reader-stream: 292 bytes, 100 numbers, resident and bank 2
+```
 
 ## Real compiler passes over reader output
 

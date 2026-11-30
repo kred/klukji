@@ -36,6 +36,23 @@
   (set-word! in-eof 1)
   (return-word 0))
 
+(define-word (port-get-ch)
+  (return-word (call-word get-ch)))
+
+(define-word (read-stream)
+  (call open-in)
+  (set-word! rd-port 1)
+  (set-word! rd-pos 0)
+  (set-word! rd-eof 0)
+  (set-word! rd-have 0)
+  (set-word! rd-look 0)
+  (return-word 0))
+
+(define-word (close-stream)
+  (call close-in)
+  (set-word! rd-port 0)
+  (return-word 0))
+
 (define-word (read-file)
   (call open-in)
   (set-word! in-src (call-word salloc 255))

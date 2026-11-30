@@ -235,7 +235,15 @@ make -C selfhost test-reader-dos
 ```
 
 Nested lists use an explicit reader stack, so inner list construction does not
-overwrite the outer list's head and tail.
+overwrite the outer list's head and tail.  `read-stream` reads directly from the
+DOS port with one-byte lookahead, so source files are no longer limited to the
+old 255-byte buffer.  Tokens reuse one atom buffer and new symbol names are
+copied into the intern table:
+
+```sh
+make -C selfhost test-reader-stream
+# reader-stream: 292 bytes, 100 numbers, resident and bank 2
+```
 
 `selfhost/lower-expand-cond.py` extracts the compiler's `expand-cond` and
 lowers its quasiquotes and tagged predicates mechanically.  The test reads the

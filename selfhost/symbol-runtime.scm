@@ -7,6 +7,21 @@
 (define-abs-word sym-j 0)
 (define-abs-word sym-name 0)
 (define-abs-word sym-len 0)
+(define-abs-word sc-len 0)
+(define-abs-word sc-out 0)
+(define-abs-word sc-i 0)
+
+(define-word (s-copy s)
+  (set-word! sc-len (call-word slen s))
+  (set-word! sc-out (call-word salloc (wlow sc-len)))
+  (set-word! sc-i 0)
+  (label SCL)
+  (if (< (wlow sc-i) (wlow sc-len))
+      (begin
+        (call-word sset sc-out sc-i (call-word sref s sc-i))
+        (set-word! sc-i (w+ sc-i 1))
+        (goto SCL)))
+  (return-word sc-out))
 
 (define-word (symbol? id)
   (if (and (> (wlow id) 0) (<= (wlow id) (wlow sym-next)))
@@ -17,7 +32,7 @@
   (return-word (call-word vref sym-table (w- id 1))))
 
 (define-word (sym-add s)
-  (set-word! sym-name (call-word vset sym-table sym-next s))
+  (set-word! sym-name (call-word vset sym-table sym-next (call-word s-copy s)))
   (set-word! sym-next (w+ sym-next 1))
   (return-word sym-next))
 
@@ -45,6 +60,6 @@
         (label SFNEXT)
         (set-word! sym-i (w+ sym-i 1))
         (goto SFS)))
-  (set-word! sym-name (call-word vset sym-table sym-next s))
+  (set-word! sym-name (call-word vset sym-table sym-next (call-word s-copy s)))
   (set-word! sym-next (w+ sym-next 1))
   (return-word sym-next))

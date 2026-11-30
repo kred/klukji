@@ -32,7 +32,8 @@ def result(xex):
 def main():
     parts = []
     for name in ("native-runtime.scm", "symbol-runtime.scm", "ast-runtime.scm",
-                 "reader-runtime.scm", "reader-native-test.scm"):
+                 "reader-runtime.scm", "dos-input.scm",
+                 "reader-native-test.scm"):
         with open(os.path.join(SELF, name), "rb") as f:
             parts.append(f.read())
     with open(BUILD, "wb") as out:

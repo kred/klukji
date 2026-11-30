@@ -19,15 +19,35 @@
 (define-abs-word rd-len-a 0)
 (define-abs-word rd-digits 0)
 (define-abs-word rd-tmp 0)
+(define-abs-word rd-port 0)
+(define-abs-word rd-look 0)
+(define-abs-word rd-atom-buf 0)
+(define-abs-word rd-have 0)
 (define-abs-word rd-stack 0)
 (define-abs-word rd-depth 0)
 (define-abs-word rd-svhd 0)
 (define-abs-word rd-svtl 0)
 
 (define-word (rd-peek)
+  (if (neq? (wlow rd-port) 0)
+      (begin
+        (if (zero? (wlow rd-have))
+            (begin
+              (set-word! rd-look (call-word port-get-ch))
+              (set-word! rd-have 1)))
+        (if (neq? (wlow in-eof) 0) (set-word! rd-eof 1))
+        (return-word rd-look)))
   (if (< (wlow rd-pos) (wlow rd-len))
       (return-word (call-word sref rd-src rd-pos)))
   (set-word! rd-eof 1)
+  (return-word 0))
+
+(define-word (rd-advance)
+  (if (neq? (wlow rd-port) 0)
+      (begin
+        (if (zero? (wlow rd-have)) (call-word port-get-ch))
+        (set-word! rd-have 0)))
+  (set-word! rd-pos (w+ rd-pos 1))
   (return-word 0))
 
 (define-word (rd-space? c)
@@ -43,7 +63,7 @@
       (begin
         (if (neq? (wlow (call-word rd-space? rd-val)) 0)
             (begin
-              (set-word! rd-pos (w+ rd-pos 1))
+              (call-word rd-advance)
               (goto RSKIP)))
         (if (= (wlow rd-val) 59)
             (begin
@@ -51,7 +71,7 @@
               (set-word! rd-val (call-word rd-peek))
               (if (and (zero? (wlow rd-eof)) (neq? (wlow rd-val) 10))
                   (begin
-                    (set-word! rd-pos (w+ rd-pos 1))
+                    (call-word rd-advance)
                     (goto RCOM)))
               (goto RSKIP)))))
   (return-word 0))
@@ -66,8 +86,15 @@
   (set-word! rd-tail rd-cell)
   (return-word 0))
 
+(define-word (rd-buf-init)
+  (if (zero? (wlow rd-atom-buf))
+      (if (zero? (whigh rd-atom-buf))
+          (set-word! rd-atom-buf (call-word salloc 64))))
+  (return-word 0))
+
 (define-word (rd-atom)
-  (set-word! rd-atom (call-word salloc 24))
+  (call-word rd-buf-init)
+  (set-word! rd-atom rd-atom-buf)
   (set-word! rd-len-a 0)
   (set-word! rd-digits 1)
   (label RATOM)
@@ -84,7 +111,7 @@
               (if (or (< (wlow rd-val) 48) (> (wlow rd-val) 57))
                   (set-word! rd-digits 0))
               (set-word! rd-len-a (w+ rd-len-a 1))
-              (set-word! rd-pos (w+ rd-pos 1))
+              (call-word rd-advance)
               (goto RATOM)))))
   (mem-write (whigh (w+ rd-atom 1)) (wlow (w+ rd-atom 1)) (wlow rd-len-a))
   (mem-write (whigh (w+ rd-atom 2)) (wlow (w+ rd-atom 2)) 0)
@@ -128,10 +155,10 @@
              (return-word rd-atom)))
   (if (= (wlow rd-val) 34)
       (begin
-        (set-word! rd-pos (w+ rd-pos 1))
+        (call-word rd-advance)
         (call-word rd-set-len rd-atom rd-len-a)
         (return-word rd-atom)))
-  (set-word! rd-pos (w+ rd-pos 1))
+  (call-word rd-advance)
   (if (= (wlow rd-val) 92)
       (begin
         (set-word! rd-val (call-word rd-peek))
@@ -141,7 +168,7 @@
         (if (= (wlow rd-val) 110) (set-word! rd-val 10))
         (if (= (wlow rd-val) 116) (set-word! rd-val 9))
         (if (= (wlow rd-val) 114) (set-word! rd-val 13))
-        (set-word! rd-pos (w+ rd-pos 1))))
+        (call-word rd-advance)))
   (call-word sset rd-atom (wbytes (wlow rd-len-a) 0) (wlow rd-val))
   (set-word! rd-len-a (w+ rd-len-a 1))
   (goto RSTR))
@@ -156,7 +183,7 @@
       (begin (call-word rd-set-len rd-vec rd-count) (return-word rd-vec)))
   (if (= (wlow rd-val) 41)
       (begin
-        (set-word! rd-pos (w+ rd-pos 1))
+        (call-word rd-advance)
         (call-word rd-set-len rd-vec rd-count)
         (return-word rd-vec)))
   (set-word! rd-val (call-word rd-datum))
@@ -178,7 +205,8 @@
   (return-word (w- c 87)))
 
 (define-word (rd-ctok)
-  (set-word! rd-atom (call-word salloc 16))
+  (call-word rd-buf-init)
+  (set-word! rd-atom rd-atom-buf)
   (set-word! rd-count 0)
   (label RCT)
   (set-word! rd-val (call-word rd-peek))
@@ -190,7 +218,7 @@
             (begin
               (call-word sset rd-atom (wbytes (wlow rd-count) 0) (wlow rd-val))
               (set-word! rd-count (w+ rd-count 1))
-              (set-word! rd-pos (w+ rd-pos 1))
+              (call-word rd-advance)
               (goto RCT)))))
   (call-word rd-set-len rd-atom rd-count)
   (if (= (wlow rd-count) 1)
@@ -217,14 +245,14 @@
               (set-word! rd-num
                          (w+ (wshl rd-num 4)
                              (call-word rd-hex-val rd-val)))
-              (set-word! rd-pos (w+ rd-pos 1))
+              (call-word rd-advance)
               (goto RHEX)))))
   (return-word (call-word mk-num rd-num)))
 
 (define-word (rd-rhash)
   (set-word! rd-val (call-word rd-peek))
   (if (neq? (wlow rd-eof) 0) (return-word 0))
-  (set-word! rd-pos (w+ rd-pos 1))
+  (call-word rd-advance)
   (if (= (wlow rd-val) 40)
       (return-word (call-word rd-rvec)))
   (if (or (= (wlow rd-val) 120) (= (wlow rd-val) 88))
@@ -267,7 +295,7 @@
   (if (neq? (wlow rd-eof) 0) (return-word rd-head))
   (if (= (wlow rd-val) 41)
       (begin
-        (set-word! rd-pos (w+ rd-pos 1))
+        (call-word rd-advance)
         (return-word rd-head)))
   (call-word rd-push)
   (set-word! rd-val (call-word rd-datum))
@@ -283,20 +311,20 @@
   (if (neq? (wlow rd-eof) 0) (return-word 0))
   (if (= (wlow rd-val) 40)
       (begin
-        (set-word! rd-pos (w+ rd-pos 1))
+        (call-word rd-advance)
         (return-word (call-word rd-list))))
   (if (= (wlow rd-val) 34)
       (begin
-        (set-word! rd-pos (w+ rd-pos 1))
+        (call-word rd-advance)
         (return-word (call-word rd-rstr))))
   (if (= (wlow rd-val) 39)
       (begin
-        (set-word! rd-pos (w+ rd-pos 1))
+        (call-word rd-advance)
         (call-word rd-qsym)
         (set-word! rd-val (call-word rd-datum))
         (return-word (cons rd-quote (cons rd-val 0)))))
   (if (= (wlow rd-val) 35)
       (begin
-        (set-word! rd-pos (w+ rd-pos 1))
+        (call-word rd-advance)
         (return-word (call-word rd-rhash))))
   (return-word (call-word rd-atom)))

@@ -84,3 +84,8 @@ selfhost/.dos-output.xex
 selfhost/.dos-output-part.xex
 selfhost/.dos-output.in
 selfhost/.dos-output.bin
+selfhost/.reader-stream.in
+selfhost/.reader-stream-build.scm
+selfhost/.reader-stream.xex
+selfhost/.reader-stream-part.xex
+selfhost/.reader-stream.out

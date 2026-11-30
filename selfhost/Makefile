@@ -65,6 +65,9 @@ test-reader: stage1
 test-reader-dos: stage1
 	cd ../selfhost && $(PYTHON) test-reader-dos.py
 
+test-reader-stream: stage1
+	cd ../selfhost && $(PYTHON) test-reader-stream.py
+
 test-reader-ext: stage1
 	cd ../selfhost && $(PYTHON) test-reader-ext.py
 
@@ -106,6 +109,8 @@ clean:
 	rm -f .ast-build.scm .ast.xex .ast-part.xex
 	rm -f .reader-build.scm .reader.xex .reader-part.xex
 	rm -f .reader-dos-build.scm .reader-dos.xex .reader-dos.out
+	rm -f .reader-stream.in .reader-stream-build.scm .reader-stream.xex
+	rm -f .reader-stream-part.xex .reader-stream.out
 	rm -f .reader-ext-build.scm .reader-ext.xex .reader-ext-part.xex
 	rm -f .expand-cond-input.scm .expand-cond-expected.scm
 	rm -f .expand-cond-native.scm .expand-cond-build.scm

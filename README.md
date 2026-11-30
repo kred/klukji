@@ -34,7 +34,8 @@ Klukji is a self-contained 8-bit development stack:
   and byte-fixup passes run both resident and from bank 2, as does a
   symbol-id lowerings of the branch-inversion and conditional-branch helpers,
   a runtime-interned symbol/name table, a tagged source-value layer and native
-  DOS-backed reader with strings, quotes, vectors, characters, and hex,
+  streaming DOS-backed reader with strings, quotes, vectors, characters, and
+  hex, an interned symbol table that owns its names,
   mechanically lowered `expand-cond` and `expand-quote` passes over unchanged
   compiler forms, a native DOS output port, an
   interned

@@ -312,7 +312,9 @@ tagged values from an in-memory buffer or `D:INPUT.SCM`, and a tagged
 branch-inversion pass consumes the result.  Nested lists use an explicit reader
 stack, and `lower-expand-cond.py` extracts the compiler's real `expand-cond`
 pass, lowers its quasiquotes, and runs it over the `alist-set!` and `compile-value` cond forms read
-from DOS with output identical to the host compiler.  `lower-expand-quote.py`
+from DOS with output identical to the host compiler.  The reader also has a
+streaming DOS mode with one-byte lookahead and reuses its atom buffer, so source
+size is no longer capped at 255 bytes.  `lower-expand-quote.py`
 does the same for `expand-quote`, including recursive list mapping; the native
 DOS layer now writes bytes to `D2:OUTPUT.XEX` as well as reading
 `D:INPUT.SCM`.  Word
