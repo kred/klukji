@@ -89,6 +89,9 @@ test-higher-order: stage1
 test-closure: stage1
 	cd ../selfhost && $(PYTHON) test-closure.py
 
+test-integration: stage1
+	cd ../selfhost && $(PYTHON) test-integration.py
+
 test-named-let: stage1
 	cd ../selfhost && $(PYTHON) test-named-let.py
 
@@ -134,6 +137,7 @@ clean:
 	rm -f .higher-order-input.scm .higher-order-native.scm
 	rm -f .higher-order-build.scm .higher-order.xex .higher-order-part.xex
 	rm -f .filter-list-native.scm .closure-build.scm .closure.xex .closure-part.xex
+	rm -f .integration-build.scm .integration.xex .integration-part.xex
 	rm -f .named-let-native.scm .named-let-build.scm
 	rm -f .named-let.xex .named-let-part.xex
 	rm -f .closures-native.xex

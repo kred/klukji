@@ -103,3 +103,6 @@ selfhost/.filter-list-native.scm
 selfhost/.closure-build.scm
 selfhost/.closure.xex
 selfhost/.closure-part.xex
+selfhost/.integration-build.scm
+selfhost/.integration.xex
+selfhost/.integration-part.xex

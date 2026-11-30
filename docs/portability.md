@@ -265,6 +265,19 @@ make -C selfhost test-expand-quote
 # expand-quote: nested quoted list, resident and bank 2
 ```
 
+Several extracted passes now link into one native image.  The integration test
+runs `expand-cond`, `filter-list` with a closure predicate, and `emit!` in a
+single executable:
+
+```sh
+make -C selfhost test-integration
+# integration: cond + closures + emit in one image, resident and bank 2
+```
+
+That image ends at `$8309` and runs resident and from bank 2.  Adding the full
+reader, serializer, and DOS layer grows it past the `$B800` state area, so the
+full front end requires the overlay linker.
+
 `selfhost/closure-runtime.scm` provides native closure values with code ids,
 capture slots, and mutable capture boxes.  `selfhost/lower-filter-list.py`
 compiles the real `filter-list` with dynamic `funcall1` dispatch.  The test

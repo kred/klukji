@@ -293,6 +293,24 @@ make -C selfhost test-expand-quote
 Both passes run resident and from bank 2.  The DOS-built XEX matches the Python
 build byte-for-byte.
 
+## Multi-pass native image
+
+`integration-test.scm` links several extracted `compiler.scm` functions into
+one executable: `expand-cond`, `filter-list` with a closure predicate, and the
+native `emit!`/`emit2!` pair.  The image expands a cond form, filters a list
+through a mutating closure, and emits `$1234`, all in one run:
+
+```sh
+make -C selfhost test-integration
+# integration: cond + closures + emit in one image, resident and bank 2
+```
+
+The image ends at `$8309`, below the `$B000` heap boundary, and runs resident
+and with `ec-pass,fl-pass,funcall1,cb1` in bank 2.  A larger image that also
+carries the reader, serializer, and DOS ports reaches `$BB2D` and overlaps the
+`$B800` compiler state; that front end needs the overlay linker before it can
+be a single image.
+
 ## Closure values and dynamic funcall
 
 `closure-runtime.scm` provides native closure objects (code id plus capture

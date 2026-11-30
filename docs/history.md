@@ -323,7 +323,10 @@ platform bitwise/shift subset now run resident and from bank 2.  `map` and
 passed as explicit arguments; the real `emit-save-frame!` function and a
 capturing map lambda run resident and from bank 2.  Native closure values,
 mutable capture boxes, and a generated dynamic `funcall1` now run the real
-`filter-list` pass with two runtime-selected predicates.  Word
+`filter-list` pass with two runtime-selected predicates.  A multi-pass image
+containing `expand-cond`, `filter-list`, and `emit!` runs resident and from
+bank 2; the larger reader/DOS front end remains above the base-memory state
+boundary until overlays are applied.  Word
 equality now emits absolute comparisons and preserves its labels, so pointer
 equality works for the native runtime.  The compiler's `fixup-position-map` named let is
 lowered to a native loop and runs resident and from bank 2.  The full compiler
