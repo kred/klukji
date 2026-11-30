@@ -202,9 +202,17 @@ make -C selfhost test-invert-branch
 # invert-branch: BPL..BEQ inverted, resident and bank 2
 ```
 
-This is a compiler-internal symbol representation, not yet a general
-first-class symbol runtime.  It removes the quoted-symbol syntax from this
-pass without changing its dispatch logic.
+`conditional-branch?` extends the same representation to a quoted opcode
+list and a native word `memv`:
+
+```sh
+make -C selfhost test-cond-branch
+# conditional-branch: opcode symbol list, resident and bank 2
+```
+
+This is still a compiler-internal symbol representation, not a general
+first-class symbol runtime.  It removes quoted-symbol syntax from these
+helpers without changing their dispatch logic.
 
 ## Funcall frame preservation
 

@@ -40,6 +40,7 @@ def tokenize(text):
 
 def parse(text):
     stack = [[]]
+    quotes = []
     quote = False
     for tok in tokenize(text):
         if tok == "'":
@@ -47,16 +48,18 @@ def parse(text):
             continue
         if tok == '(':
             stack.append([])
+            quotes.append(quote)
+            quote = False
         elif tok == ')':
             done = stack.pop()
+            if quotes.pop():
+                done = ['quote', done]
             stack[-1].append(done)
         else:
             if tok.lstrip('-').isdigit():
                 tok = int(tok)
-            form = tok
-            if quote:
-                form = ['quote', tok]
-                quote = False
+            form = ['quote', tok] if quote else tok
+            quote = False
             stack[-1].append(form)
     if len(stack) != 1:
         raise SystemExit("unbalanced source")

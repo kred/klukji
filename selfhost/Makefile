@@ -47,6 +47,9 @@ test-fixup-passes: stage1
 test-invert-branch: stage1
 	cd ../selfhost && $(PYTHON) test-invert-branch.py
 
+test-cond-branch: stage1
+	cd ../selfhost && $(PYTHON) test-cond-branch.py
+
 test-named-let: stage1
 	cd ../selfhost && $(PYTHON) test-named-let.py
 
@@ -69,6 +72,8 @@ clean:
 	rm -f .case-native.xex .case-native-part.xex
 	rm -f .invert-native.scm .invert-native.map
 	rm -f .invert-native.xex .invert-native-part.xex
+	rm -f .cond-branch-native.scm .cond-branch-native.map
+	rm -f .cond-branch-build.scm .cond-branch.xex .cond-branch-part.xex
 	rm -f .named-let-native.scm .named-let-build.scm
 	rm -f .named-let.xex .named-let-part.xex
 	rm -f .closures-native.xex

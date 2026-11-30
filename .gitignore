@@ -44,3 +44,8 @@ selfhost/.named-let-build.scm
 selfhost/.named-let.xex
 selfhost/.named-let-part.xex
 selfhost/.closures-native.xex
+selfhost/.cond-branch-native.scm
+selfhost/.cond-branch-native.map
+selfhost/.cond-branch-build.scm
+selfhost/.cond-branch.xex
+selfhost/.cond-branch-part.xex

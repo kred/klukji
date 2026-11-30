@@ -38,6 +38,15 @@
    (wbytes (mem-read (whigh (w+ p 3)) (wlow (w+ p 3)))
            (mem-read (whigh (w+ p 4)) (wlow (w+ p 4))))))
 
+(define-word (memv x lst)
+  (label MEMV)
+  (if (or (neq? (wlow lst) 0) (neq? (whigh lst) 0))
+      (begin
+        (if (= (wlow x) (wlow (car lst))) (return-word lst))
+        (set-word! lst (cdr lst))
+        (goto MEMV)))
+  (return-word 0))
+
 (define-word (salloc n)
   (set-word! hobj (call-word alloc (w+ n 3)))
   (mem-write (whigh hobj) (wlow hobj) 1)

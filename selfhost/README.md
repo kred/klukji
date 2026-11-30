@@ -214,6 +214,17 @@ The DOS-built XEX matches the Python build byte-for-byte and inverts
 `BPL..BEQ` to `BMI,BPL,BVS,BVC,BCS,BCC,BEQ,BNE`, with `NOP` setting the error
 flag.
 
+`conditional-branch?` uses the compiler's quoted opcode list and native
+`memv`.  The quoted list becomes a list of the same symbol ids:
+
+```sh
+make -C selfhost test-cond-branch
+# conditional-branch: opcode symbol list, resident and bank 2
+```
+
+Both builds return 1 for `BPL..BEQ` and 0 for other ids.  The DOS-built XEX
+matches the Python build byte-for-byte.
+
 ## Non-tail funcall frame preservation
 
 The full compiler now saves the current procedure frame around a non-tail
