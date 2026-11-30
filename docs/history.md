@@ -306,7 +306,9 @@ its opcode-id list through runtime symbol interning.  A reusable
 symbol table interns equal strings into byte ids and maps them back through
 `symbol->string`.  The simplified source-value layer tags pairs, strings,
 vectors, numbers, and symbols so the native front end can type-check forms
-without a full R7RS object runtime.  Word
+without a full R7RS object runtime.  A native reader parses lists, numbers, and
+symbols into those tagged values, and a tagged branch-inversion pass consumes
+the result.  Word
 equality now emits absolute comparisons and preserves its labels, so pointer
 equality works for the native runtime.  The compiler's `fixup-position-map` named let is
 lowered to a native loop and runs resident and from bank 2.  The full compiler

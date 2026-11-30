@@ -214,6 +214,20 @@ make -C selfhost test-ast
 This is the simplified front-end boundary rather than a full R7RS object
 system.
 
+## Native reader and tagged pass
+
+`selfhost/reader-runtime.scm` parses lists, numbers, and symbols into the
+tagged source-value layer.  The probe parses `BPL` and `(BPL BMI)`, runs a
+tagged branch-inversion pass, and checks ids and names:
+
+```sh
+make -C selfhost test-reader
+# reader: BPL and (BPL BMI) parsed, tagged, resident and bank 2
+```
+
+The reader currently takes an in-memory source string.  DOS file input,
+strings, quotes, and vectors are the next reader extensions.
+
 ## Symbol ids and branch inversion
 
 `selfhost/lower-invert.py` extracts the optimizer's `invert-branch-op` from

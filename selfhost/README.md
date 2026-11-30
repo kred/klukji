@@ -229,6 +229,26 @@ Expected bytes:
 The DOS-built XEX matches the Python build byte-for-byte.  This is the
 simplified compiler front-end boundary, not a full R7RS runtime.
 
+## Native reader and tagged pass
+
+`reader-runtime.scm` parses lists, whitespace/comments, decimal numbers, and
+symbols into the tagged value layer.  The probe parses `BPL` and `(BPL BMI)`,
+runs a tagged branch-inversion pass, and checks ids and names:
+
+```sh
+make -C selfhost test-reader
+# reader: BPL and (BPL BMI) parsed, tagged, resident and bank 2
+```
+
+Expected bytes:
+
+```text
+01 01 02 03 42 4D 49 01 01 02
+```
+
+The reader is currently over an in-memory source string; the DOS/file port and
+strings/quotes/vectors are the next reader extensions.
+
 ## Native word equality
 
 `w=` now emits `CMP` absolute for the high/low word bytes and preserves both

@@ -56,3 +56,6 @@ selfhost/.word-eq-test.xex
 selfhost/.ast-build.scm
 selfhost/.ast.xex
 selfhost/.ast-part.xex
+selfhost/.reader-build.scm
+selfhost/.reader.xex
+selfhost/.reader-part.xex
