@@ -49,3 +49,6 @@ selfhost/.cond-branch-native.map
 selfhost/.cond-branch-build.scm
 selfhost/.cond-branch.xex
 selfhost/.cond-branch-part.xex
+selfhost/.symbol-build.scm
+selfhost/.symbol.xex
+selfhost/.symbol-part.xex

@@ -202,6 +202,15 @@ make -C selfhost test-invert-branch
 # invert-branch: BPL..BEQ inverted, resident and bank 2
 ```
 
+`selfhost/symbol-runtime.scm` packages the representation as a reusable
+runtime table: byte-sized ids, a name vector, `sym-add`, `symbol?`, and
+`symbol->string`.  The probe registers `BPL`/`BMI` and reads both names back:
+
+```sh
+make -C selfhost test-symbols
+# symbols: BPL/BMI interned ids and names, resident and bank 2
+```
+
 `conditional-branch?` extends the same representation to a quoted opcode
 list and a native word `memv`:
 
@@ -210,9 +219,9 @@ make -C selfhost test-cond-branch
 # conditional-branch: opcode symbol list, resident and bank 2
 ```
 
-This is still a compiler-internal symbol representation, not a general
-first-class symbol runtime.  It removes quoted-symbol syntax from these
-helpers without changing their dispatch logic.
+This is a static, build-time symbol representation: ids are assigned by the
+front end and names are registered at startup.  Runtime `string->symbol`
+interning is still missing.
 
 ## Funcall frame preservation
 

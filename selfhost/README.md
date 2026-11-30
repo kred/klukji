@@ -198,6 +198,21 @@ automatic compilation of the full `atari/compiler.scm` source.  Closures,
 general word-typed `let*`, first-class symbols, and the full native platform
 remain the next language layer.
 
+## Native static symbol table
+
+`symbol-runtime.scm` provides reusable byte-sized symbol ids with a name
+table.  The front end assigns ids; `sym-add` registers a string, `symbol?`
+validates an id, and `symbol->string` returns its name.  The probe registers
+`BPL` and `BMI`, checks ids `1`/`2`, and reads both names back:
+
+```sh
+make -C selfhost test-symbols
+# symbols: BPL/BMI interned ids and names, resident and bank 2
+```
+
+The DOS-built XEX matches the Python build byte-for-byte.  This is static id
+interning at build time; runtime `string->symbol` is not implemented yet.
+
 ## Symbol lowering and branch inversion
 
 `lower-invert.py` extracts `invert-branch-op` from `atari/compiler.scm`,

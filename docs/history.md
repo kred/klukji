@@ -300,7 +300,8 @@ produce word values in word context.  Native lowerings of the main
 compiler's relative, absolute, and low/high-byte fixup passes run both resident
 and from bank-2 overlays, resolving sample addresses and displacements.
 Symbol-id lowerings of the optimizer's branch-inversion and
-conditional-branch helpers also run resident and from bank 2.  The compiler's `fixup-position-map` named let is
+conditional-branch helpers also run resident and from bank 2.  A reusable
+static symbol table maps byte ids to names through `symbol->string`.  The compiler's `fixup-position-map` named let is
 lowered to a native loop and runs resident and from bank 2.  The full compiler
 also preserves the current frame around non-tail `funcall` and fixes word
 parameter spacing, so recursive word procedures with static and captured
