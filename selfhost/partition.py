@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Partition bcomp procedures into 130XE bank 2 with relocation.
 
-Usage: partition.py COMPILER.xex SOURCE.scm NAME[,NAME...] OUT.xex
+Usage: partition.py COMPILER.xex SOURCE.scm NAME[,NAME...] OUT.xex [FILE]
+
+With FILE, the overlay is written to OUT.xex.ovl and the target is expected to
+load D:OVERLAY.BIN into bank 2 at startup.  Otherwise the boot loader stages
+the overlay from base memory.
 
 The compiler is run under the Python 6502 harness to obtain its procedure
 lengths and relocation records.  Selected procedure bodies are copied into a
@@ -211,10 +215,11 @@ def compact_code(code_start, code_data, selected, relocs):
 
 
 def main():
-    if len(sys.argv) != 5:
+    if len(sys.argv) not in (5, 6):
         print(__doc__)
         return 1
-    compiler, source, names_arg, outpath = sys.argv[1:]
+    compiler, source, names_arg, outpath = sys.argv[1:5]
+    file_overlay = len(sys.argv) == 6 and sys.argv[5] == "FILE"
     names = [n for n in names_arg.split(",") if n]
     raw, procs, relocs = compile_with_map(compiler, source)
     segs, run = parse_xex(raw)
@@ -342,11 +347,23 @@ def main():
     rcb += b"\xad\x01\xd3\x29\xc3\x09\x08\x8d\x01\xd3"
     rcb += b"\x68\x60"
     runtime[rc - runtime_base:rc - runtime_base + len(rcb)] = rcb
-    # Staging follows the runtime, still below compiler state at $B800.
+    if file_overlay:
+        open(outpath + ".ovl", "wb").write(bytes(overlay) + b"\x00")
+        out_segs = [(code_start, code_data), (runtime_base, runtime)]
+        write_xex(out_segs, 0x2000, outpath)
+        print("partitioned " + ", ".join(k for k, *_ in selected) +
+              f" ({len(overlay)} file-backed bytes at $4000, "
+              f"{old_end - code_end} resident bytes saved)")
+        return 0
+    # Stage below compiler state when possible.  Large cold overlays use the
+    # free $C000-$CFFF base-RAM window; the loader still copies them to bank 2
+    # before entry, so this staging area is dead once loading finishes.
     stage = runtime_base + RUNTIME_SIZE
     if stage + len(overlay) > 0xB800:
-        raise SystemExit(f"overlay needs {len(overlay)} bytes but only "
-                         f"{0xB800 - stage} fit before compiler state")
+        stage = 0xC000
+        if stage + len(overlay) > 0xD000:
+            raise SystemExit(f"overlay needs {len(overlay)} bytes but only "
+                             f"{0xD000 - stage} fit in the high staging window")
     ldr = assemble_loader(len(overlay), stage, loader)
     runtime[loader - runtime_base:loader - runtime_base + len(ldr)] = ldr
     out_segs = [(code_start, code_data), (runtime_base, runtime), (stage, overlay)]

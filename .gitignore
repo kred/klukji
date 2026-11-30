@@ -106,3 +106,10 @@ selfhost/.closure-part.xex
 selfhost/.integration-build.scm
 selfhost/.integration.xex
 selfhost/.integration-part.xex
+selfhost/.native-front-input.scm
+selfhost/.native-front-expected.scm
+selfhost/.native-front-build.scm
+selfhost/.native-front.xex
+selfhost/.native-front.xex.ovl
+selfhost/.native-front.out
+selfhost/.work-target/

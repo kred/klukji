@@ -325,8 +325,9 @@ capturing map lambda run resident and from bank 2.  Native closure values,
 mutable capture boxes, and a generated dynamic `funcall1` now run the real
 `filter-list` pass with two runtime-selected predicates.  A multi-pass image
 containing `expand-cond`, `filter-list`, and `emit!` runs resident and from
-bank 2; the larger reader/DOS front end remains above the base-memory state
-boundary until overlays are applied.  Word
+bank 2.  The larger reader/DOS front end now uses a file-backed bank-2 overlay
+loaded from `D:OVERLAY.BIN`; its cond path boots under DOS 2.5 and matches the
+host result.  The quote path still has a hardware-only serializer corruption.  Word
 equality now emits absolute comparisons and preserves its labels, so pointer
 equality works for the native runtime.  The compiler's `fixup-position-map` named let is
 lowered to a native loop and runs resident and from bank 2.  The full compiler

@@ -15,9 +15,10 @@ from emu6502 import load_xex, CPU  # noqa: E402
 
 
 class Cio:
-    def __init__(self, input_path, output_path):
+    def __init__(self, input_path, output_path, overlay_path=None):
         self.input_path = input_path
         self.output_path = output_path
+        self.overlay_path = overlay_path
         self.files = {}
         self.output = bytearray()
         self.trace = []
@@ -42,7 +43,9 @@ class Cio:
                 i += 1
             fname = name.decode("latin-1")
             key = x
-            if fname.upper().startswith("D:") or "INPUT" in fname.upper():
+            if "OVERLAY" in fname.upper() and self.overlay_path:
+                self.files[key] = ("in", open(self.overlay_path, "rb"))
+            elif fname.upper().startswith("D:") or "INPUT" in fname.upper():
                 self.files[key] = ("in", open(self.input_path, "rb"))
             else:
                 self.files[key] = ("out", bytearray())

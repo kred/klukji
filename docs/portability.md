@@ -265,6 +265,20 @@ make -C selfhost test-expand-quote
 # expand-quote: nested quoted list, resident and bank 2
 ```
 
+`selfhost/partition.py ... FILE` writes cold overlay bytes to a separate
+`OUT.xex.ovl`, and `selfhost/overlay-load.scm` reads `D:OVERLAY.BIN` into bank 2
+at startup.  This removes the base-memory staging limit that forced the larger
+front end to `$BB2D`:
+
+```sh
+make -C selfhost test-native-front
+# native-front: reader/cond/quote image overlaid, code ends $AB70
+```
+
+The cond path was booted under DOS 2.5 and matched the host result.  The quote
+path passes in the harness but still corrupts a nested serializer node on
+hardware.
+
 Several extracted passes now link into one native image.  The integration test
 runs `expand-cond`, `filter-list` with a closure predicate, and `emit!` in a
 single executable:

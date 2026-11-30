@@ -293,6 +293,26 @@ make -C selfhost test-expand-quote
 Both passes run resident and from bank 2.  The DOS-built XEX matches the Python
 build byte-for-byte.
 
+## File-backed bank-2 overlays
+
+The integrated reader/cond/quote image no longer stages cold code below
+`$B800` or at `$C000`.  `partition.py ... FILE` writes the overlay to
+`OUT.xex.ovl`; `overlay-load.scm` reads `D:OVERLAY.BIN` into bank 2 at startup,
+one byte at a time, and restores base memory before every DOS call.  The
+overlay file is padded one byte because DOS drops the final byte at EOF.
+
+```sh
+make -C selfhost test-native-front
+# native-front: reader/cond/quote image overlaid, code ends $AB70
+```
+
+The resident image ends at `$AB70`, below the `$B800` compiler state, and the
+overlay is 5,128 bytes at `$4000`.  The cond path was also booted under DOS 2.5
+on Atari800 and its 263-byte output matched the host `expand-cond` result.  The
+quote path passes in the Python harness; its hardware run still corrupts a
+nested serializer node, so the overlay call path is not yet fully hardware
+clean for quote.
+
 ## Multi-pass native image
 
 `integration-test.scm` links several extracted `compiler.scm` functions into

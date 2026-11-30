@@ -40,7 +40,8 @@ Klukji is a self-contained 8-bit development stack:
   passes over unchanged compiler forms, lifted `map`/`for-each` lambdas with
   read-only captures, native closure values with mutable capture boxes and
   dynamic funcall over the real `filter-list` pass, a multi-pass native image
-  linking `expand-cond`, `filter-list`, and `emit!`, a native platform bitwise
+  linking `expand-cond`, `filter-list`, and `emit!`, a file-backed bank-2
+  overlay loader for the reader/cond/quote front end, a native platform bitwise
   subset, a
   native DOS output port, an
   interned

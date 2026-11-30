@@ -41,6 +41,7 @@
 
 (define-word (read-stream)
   (call open-in)
+  (set-word! in-eof 0)
   (set-word! rd-port 1)
   (set-word! rd-pos 0)
   (set-word! rd-eof 0)
