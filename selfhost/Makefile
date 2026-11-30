@@ -83,6 +83,9 @@ test-dos-output: stage1
 test-emit: stage1
 	cd ../selfhost && $(PYTHON) test-emit.py
 
+test-higher-order: stage1
+	cd ../selfhost && $(PYTHON) test-higher-order.py
+
 test-named-let: stage1
 	cd ../selfhost && $(PYTHON) test-named-let.py
 
@@ -125,6 +128,8 @@ clean:
 	rm -f .dos-output.in .dos-output.bin
 	rm -f .emit-native.scm .emit-build.scm .emit.xex .emit-part.xex
 	rm -f .emit-expected.scm
+	rm -f .higher-order-input.scm .higher-order-native.scm
+	rm -f .higher-order-build.scm .higher-order.xex .higher-order-part.xex
 	rm -f .named-let-native.scm .named-let-build.scm
 	rm -f .named-let.xex .named-let-part.xex
 	rm -f .closures-native.xex

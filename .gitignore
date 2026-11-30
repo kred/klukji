@@ -94,3 +94,8 @@ selfhost/.emit-build.scm
 selfhost/.emit.xex
 selfhost/.emit-part.xex
 selfhost/.emit-expected.scm
+selfhost/.higher-order-input.scm
+selfhost/.higher-order-native.scm
+selfhost/.higher-order-build.scm
+selfhost/.higher-order.xex
+selfhost/.higher-order-part.xex

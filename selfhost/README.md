@@ -293,6 +293,22 @@ make -C selfhost test-expand-quote
 Both passes run resident and from bank 2.  The DOS-built XEX matches the Python
 build byte-for-byte.
 
+## Higher-order list operations
+
+`lower-higher-order.py` lifts `map` and `for-each` lambdas into helper
+procedures.  Captured variables become explicit word parameters, so a lambda
+can read its enclosing values without a general closure object.  The test
+lifts the real `emit-save-frame!` from `atari/compiler.scm` and checks a
+capturing `map` lambda:
+
+```sh
+make -C selfhost test-higher-order
+# higher-order: for-each lifted, map capture, resident and bank 2
+```
+
+Mutable captures and higher-order values that escape their call site still
+need a real closure runtime.
+
 ## Native code emission
 
 `lower-emit.py` extracts the compiler's `emit!`, `emit2!`, and `here` and maps

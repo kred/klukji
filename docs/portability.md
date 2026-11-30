@@ -265,6 +265,19 @@ make -C selfhost test-expand-quote
 # expand-quote: nested quoted list, resident and bank 2
 ```
 
+`selfhost/lower-higher-order.py` lifts `map`/`for-each` lambdas into helper
+procedures with captures as extra parameters.  It lowers the real
+`emit-save-frame!` function and checks a capturing map lambda resident and
+from bank 2:
+
+```sh
+make -C selfhost test-higher-order
+# higher-order: for-each lifted, map capture, resident and bank 2
+```
+
+Mutable captures and escaping higher-order values still require a closure
+runtime.
+
 `selfhost/lower-emit.py` moves the first real code-generation functions into
 the native core: `emit!`, `emit2!`, and `here`.  `selfhost/platform-native.scm`
 provides the native bitwise/shift subset used by the lowering:
