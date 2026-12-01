@@ -585,6 +585,30 @@ The 130XE wrote the same bytes under DOS 2.5:
 `alist-set!` updates key 1 to 11, appends key 2 with 20, and preserves key 1;
 `alist-ref-default` returns 10 for key 1 and the default 99 for a missing key.
 
+String and vector forms now reach the portable front end.  `portable-word`
+lowers `for-each`/`lambda` bodies to target loops, selects 16-bit arithmetic
+and comparisons, converts booleans, and accepts word `if`/`begin`.  The main
+backend gained word-valued `if`, `vector-length`, `string-length`, `string-ref`,
+`string=?`, dynamic `make-vector`, and 16-bit vector indices.
+
+The unmodified `resolve-byte-fixups!` pass from `compiler.scm` compiles with a
+400-element code vector; its low and high fixups target word offsets 300 and
+301:
+
+```sh
+make -C selfhost test-vector-pass
+# vector-pass: resolve-byte 05/20 at word offsets 300/301, heap 70, len 90
+# vector-pass: string/vector probe 0A/4D/03/03/42/01
+```
+
+The `70 90` bytes confirm the 400-element code vector lives at heap page
+`$70` with length 400.  The 130XE wrote `05 20 70 90` for the fixup pass and
+`0A 4D 03 03 42 01` for the string/vector probe under DOS 2.5.  The
+`resolve-byte-fixups!` body is unchanged; lists, vectors, alists, `let`,
+`for-each`, `vector-set!`, and the 16-bit index path are real.  Its diagnostic
+branches still use halting `fail`/`string-append`/`symbol->string` shims, so
+error formatting is not yet part of the native runtime.
+
 The three fixup resolvers are also compiled by the main compiler:
 
 ```sh
