@@ -1,0 +1,42 @@
+;; Native symbols: tag 4, interned by string->symbol, plus real
+;; symbol->string and string-append builtins.
+;; Native symbol table and interning built on %make-symbol.
+(define-abs-word symbol-table 0)
+(define-word (string->symbol s)
+  (let-word ((p symbol-table))
+    (label sym-loop)
+    (if (null? p)
+        (let-word ((sym (%make-symbol s)))
+          (set-word! symbol-table (cons sym symbol-table))
+          (return-word sym))
+        (if (string=? (symbol->string (car p)) s)
+            (return-word (car p))
+            (begin
+              (set-word! p (cdr p))
+              (goto sym-loop))))))
+
+(define-abs-word s-a 0)
+(define-abs-word s-b 0)
+(define-abs-word s-c 0)
+(define-abs-word s-str 0)
+(define-abs-word s-app 0)
+(define-abs-word s-dummy 0)
+
+(set-word! symbol-table 0)
+(set-word! s-a (call-word string->symbol "alpha"))
+(set-word! s-b (call-word string->symbol "alphabet"))
+(set-word! s-c (call-word string->symbol "alpha"))
+(set-word! s-str (symbol->string s-a))
+(set-word! s-app (string-append "alpha" "bet"))
+
+(call make-out-name)
+(call open-out)
+(set-word! s-dummy (call-word out-byte (if (w= s-a s-c) 1 0)))
+(set-word! s-dummy (call-word out-byte (if (w= s-a s-b) 1 0)))
+(set-word! s-dummy (call-word out-byte (if (string=? s-str "alpha") 1 0)))
+(set-word! s-dummy (call-word out-byte (if (string=? s-app "alphabet") 1 0)))
+(set-word! s-dummy (call-word out-byte (if (symbol? s-a) 1 0)))
+(set-word! s-dummy (call-word out-byte (string-length s-str)))
+(set-word! s-dummy (call-word out-byte (string-length s-app)))
+(call close-out)
+(label DONE) (goto DONE)

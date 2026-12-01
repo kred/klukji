@@ -139,3 +139,5 @@ selfhost/.label-portable*
 selfhost/.alist-ref-portable*
 selfhost/.resolve-byte-portable*
 selfhost/.vecstr-portable*
+selfhost/.symbol-portable*
+selfhost/.build-label-portable*

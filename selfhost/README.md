@@ -605,9 +605,27 @@ The `70 90` bytes confirm the 400-element code vector lives at heap page
 `$70` with length 400.  The 130XE wrote `05 20 70 90` for the fixup pass and
 `0A 4D 03 03 42 01` for the string/vector probe under DOS 2.5.  The
 `resolve-byte-fixups!` body is unchanged; lists, vectors, alists, `let`,
-`for-each`, `vector-set!`, and the 16-bit index path are real.  Its diagnostic
-branches still use halting `fail`/`string-append`/`symbol->string` shims, so
-error formatting is not yet part of the native runtime.
+`for-each`, `vector-set!`, and the 16-bit index path are real.  Its label and
+fixup keys are now interned native symbols, and its diagnostic expression uses
+real `string-append`/`symbol->string`; only `fail` still halts without printing.
+
+Native symbols use tag 4 and are interned by `string->symbol`.  The compiler
+provides `%make-symbol`, `symbol->string`, `string-append`, and `symbol?`;
+interning itself is ordinary target code over the symbol table.  Quoted symbols
+now lower to `string->symbol`, so `'end` in compiler source is a real interned
+symbol.
+
+The unmodified `build-label-index` pass therefore compiles directly:
+
+```sh
+make -C selfhost test-symbol-pass
+# symbol-pass: intern/string-append 01/00/01/01/01/05/08
+# symbol-pass: build-label-index 0A/0B/01
+```
+
+The 130XE wrote `01 00 01 01 01 05 08` for interning/string operations and
+`0A 0B 01` for `build-label-index`: label offsets 0 and 5 map to 10 and 11,
+and the offset-7 label becomes the interned symbol `end`.
 
 The three fixup resolvers are also compiled by the main compiler:
 
