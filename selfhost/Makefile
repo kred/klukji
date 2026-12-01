@@ -95,6 +95,9 @@ test-integration: stage1
 test-native-front: stage1
 	cd ../selfhost && $(PYTHON) test-native-front.py
 
+test-full-front: stage1
+	cd ../selfhost && $(PYTHON) test-full-front.py
+
 test-two-bank: stage1
 	cd ../selfhost && $(PYTHON) test-two-bank.py
 

@@ -374,6 +374,32 @@ carries the reader, serializer, and DOS ports reaches `$BB2D` and overlaps the
 `$B800` compiler state; that front end needs the overlay linker before it can
 be a single image.
 
+## Combined reader/expand/closures/emit image
+
+`full-front-test.scm` and `full-front-driver.scm` link the reader, cond and
+quote expansion, the iterative digest, a dynamic `filter-list` closure, and
+the native emitter into one executable.  Cold procedures live in the file
+overlay; the resident image ends at `$9B71` and the overlay is 16,170 bytes.
+
+```sh
+make -C selfhost test-full-front
+# full-front: reader/cond/quote/closures/emit overlaid, code ends $9B71, overlay 16170 bytes
+```
+
+The driver writes a 16-byte digest: the structural digest of the expansion,
+the closure visit count, the filtered head value, and the three emitted bytes.
+Both inputs were booted under DOS 2.5 on Atari800 and matched the host:
+
+```text
+cond  2d 00 1d 00 c4 2e 00 00 00 00 04 00 00 12 34 34
+quote 07 00 02 00 80 03 04 00 0a 00 04 01 01 12 34 34
+```
+
+The overlay loader now primes the first bank-2 write.  On hardware the first
+write after a DOS read is dropped; without the dummy write, overlay byte
+`$4000` (the entry opcode) became zero, the CPU executed a BRK, and `ec-init`
+resumed at `$4002` with a corrupted first string argument.
+
 ## Closure values and dynamic funcall
 
 `closure-runtime.scm` provides native closure objects (code id plus capture

@@ -15,6 +15,11 @@
 (define-word (load-overlay)
   (call make-ovl-name)
   (call open-in)
+  ;; The first bank-2 write after DOS is dropped on hardware.  Prime it so
+  ;; the overlay's entry byte at $4000 is the real first byte.
+  (poke 54017 (bor (band (peek 54017) 207) 8))
+  (mem-write 64 0 0)
+  (poke 54017 (bor (band (peek 54017) 195) 48))
   (set-word! ov-off 0)
   (set-word! in-eof 0)
   (label OV-LOOP)
