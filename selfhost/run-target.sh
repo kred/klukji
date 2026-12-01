@@ -44,8 +44,13 @@ PY
 "$ATR" disk1.atr put dos.sys DOS.SYS >/dev/null
 "$ATR" disk1.atr put "$TARGET" AUTORUN.SYS >/dev/null
 "$ATR" disk1.atr put "$INPUT" INPUT.SCM >/dev/null
-if [[ -f "$TARGET.ovl" ]]; then
+if [[ -f "$TARGET.ovl2" ]]; then
+  "$ATR" disk1.atr put "$TARGET.ovl2" OVERLAY.BIN >/dev/null
+elif [[ -f "$TARGET.ovl" ]]; then
   "$ATR" disk1.atr put "$TARGET.ovl" OVERLAY.BIN >/dev/null
+fi
+if [[ -f "$TARGET.ovl1" ]]; then
+  "$ATR" disk1.atr put "$TARGET.ovl1" OVL1.BIN >/dev/null
 fi
 python3 - "$DOS25" "$WORK/disk1.atr" <<'PY'
 import sys

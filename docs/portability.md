@@ -286,6 +286,17 @@ by an iterative heap worklist.  The quote digest now matches the host under DOS
 The cond path is hardware-verified in the earlier resident-cond image; the
 current digest image exercises it in the harness.
 
+`selfhost/partition2.py` adds a second cold group in bank 1 with bank-aware
+resident stubs.  A two-bank call test returns `0B 16` in the emulator:
+
+```sh
+make -C selfhost test-two-bank
+# two-bank: bank-2 and bank-1 calls, emulator
+```
+
+The bank-1 hardware boot still fails before output, so multi-bank hardware
+execution is not yet verified.
+
 Several extracted passes now link into one native image.  The integration test
 runs `expand-cond`, `filter-list` with a closure predicate, and `emit!` in a
 single executable:

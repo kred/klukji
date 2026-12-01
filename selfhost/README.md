@@ -324,6 +324,22 @@ match True
 The cond path is hardware-verified in the earlier resident-cond configuration;
 the current digest image exercises cond in the harness.
 
+## Two-bank file overlays
+
+`partition2.py` places one cold group in bank 2 and another in bank 1, with
+bank-aware resident stubs and per-bank return trampolines.  Overlay files are
+`OUT.xex.ovl2` and `OUT.xex.ovl1`; `overlay-load.scm` loads both before entry.
+
+```sh
+make -C selfhost test-two-bank
+# two-bank: bank-2 and bank-1 calls, emulator
+```
+
+The test calls `b2fn` in bank 2 and `b1fn` in bank 1 and returns `0B 16`.
+The emulator path works.  Booting the same two-bank image under DOS 2.5 still
+fails before output, so the bank-1 loader/execution path remains unverified on
+hardware.
+
 ## Multi-pass native image
 
 `integration-test.scm` links several extracted `compiler.scm` functions into

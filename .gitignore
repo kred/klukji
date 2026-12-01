@@ -113,3 +113,8 @@ selfhost/.native-front.xex
 selfhost/.native-front.xex.ovl
 selfhost/.native-front.out
 selfhost/.work-target/
+selfhost/.two-bank-build.scm
+selfhost/.two-bank.xex
+selfhost/.two-bank.xex.ovl1
+selfhost/.two-bank.xex.ovl2
+selfhost/.two-bank.out
