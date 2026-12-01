@@ -546,6 +546,19 @@ make -C selfhost test-label-position-hw
 Labels `((1 . 10) (2 . 20) (3 . 10))` group to offset 10 `(3 1)` and offset
 20 `(2)`.  The same XEX ran under DOS 2.5 and wrote `03 01 02`.
 
+The main compiler now expands named `let` and `'()` in a `define-word` body,
+so the unmodified `fixup-position-map` text compiles directly:
+
+```sh
+make -C selfhost test-fixup-portable
+# fixup-portable: unmodified named let 02/14/01/0A
+```
+
+The same XEX wrote `02 14 01 0A` under DOS 2.5 on the 130XE.  The named loop
+becomes a `let-word` with a loop label; tail loop calls become temporary word
+bindings, `set-word!` updates, and `goto`.  This is the first unmodified
+compiler pass body accepted by the main compiler backend.
+
 The three fixup resolvers are also compiled by the main compiler:
 
 ```sh

@@ -176,6 +176,66 @@
 (define (describe-value value)
   (if (platform-exact-int? value) (number->string value) "?"))
 
+(define (empty-list-quote? x)
+  (and (pair? x) (eq? (car x) 'quote)
+       (pair? (cdr x)) (null? (cadr x))))
+
+(define (strip-empty-quote x)
+  (if (empty-list-quote? x) 0 x))
+
+(define (named-let-form? x)
+  (and (pair? x) (eq? (car x) 'let)
+       (pair? (cdr x)) (symbol? (cadr x))
+       (pair? (cddr x)) (list? (caddr x))))
+
+(define (named-loop-call? x name)
+  (and (pair? x) (eq? (car x) name)))
+
+(define (rewrite-named-tail x name vars label)
+  (cond
+   ((named-loop-call? x name)
+    (let* ((args (cdr x))
+           (temps
+            (let loop ((i 0) (vs vars) (out '()))
+              (if (null? vs)
+                  (reverse out)
+                  (loop (+ i 1) (cdr vs)
+                        (cons (string->symbol
+                               (string-append (symbol->string name) "-t"
+                                              (number->string i)))
+                              out)))))
+           (binds (map (lambda (t a) (list t a)) temps args))
+           (sets (map (lambda (v t) `(set-word! ,v ,t)) vars temps)))
+      `(let-word ,binds ,@sets (goto ,label))))
+   ((and (pair? x) (eq? (car x) 'if))
+    `(if ,(cadr x)
+         (return-word ,(caddr x))
+         ,(rewrite-named-tail (cadddr x) name vars label)))
+   (else `(return-word ,x))))
+
+(define (expand-named-let form)
+  (let* ((name (cadr form))
+         (bindings (caddr form))
+         (body (cdddr form))
+         (label (string->symbol
+                 (string-append (symbol->string name) "-loop")))
+         (vars (map car bindings))
+         (inits (map (lambda (b) (strip-empty-quote (cadr b))) bindings)))
+    `(let-word ,(map list vars inits)
+       (label ,label)
+       ,(rewrite-named-tail (car body) name vars label))))
+
+(define (rewrite-named-lets forms)
+  (map
+   (lambda (form)
+     (if (and (pair? form) (eq? (car form) 'define-word)
+              (pair? (cadr form)) (pair? (cddr form))
+              (null? (cdr (cddr form)))
+              (named-let-form? (caddr form)))
+         `(define-word ,(cadr form) ,(expand-named-let (caddr form)))
+         form))
+   forms))
+
 (define (rewrite-static-forms forms)
   ;; `define-abs` is a placement request, not a new evaluation rule.  Rewrite
   ;; it to the normal definition form and remember the name so the allocators
@@ -185,21 +245,23 @@
   (set! static-variables '())
   (set! static-procedures '())
   (set! abs-next ABS-BASE)
-  (map
-   (lambda (form)
-     (if (not (and (pair? form)
-                   (memv (car form) '(define-abs define-abs-word))))
-         form
-         (let* ((word? (eq? (car form) 'define-abs-word))
-                (target (cadr form))
-                (name (if (pair? target) (car target) target)))
-           (if (pair? target)
-               (set! static-procedures (cons name static-procedures))
-               (set! static-variables
-                     (alist-set! name (if word? 'word 'byte)
-                                 static-variables)))
-           (cons (if word? 'define-word 'define) (cdr form)))))
-   forms))
+  (let ((rewritten
+         (map
+          (lambda (form)
+            (if (not (and (pair? form)
+                          (memv (car form) '(define-abs define-abs-word))))
+                form
+                (let* ((word? (eq? (car form) 'define-abs-word))
+                       (target (cadr form))
+                       (name (if (pair? target) (car target) target)))
+                  (if (pair? target)
+                      (set! static-procedures (cons name static-procedures))
+                      (set! static-variables
+                            (alist-set! name (if word? 'word 'byte)
+                                        static-variables)))
+                  (cons (if word? 'define-word 'define) (cdr form)))))
+          forms)))
+    (rewrite-named-lets rewritten)))
 
 (define (check-byte! value context)
   (unless (and (platform-exact-int? value) (>= value 0) (<= value 255))
