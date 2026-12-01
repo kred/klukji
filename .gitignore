@@ -136,3 +136,4 @@ selfhost/.label-position-hw*
 selfhost/.fixup-resolvers-hw*
 selfhost/.fixup-portable*
 selfhost/.label-portable*
+selfhost/.alist-ref-portable*

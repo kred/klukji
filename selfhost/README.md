@@ -572,6 +572,19 @@ The same XEX wrote `03 01 02` under DOS 2.5 on the 130XE.  `label-position-map`
 uses `let*`, named `let`, alist helpers, and word calls; the two native alist
 helpers are explicit-dialect, but the pass body itself is unchanged.
 
+`portable-word` now lets the main compiler accept the unmodified alist helper
+bodies.  It rewrites `eq?`/`caar`, expands `cond`/`list`, turns word `let`/
+`let*` into `let-word`, rewrites word truth tests, and returnizes the body:
+
+```sh
+make -C selfhost test-alist-portable
+# alist-portable: set 0B/14/01, ref 0A/63
+```
+
+The 130XE wrote the same bytes under DOS 2.5:
+`alist-set!` updates key 1 to 11, appends key 2 with 20, and preserves key 1;
+`alist-ref-default` returns 10 for key 1 and the default 99 for a missing key.
+
 The three fixup resolvers are also compiled by the main compiler:
 
 ```sh

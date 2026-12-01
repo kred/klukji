@@ -1,0 +1,25 @@
+;; The body below is the unmodified alist-ref-default from compiler.scm.
+(portable-word alist-ref-default)
+(define (alist-ref-default key lst default)
+  (let ((entry (assoc key lst)))
+    (if entry (cdr entry) default)))
+
+;; Native assoc used by the unmodified body.
+(define-word (assoc key lst)
+  (if (null? lst) (return-word 0))
+  (if (w= (car (car lst)) key) (return-word (car lst)))
+  (return-word (call-word assoc key (cdr lst))))
+
+(define-abs-word ard-l 0)
+(define-abs-word ard-r 0)
+(define-abs-word ard-m 0)
+(define-abs-word ard-dummy 0)
+(set-word! ard-l (cons (cons 1 10) (cons (cons 2 20) 0)))
+(set-word! ard-r (call-word alist-ref-default 1 ard-l 99))
+(set-word! ard-m (call-word alist-ref-default 3 ard-l 99))
+(call make-out-name)
+(call open-out)
+(set-word! ard-dummy (call-word out-byte (wlow ard-r)))
+(set-word! ard-dummy (call-word out-byte (wlow ard-m)))
+(call close-out)
+(label DONE) (goto DONE)

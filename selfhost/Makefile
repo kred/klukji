@@ -122,6 +122,10 @@ test-label-portable:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-label-portable.py
 
+test-alist-portable:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-alist-portable.py
+
 test-label-position-hw:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-label-position-hw.py

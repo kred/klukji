@@ -307,6 +307,95 @@
          form))
    forms))
 
+(define portable-word-names '())
+
+(define (portable-word-form? f)
+  (and (pair? f) (eq? (car f) 'portable-word)
+       (pair? (cdr f)) (symbol? (cadr f))))
+
+(define (rewrite-operators form)
+  (cond
+   ((not (list? form)) form)
+   ((null? form) form)
+   ((eq? (car form) 'quote) form)
+   ((eq? (car form) 'eq?)
+    `(w= ,@(map rewrite-operators (cdr form))))
+   ((eq? (car form) 'caar)
+    `(car (car ,(rewrite-operators (cadr form)))))
+   ((eq? (car form) 'cadr)
+    `(car (cdr ,(rewrite-operators (cadr form)))))
+   ((eq? (car form) 'cdar)
+    `(cdr (car ,(rewrite-operators (cadr form)))))
+   ((eq? (car form) 'cddr)
+    `(cdr (cdr ,(rewrite-operators (cadr form)))))
+   (else (map rewrite-operators form))))
+
+(define (rewrite-word-lets form)
+  (cond
+   ((not (list? form)) form)
+   ((null? form) form)
+   ((eq? (car form) 'quote) form)
+   ((eq? (car form) 'let)
+    `(let-word
+         ,(map (lambda (b)
+                 (list (car b) (rewrite-word-lets (cadr b))))
+               (cadr form))
+       ,@(map rewrite-word-lets (cddr form))))
+   ((eq? (car form) 'let*)
+    (rewrite-word-lets (expand-let-stars form)))
+   (else (map rewrite-word-lets form))))
+
+(define (rewrite-word-tests form)
+  (cond
+   ((not (list? form)) form)
+   ((null? form) form)
+   ((eq? (car form) 'quote) form)
+   ((and (eq? (car form) 'if) (symbol? (cadr form)))
+    `(if (w= ,(cadr form) 0)
+         ,(rewrite-word-tests (cadddr form))
+         ,(rewrite-word-tests (caddr form))))
+   (else (map rewrite-word-tests form))))
+
+(define (returnize-sequence forms)
+  (cond
+   ((null? forms) '())
+   ((null? (cdr forms)) (list (returnize-word (car forms))))
+   (else (cons (car forms) (returnize-sequence (cdr forms))))))
+
+(define (returnize-word x)
+  (cond
+   ((and (pair? x) (eq? (car x) 'if))
+    `(if ,(cadr x)
+         ,(returnize-word (caddr x))
+         ,(returnize-word (cadddr x))))
+   ((and (pair? x) (eq? (car x) 'begin))
+    (let loop ((xs (cdr x)) (out '()))
+      (cond ((null? xs) `(begin ,@(reverse out)))
+            ((null? (cdr xs))
+             `(begin ,@(reverse (cons (returnize-word (car xs)) out))))
+            (else (loop (cdr xs) (cons (car xs) out))))))
+   ((and (pair? x) (eq? (car x) 'let-word))
+    `(let-word ,(cadr x) ,@(returnize-sequence (cddr x))))
+   (else `(return-word ,x))))
+
+(define (portable-word-body body)
+  (let loop ((bs body) (out '()))
+    (cond ((null? bs) (reverse out))
+          ((null? (cdr bs))
+           (reverse
+            (cons (returnize-word
+                   (rewrite-word-tests
+                    (expand-form
+                     (rewrite-word-lets
+                      (rewrite-operators (car bs))))))
+                  out)))
+          (else
+           (loop (cdr bs)
+                 (cons (expand-form
+                        (rewrite-word-lets
+                         (rewrite-operators (car bs))))
+                       out))))))
+
 (define (rewrite-static-forms forms)
   ;; `define-abs` is a placement request, not a new evaluation rule.  Rewrite
   ;; it to the normal definition form and remember the name so the allocators
@@ -316,22 +405,37 @@
   (set! static-variables '())
   (set! static-procedures '())
   (set! abs-next ABS-BASE)
-  (let ((rewritten
-         (map
-          (lambda (form)
-            (if (not (and (pair? form)
-                          (memv (car form) '(define-abs define-abs-word))))
-                form
-                (let* ((word? (eq? (car form) 'define-abs-word))
-                       (target (cadr form))
-                       (name (if (pair? target) (car target) target)))
-                  (if (pair? target)
-                      (set! static-procedures (cons name static-procedures))
-                      (set! static-variables
-                            (alist-set! name (if word? 'word 'byte)
-                                        static-variables)))
-                  (cons (if word? 'define-word 'define) (cdr form)))))
-          forms)))
+  (set! portable-word-names
+        (let loop ((fs forms) (out '()))
+          (cond ((null? fs) out)
+                ((portable-word-form? (car fs))
+                 (loop (cdr fs) (cons (cadr (car fs)) out)))
+                (else (loop (cdr fs) out)))))
+  (let* ((rewritten
+          (map
+           (lambda (form)
+             (cond
+              ((portable-word-form? form) '())
+              ((and (eq? (car form) 'define)
+                    (pair? (cadr form))
+                    (memv (car (cadr form)) portable-word-names))
+               (cons 'define-word
+                     (cons (cadr form) (portable-word-body (cddr form)))))
+              ((not (and (pair? form)
+                         (memv (car form) '(define-abs define-abs-word))))
+               form)
+              (else
+               (let* ((word? (eq? (car form) 'define-abs-word))
+                      (target (cadr form))
+                      (name (if (pair? target) (car target) target)))
+                 (if (pair? target)
+                     (set! static-procedures (cons name static-procedures))
+                     (set! static-variables
+                           (alist-set! name (if word? 'word 'byte)
+                                       static-variables)))
+                 (cons (if word? 'define-word 'define) (cdr form))))))
+           forms))
+         (rewritten (filter-list (lambda (f) (not (null? f))) rewritten)))
     (let* ((noquotes (map expand-empty-quotes rewritten))
            (expanded (map expand-let-stars noquotes)))
       (collect-portable-procs expanded)
