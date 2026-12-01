@@ -52,6 +52,9 @@ fi
 if [[ -f "$TARGET.ovl1" ]]; then
   "$ATR" disk1.atr put "$TARGET.ovl1" OVL1.BIN >/dev/null
 fi
+if [[ -f "$TARGET.p0" ]]; then
+  "$ATR" disk1.atr put "$TARGET.p0" P0.BIN >/dev/null
+fi
 python3 - "$DOS25" "$WORK/disk1.atr" <<'PY'
 import sys
 from pathlib import Path

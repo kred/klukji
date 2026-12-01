@@ -325,6 +325,21 @@ match True
 The cond path is hardware-verified in the earlier resident-cond configuration;
 the current digest image exercises cond in the harness.
 
+## Fixed-size page loader
+
+`page-load-fixed.scm` reads exactly 8 KB from `D:P0.BIN` into bank 2 and ignores
+EOF, avoiding the one-byte early-exit loop.  The test checks bank-2 bytes
+`$4000` and `$5FFF`:
+
+```sh
+make -C selfhost test-page-fixed
+# page-fixed: 8 KB copied to bank 2, first/last bytes 5A C7
+```
+
+The loader works in the emulator.  Booting the same target under DOS 2.5 still
+returns zero from the bank-2 readback, so the hardware page-file path remains
+unverified.
+
 ## Two-bank file overlays
 
 `partition2.py` places one cold group in bank 2 and another in bank 1, with

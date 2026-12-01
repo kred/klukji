@@ -1,0 +1,25 @@
+;;; Load 8 KB into bank 2 and report the first and last byte from high RAM.
+(define-abs pf-first 0)
+(define-abs pf-last 0)
+
+(define-word (rd-b2f)
+  (poke 54017 (bor (band (peek 54017) 207) 8))
+  (set! pf-first (mem-read 64 0))
+  (poke 54017 (bor (band (peek 54017) 195) 48))
+  (return-word (wbytes pf-first 0)))
+
+(define-word (rd-b2l)
+  (poke 54017 (bor (band (peek 54017) 207) 8))
+  (set! pf-last (mem-read 95 255))
+  (poke 54017 (bor (band (peek 54017) 195) 48))
+  (return-word (wbytes pf-last 0)))
+
+(call-word load-page-fixed)
+(call-word rd-b2f)
+(call-word rd-b2l)
+(call make-out-name)
+(call open-out)
+(call out-byte (wlow pf-first))
+(call out-byte (wlow pf-last))
+(call close-out)
+(label DONE) (goto DONE)

@@ -330,7 +330,9 @@ loaded from `D:OVERLAY.BIN`; its cond path boots under DOS 2.5 and matches the
 host result.  The recursive diagnostic serializer was replaced by an iterative structural
 digest; the quote digest now matches the host on hardware.  A two-bank overlay
 linker and loader were added; the emulator test passes, while the bank-1
-hardware path still fails before output.  Word
+hardware path still fails before output.  A fixed-size 8 KB bank-2 page loader
+now avoids the DOS EOF one-byte bug in the emulator; its hardware readback is
+still zero.  Word
 equality now emits absolute comparisons and preserves its labels, so pointer
 equality works for the native runtime.  The compiler's `fixup-position-map` named let is
 lowered to a native loop and runs resident and from bank 2.  The full compiler

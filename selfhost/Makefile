@@ -98,6 +98,9 @@ test-native-front: stage1
 test-two-bank: stage1
 	cd ../selfhost && $(PYTHON) test-two-bank.py
 
+test-page-fixed: stage1
+	cd ../selfhost && $(PYTHON) test-page-fixed.py
+
 test-named-let: stage1
 	cd ../selfhost && $(PYTHON) test-named-let.py
 
@@ -149,6 +152,7 @@ clean:
 	rm -f .native-front.out
 	rm -f .two-bank-build.scm .two-bank.xex .two-bank.xex.ovl1
 	rm -f .two-bank.xex.ovl2 .two-bank.out
+	rm -f .page-fixed.bin .page-fixed-build.scm .page-fixed.xex .page-fixed.out
 	rm -f .named-let-native.scm .named-let-build.scm
 	rm -f .named-let.xex .named-let-part.xex
 	rm -f .closures-native.xex

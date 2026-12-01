@@ -118,3 +118,9 @@ selfhost/.two-bank.xex
 selfhost/.two-bank.xex.ovl1
 selfhost/.two-bank.xex.ovl2
 selfhost/.two-bank.out
+selfhost/.page-fixed.bin
+selfhost/.page-fixed-build.scm
+selfhost/.page-fixed.xex
+selfhost/.page-fixed.out
+selfhost/.page-fixed.xex.p0
+selfhost/.page-fixed.xex.p1

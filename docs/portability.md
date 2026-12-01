@@ -286,6 +286,16 @@ by an iterative heap worklist.  The quote digest now matches the host under DOS
 The cond path is hardware-verified in the earlier resident-cond image; the
 current digest image exercises it in the harness.
 
+`selfhost/page-load-fixed.scm` provides a fixed 8 KB bank-2 page loader that
+does not depend on DOS EOF handling:
+
+```sh
+make -C selfhost test-page-fixed
+# page-fixed: 8 KB copied to bank 2, first/last bytes 5A C7
+```
+
+The emulator path works; hardware still reads zero from the loaded page.
+
 `selfhost/partition2.py` adds a second cold group in bank 1 with bank-aware
 resident stubs.  A two-bank call test returns `0B 16` in the emulator:
 
