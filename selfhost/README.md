@@ -307,7 +307,8 @@ make -C selfhost test-native-front
 ```
 
 The resident image ends at `$AB70`, below the `$B800` compiler state, and the
-overlay is 5,128 bytes at `$4000`.  The cond path was also booted under DOS 2.5
+overlay is 5,128 bytes at `$4000`.  The overlay stub area now scales to eight
+cold procedures instead of four.  The cond path was also booted under DOS 2.5
 on Atari800 and its 263-byte output matched the host `expand-cond` result.  The
 quote path passes in the Python harness; its hardware run still corrupts a
 nested serializer node, so the overlay call path is not yet fully hardware

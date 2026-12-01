@@ -235,8 +235,8 @@ def main():
         if length == 0:
             raise SystemExit("missing length for " + name)
         selected.append((key, body, body + length, length))
-    if len(selected) > 4:
-        raise SystemExit("at most four overlay procedures fit the stub area")
+    if len(selected) > 8:
+        raise SystemExit("at most eight overlay procedures fit the stub area")
     # Assign contiguous overlay addresses.
     overlay = bytearray()
     placement = {}
@@ -293,11 +293,12 @@ def main():
     # Keep the runtime above $8000: DOS owns low memory, and bank 2 hides
     # $4000-$7FFF while an overlay is executing.
     runtime_base = max(code_end, 0x8000)
-    RUNTIME_SIZE = 200
+    stub_area = 16 * max(4, len(selected))
+    RUNTIME_SIZE = stub_area + 160
     stub_base = runtime_base
-    generic = runtime_base + 64
-    rc = runtime_base + 96
-    loader = runtime_base + 128
+    generic = runtime_base + stub_area
+    rc = generic + 32
+    loader = rc + 32
     for i, (key, body, end, length) in enumerate(selected):
         stub = stub_base + 16 * i
         for pos, target in relocs:
