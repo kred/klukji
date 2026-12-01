@@ -535,6 +535,17 @@ This exercises the main compiler backend rather than `bcomp`.  The host source
 spelling (named `let` and implicit calls) still needs a portable front end
 before the unmodified `compiler.scm` source can take this path.
 
+The adjacent `label-position-map` is also compiled by the main compiler,
+including native `alist-set!`/`alist-ref-default`:
+
+```sh
+make -C selfhost test-label-position-hw
+# label-position-hw: main compiler output 03/01/02
+```
+
+Labels `((1 . 10) (2 . 20) (3 . 10))` group to offset 10 `(3 1)` and offset
+20 `(2)`.  The same XEX ran under DOS 2.5 and wrote `03 01 02`.
+
 ## Closure values and dynamic funcall
 
 `closure-runtime.scm` provides native closure objects (code id plus capture

@@ -114,6 +114,10 @@ test-fixup-position-hw:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-fixup-position-hw.py
 
+test-label-position-hw:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-label-position-hw.py
+
 test-two-bank: stage1
 	cd ../selfhost && $(PYTHON) test-two-bank.py
 
