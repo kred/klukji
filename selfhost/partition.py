@@ -235,8 +235,8 @@ def main():
         if length == 0:
             raise SystemExit("missing length for " + name)
         selected.append((key, body, body + length, length))
-    if len(selected) > 16:
-        raise SystemExit("at most sixteen overlay procedures fit the stub area")
+    if len(selected) > 24:
+        raise SystemExit("at most twenty-four overlay procedures fit the stub area")
     # Assign contiguous overlay addresses.
     overlay = bytearray()
     placement = {}
