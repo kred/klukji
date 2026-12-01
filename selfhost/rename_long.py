@@ -11,6 +11,7 @@ import re, sys
 MAP = {
  'collect-proc':'c-colp','collect-var':'c-colv',
  'compile-var':'c-var','compile-word-var':'c-wvar','compile-word':'c-word',
+ 'compile-word-stmt':'c-wstmt','word-test':'w-test','word-list1':'w-lst1','next-word':'nxt-w',
  'compile-expr':'c-expr','compile-stmt':'c-stmt','compile-proc':'c-proc',
  'compile-defs':'c-defs','compile-pass':'c-pass',
  'emit-save':'e-save','emit-save-rt':'e-srt','emit-restore':'e-rest',

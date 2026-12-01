@@ -435,6 +435,34 @@ with this front end ends at `$C128`, over the `$B800` frame area.  The front
 end must move into a bank-2 overlay before it can join the self-hosting core.
 The committed `bcomp.scm` still self-hosts at the verified hashes.
 
+### Bank-2 front-end overlay
+
+`bcomp-overlay.scm` adds a startup loader for `D:OVERLAY.BIN`.  The
+`test-word-scheme-overlay.py` test builds a stage0 compiler with
+`KLUKJI_ABS_BASE=$A000`, self-compiles it, and uses `partition.py` to move the
+word-Scheme helpers and the expression/statement cores into bank 2:
+
+```sh
+make -C selfhost test-word-scheme-overlay
+# word-scheme-overlay: code ends $A66A, overlay 8377 bytes
+# word-scheme-overlay: alist-set! 11/20/30/1 from bank 2
+```
+
+The resident image now ends at `$A66A`, below the `$B800` frame area.  The
+front end occupies 8,377 bytes at `$4000` and is loaded before `collect`.
+Under DOS 2.5 the partitioned compiler produced an 8,946-byte XEX
+(`b72994af485f34571094e7a4cbedead70462eeef`), byte-identical to the emulator
+build.  That XEX ran on the 130XE and wrote:
+
+```text
+0B 14 1E 01
+```
+
+The partition is still an offline post-process: the compiler emits an
+unpartitioned image when it compiles itself.  The remaining step is a
+compiler that emits its own overlay/stub layout, so the partitioned
+stage2/stage3 files can be byte-identical.
+
 ## Closure values and dynamic funcall
 
 `closure-runtime.scm` provides native closure objects (code id plus capture

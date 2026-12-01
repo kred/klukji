@@ -101,6 +101,9 @@ test-full-front: stage1
 test-word-scheme:
 	cd ../selfhost && $(PYTHON) test-word-scheme.py
 
+test-word-scheme-overlay:
+	cd ../selfhost && $(PYTHON) test-word-scheme-overlay.py
+
 test-two-bank: stage1
 	cd ../selfhost && $(PYTHON) test-two-bank.py
 

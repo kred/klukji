@@ -80,7 +80,9 @@
 ;; frames live here instead of the scarce zero page.  The area sits above the
 ;; screen and display list and below the banked window, so a 130XE program can
 ;; use it without PMG or bank switching.
-(define ABS-BASE #x9500)
+(define ABS-BASE
+  (let ((value (get-environment-variable "KLUKJI_ABS_BASE")))
+    (if value (string->number value) #x9500)))
 (define ABS-LIMIT #xC000)
 (define abs-next ABS-BASE)
 
