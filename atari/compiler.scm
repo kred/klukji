@@ -184,7 +184,7 @@
   (if (empty-list-quote? x) 0 x))
 
 (define (named-let-form? x)
-  (and (pair? x) (eq? (car x) 'let)
+  (and (list? x) (pair? x) (eq? (car x) 'let)
        (pair? (cdr x)) (symbol? (cadr x))
        (pair? (cddr x)) (list? (caddr x))))
 
@@ -211,6 +211,11 @@
     `(if ,(cadr x)
          (return-word ,(caddr x))
          ,(rewrite-named-tail (cadddr x) name vars label)))
+   ((and (pair? x) (eq? (car x) 'let-word))
+    `(let-word ,(cadr x)
+       ,@(rewrite-tail-sequence (cddr x) name vars label)))
+   ((and (pair? x) (eq? (car x) 'begin))
+    `(begin ,@(rewrite-tail-sequence (cdr x) name vars label)))
    (else `(return-word ,x))))
 
 (define (expand-named-let form)
@@ -224,6 +229,72 @@
     `(let-word ,(map list vars inits)
        (label ,label)
        ,(rewrite-named-tail (car body) name vars label))))
+
+(define portable-word-procs '())
+(define portable-byte-procs '())
+
+(define (expand-empty-quotes form)
+  (cond
+   ((not (list? form)) form)
+   ((null? form) form)
+   ((eq? (car form) 'quote)
+    (if (null? (cadr form)) 0 form))
+   (else (map expand-empty-quotes form))))
+
+(define (expand-let-stars form)
+  (cond
+   ((not (list? form)) form)
+   ((null? form) form)
+   ((eq? (car form) 'quote) form)
+   ((eq? (car form) 'let*)
+    (let ((bindings (cadr form))
+          (body (map expand-let-stars (cddr form))))
+      (if (null? bindings)
+          `(begin ,@body)
+          (let ((b (car bindings)))
+            `(let-word (,(list (car b) (expand-let-stars (cadr b))))
+               ,(expand-let-stars `(let* ,(cdr bindings) ,@body)))))))
+   ((and (memv (car form) '(define define-word))
+         (pair? (cadr form)))
+    `(,(car form) ,(cadr form) ,@(map expand-let-stars (cddr form))))
+   (else (map expand-let-stars form))))
+
+(define (collect-portable-procs forms)
+  (set! portable-word-procs '())
+  (set! portable-byte-procs '())
+  (for-each
+   (lambda (f)
+     (when (and (pair? f) (memv (car f) '(define define-word))
+                (pair? (cadr f)))
+       (if (eq? (car f) 'define-word)
+           (set! portable-word-procs
+                 (cons (car (cadr f)) portable-word-procs))
+           (set! portable-byte-procs
+                 (cons (car (cadr f)) portable-byte-procs)))))
+   forms))
+
+(define (rewrite-calls form)
+  (cond
+   ((not (list? form)) form)
+   ((null? form) form)
+   ((eq? (car form) 'quote) form)
+   ((and (memv (car form) '(define define-word))
+         (pair? (cadr form)))
+    `(,(car form) ,(cadr form) ,@(map rewrite-calls (cddr form))))
+   ((and (symbol? (car form)) (memv (car form) portable-word-procs))
+    `(call-word ,(car form) ,@(map rewrite-calls (cdr form))))
+   ((and (symbol? (car form)) (memv (car form) portable-byte-procs))
+    `(call ,(car form) ,@(map rewrite-calls (cdr form))))
+   (else (map rewrite-calls form))))
+
+(define (rewrite-tail-sequence forms name vars label)
+  (cond
+   ((null? forms) '())
+   ((null? (cdr forms))
+    (list (rewrite-named-tail (car forms) name vars label)))
+   (else
+    (cons (car forms)
+          (rewrite-tail-sequence (cdr forms) name vars label)))))
 
 (define (rewrite-named-lets forms)
   (map
@@ -261,7 +332,10 @@
                                         static-variables)))
                   (cons (if word? 'define-word 'define) (cdr form)))))
           forms)))
-    (rewrite-named-lets rewritten)))
+    (let* ((noquotes (map expand-empty-quotes rewritten))
+           (expanded (map expand-let-stars noquotes)))
+      (collect-portable-procs expanded)
+      (rewrite-calls (rewrite-named-lets expanded)))))
 
 (define (check-byte! value context)
   (unless (and (platform-exact-int? value) (>= value 0) (<= value 255))

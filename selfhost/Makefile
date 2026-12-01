@@ -118,6 +118,10 @@ test-fixup-portable:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-fixup-portable.py
 
+test-label-portable:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-label-portable.py
+
 test-label-position-hw:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-label-position-hw.py

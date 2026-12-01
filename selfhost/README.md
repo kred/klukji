@@ -559,6 +559,19 @@ becomes a `let-word` with a loop label; tail loop calls become temporary word
 bindings, `set-word!` updates, and `goto`.  This is the first unmodified
 compiler pass body accepted by the main compiler backend.
 
+The front end now also expands `let*` into nested word lets, removes `'()` in
+target forms, and rewrites implicit calls to known `define-word` procedures.
+The unmodified `label-position-map` body therefore compiles directly:
+
+```sh
+make -C selfhost test-label-portable
+# label-portable: unmodified let* 03/01/02
+```
+
+The same XEX wrote `03 01 02` under DOS 2.5 on the 130XE.  `label-position-map`
+uses `let*`, named `let`, alist helpers, and word calls; the two native alist
+helpers are explicit-dialect, but the pass body itself is unchanged.
+
 The three fixup resolvers are also compiled by the main compiler:
 
 ```sh
