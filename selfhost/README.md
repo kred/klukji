@@ -400,6 +400,41 @@ write after a DOS read is dropped; without the dummy write, overlay byte
 `$4000` (the entry opcode) became zero, the CPU executed a BRK, and `ec-init`
 resumed at `$4002` with a corrupted first string argument.
 
+## Real `compiler.scm` passes through the Scheme front end
+
+`bcomp-scheme.scm` is a prototype extension of the self-hosting core with a
+small word-Scheme mode.  A `(word-scheme NAME)` declaration marks the next
+procedure; inside it, plain `let`, `if`, `cond`, and implicit procedure calls
+use word values instead of the explicit `let-word`/`call-word` spelling.  The
+algorithm text is the unchanged source from `../atari/compiler.scm`.
+
+```sh
+make -C selfhost test-word-scheme
+# word-scheme: alist-ref-default 99/42
+# word-scheme: alist-set! 11/20/30/1
+# word-scheme: real compiler.scm passes compiled unmodified
+```
+
+The test extracts `alist-ref-default` and `alist-set!` directly from
+`compiler.scm` and compiles them with `bcomp-scheme.xex`.  `alist-set!`
+exercises `cond`, one-argument `list`, recursive calls, and the update and
+append paths.  The resulting XEX was booted under DOS 2.5 on the 130XE and
+wrote:
+
+```text
+0B 14 1E 01     ; updated 11, preserved 20, appended 30, first key 1
+```
+
+`assoc`, `null?`, `eq?`, `caar`, and the one-argument list constructor are
+native helpers in the test prelude.  `list` with one argument currently maps
+to `mk-lis1`; general `list`, general word `let` bindings, and type inference
+remain to be added.
+
+The prototype is not merged into `bcomp.scm`: the self-compiled stage2 image
+with this front end ends at `$C128`, over the `$B800` frame area.  The front
+end must move into a bank-2 overlay before it can join the self-hosting core.
+The committed `bcomp.scm` still self-hosts at the verified hashes.
+
 ## Closure values and dynamic funcall
 
 `closure-runtime.scm` provides native closure objects (code id plus capture

@@ -98,6 +98,9 @@ test-native-front: stage1
 test-full-front: stage1
 	cd ../selfhost && $(PYTHON) test-full-front.py
 
+test-word-scheme:
+	cd ../selfhost && $(PYTHON) test-word-scheme.py
+
 test-two-bank: stage1
 	cd ../selfhost && $(PYTHON) test-two-bank.py
 
