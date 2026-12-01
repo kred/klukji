@@ -512,6 +512,29 @@ The subset is still limited to the extracted list passes.  General `list`,
 `let*`, named `let`, strings, vectors, and the main compiler source remain the
 next layer.
 
+## Main-compiler `fixup-position-map` on hardware
+
+`fixup-position-hw.scm` is the explicit-dialect form of
+`atari/compiler.scm`'s `fixup-position-map`.  The **main compiler**
+(`atari/compiler.scm`) compiles it with word `let`, list operations,
+`label`/`goto`, and the DOS output port:
+
+```sh
+make -C selfhost test-fixup-position-hw
+# fixup-position-hw: main compiler output 02/14/01/0A
+```
+
+The pass maps `((1 . 10) (2 . 20))` to `((20 . 2) (10 . 1))`.  The same XEX
+was booted under DOS 2.5 on the 130XE and wrote:
+
+```text
+02 14 01 0A
+```
+
+This exercises the main compiler backend rather than `bcomp`.  The host source
+spelling (named `let` and implicit calls) still needs a portable front end
+before the unmodified `compiler.scm` source can take this path.
+
 ## Closure values and dynamic funcall
 
 `closure-runtime.scm` provides native closure objects (code id plus capture

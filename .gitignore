@@ -131,3 +131,4 @@ selfhost/.word-scheme-overlay-*
 selfhost/.cond-overlay-*
 selfhost/.word-overlay-*
 selfhost/.wo-*
+selfhost/.fixup-position-hw*

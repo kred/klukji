@@ -110,6 +110,10 @@ test-cond-overlay:
 test-word-overlay-selfhost:
 	cd ../selfhost && $(PYTHON) test-word-overlay-selfhost.py
 
+test-fixup-position-hw:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-fixup-position-hw.py
+
 test-two-bank: stage1
 	cd ../selfhost && $(PYTHON) test-two-bank.py
 
