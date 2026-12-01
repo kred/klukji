@@ -489,9 +489,28 @@ byte-identical to stage2:
 06580f241b65f4ed2930e1efe040c8b1b623a45f  stage3 (hardware)
 ```
 
-The overlay currently carries only `stmt-cond`.  The next step is to place the
-word-Scheme helpers at fixed overlay entries, then extend the subset and
-compile the main `atari/compiler.scm` passes.
+#### Combined word-Scheme overlay
+
+`test-word-overlay-selfhost.py` places `stmt-cond`, `compile-word-stmt`,
+`word-list1`, and the word `cond`/`let`/`if`/`set!` helpers into one fixed
+overlay and patches the resident trampolines to the resulting entries:
+
+```sh
+make -C selfhost test-word-overlay-selfhost
+# word-overlay: stage2 == stage3, sha1 4cbdc19de7a0383452766c40ccdc5446c44185ee
+# word-overlay: overlay 3575 bytes; cond $4000, word-stmt $41CA, list $43B2
+# word-overlay: alist-set! 11/20/30/1
+```
+
+The self-hosted stage2 compiled the real `alist-set!` source from
+`atari/compiler.scm` to the same XEX as the emulator
+(`b72994af485f34571094e7a4cbedead70462eeef`) on the 130XE, and that XEX wrote
+`0B 14 1E 01`.  Stage2 and stage3 are byte-identical with the combined overlay
+on hardware as well.
+
+The subset is still limited to the extracted list passes.  General `list`,
+`let*`, named `let`, strings, vectors, and the main compiler source remain the
+next layer.
 
 ## Closure values and dynamic funcall
 

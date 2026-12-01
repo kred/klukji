@@ -107,6 +107,9 @@ test-word-scheme-overlay:
 test-cond-overlay:
 	cd ../selfhost && $(PYTHON) test-cond-overlay.py
 
+test-word-overlay-selfhost:
+	cd ../selfhost && $(PYTHON) test-word-overlay-selfhost.py
+
 test-two-bank: stage1
 	cd ../selfhost && $(PYTHON) test-two-bank.py
 
