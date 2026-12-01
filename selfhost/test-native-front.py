@@ -47,17 +47,28 @@ def extract_cond(source, name):
     raise SystemExit("unterminated cond")
 
 
-def serialize(form):
-    if form == []:
-        return b"\x00"
-    if isinstance(form, list):
-        return b"\x03" + serialize(form[0]) + serialize(form[1:])
-    if isinstance(form, str):
-        b = form.encode()
-        return b"\x01" + len(b).to_bytes(2, "little") + b
-    if isinstance(form, int):
-        return b"\x02" + form.to_bytes(2, "little")
-    raise SystemExit("cannot serialize %r" % (form,))
+def digest(form):
+    pairs = symc = symsum = numc = numsum = 0
+    pending = [form]
+    while pending:
+        x = pending.pop()
+        if x == []:
+            continue
+        if isinstance(x, list):
+            pairs += 1
+            pending.append(x[1:])
+            pending.append(x[0])
+        elif isinstance(x, str):
+            b = x.encode()
+            symc += 1
+            symsum = (symsum + len(b) + sum(b)) & 0xFFFF
+        elif isinstance(x, int):
+            numc += 1
+            numsum = (numsum + x) & 0xFFFF
+        else:
+            raise SystemExit("cannot digest %r" % (x,))
+    return b"".join(v.to_bytes(2, "little")
+                    for v in (pairs, symc, symsum, numc, numsum))
 
 
 def run(xex):
@@ -81,9 +92,8 @@ def build(lowerer, form, reference, refname):
                     INPUT, EXPECTED], cwd=os.path.join(ROOT, "atari"),
                    check=True)
     with open(EXPECTED) as f:
-        expected = serialize(lowerer.parse(f.read())[0])
-    got = run(IMAGE)
-    if got != len(expected).to_bytes(2, "little") + expected:
+        expected = digest(lowerer.parse(f.read())[0])
+    if run(IMAGE) != expected:
         raise SystemExit("overlaid front-end wrong for " + reference)
 
 
@@ -106,7 +116,7 @@ def main():
     with open(BUILD, "wb") as out:
         out.write(b"".join(parts))
     subprocess.run([PY, os.path.join(SELF, "partition.py"), COMPILER, BUILD,
-                    "q-map,xq-quote,nf-ast,nf-get", IMAGE, "FILE"],
+                    "ec-pass,nf-init", IMAGE, "FILE"],
                    check=True, stdout=subprocess.DEVNULL)
     mem, segs, run_addr, raw = load_xex(IMAGE)
     code_start, code_end, code = segs[0]

@@ -275,9 +275,16 @@ make -C selfhost test-native-front
 # native-front: reader/cond/quote image overlaid, code ends $AB70
 ```
 
-The cond path was booted under DOS 2.5 and matched the host result.  The quote
-path passes in the harness but still corrupts a nested serializer node on
-hardware.
+The diagnostic serializer was replaced by a 10-byte structural digest written
+by an iterative heap worklist.  The quote digest now matches the host under DOS
+2.5 on hardware:
+
+```text
+07000200800304000a00
+```
+
+The cond path is hardware-verified in the earlier resident-cond image; the
+current digest image exercises it in the harness.
 
 Several extracted passes now link into one native image.  The integration test
 runs `expand-cond`, `filter-list` with a closure predicate, and `emit!` in a

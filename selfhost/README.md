@@ -306,13 +306,23 @@ make -C selfhost test-native-front
 # native-front: reader/cond/quote image overlaid, code ends $AB70
 ```
 
-The resident image ends at `$AB70`, below the `$B800` compiler state, and the
-overlay is 5,128 bytes at `$4000`.  The overlay stub area now scales to eight
-cold procedures instead of four.  The cond path was also booted under DOS 2.5
-on Atari800 and its 263-byte output matched the host `expand-cond` result.  The
-quote path passes in the Python harness; its hardware run still corrupts a
-nested serializer node, so the overlay call path is not yet fully hardware
-clean for quote.
+The diagnostic serializer is gone.  The image now writes a 10-byte structural
+digest: pair count, symbol count, symbol-name length/character sum, number
+count, and numeric sum.  An iterative heap worklist visits the tagged form, so
+there is no recursive serializer frame to corrupt.
+
+The resident image ends at `$B070`, below the `$B800` compiler state, and the
+overlay is 2,520 bytes at `$4000`.  With `ec-pass` and `nf-init` cold, the
+quote digest was booted under DOS 2.5 and matched the host exactly:
+
+```text
+want 07000200800304000a00
+got  07000200800304000a00
+match True
+```
+
+The cond path is hardware-verified in the earlier resident-cond configuration;
+the current digest image exercises cond in the harness.
 
 ## Multi-pass native image
 

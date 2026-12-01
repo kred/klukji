@@ -327,7 +327,8 @@ mutable capture boxes, and a generated dynamic `funcall1` now run the real
 containing `expand-cond`, `filter-list`, and `emit!` runs resident and from
 bank 2.  The larger reader/DOS front end now uses a file-backed bank-2 overlay
 loaded from `D:OVERLAY.BIN`; its cond path boots under DOS 2.5 and matches the
-host result.  The quote path still has a hardware-only serializer corruption.  Word
+host result.  The recursive diagnostic serializer was replaced by an iterative structural
+digest; the quote digest now matches the host on hardware.  Word
 equality now emits absolute comparisons and preserves its labels, so pointer
 equality works for the native runtime.  The compiler's `fixup-position-map` named let is
 lowered to a native loop and runs resident and from bank 2.  The full compiler
