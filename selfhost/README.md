@@ -463,6 +463,36 @@ unpartitioned image when it compiles itself.  The remaining step is a
 compiler that emits its own overlay/stub layout, so the partitioned
 stage2/stage3 files can be byte-identical.
 
+### Fixed `$4000` overlay and stage2/stage3 identity
+
+`bcomp-tramp.scm` replaces the resident `stmt-cond` body with a `$4000`
+trampoline.  `test-cond-overlay.py` builds a full stage0, self-compiles stage2,
+links the real `stmt-cond` body at `$4000`, and routes its resident calls
+through a fixed `$B770` bank-restoring trampoline:
+
+```sh
+make -C selfhost test-cond-overlay
+# cond-overlay: stage2 == stage3, 38815 bytes, overlay 590 bytes
+# cond-overlay: sha1 06580f241b65f4ed2930e1efe040c8b1b623a45f
+```
+
+The resident compiler ends at `$B76C`; the 32-byte rc trampoline sits at
+`$B770`, below the `$B7A7` compiler globals.  The overlay is loaded from
+`D:OVERLAY.BIN` before `collect`.
+
+Stage2 was booted under DOS 2.5 with `bcomp-tramp`'s own minified source.
+It wrote a stage3 XEX; after the same fixed rc segment is appended, stage3 is
+byte-identical to stage2:
+
+```text
+06580f241b65f4ed2930e1efe040c8b1b623a45f  stage2
+06580f241b65f4ed2930e1efe040c8b1b623a45f  stage3 (hardware)
+```
+
+The overlay currently carries only `stmt-cond`.  The next step is to place the
+word-Scheme helpers at fixed overlay entries, then extend the subset and
+compile the main `atari/compiler.scm` passes.
+
 ## Closure values and dynamic funcall
 
 `closure-runtime.scm` provides native closure objects (code id plus capture
