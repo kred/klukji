@@ -546,6 +546,17 @@ make -C selfhost test-label-position-hw
 Labels `((1 . 10) (2 . 20) (3 . 10))` group to offset 10 `(3 1)` and offset
 20 `(2)`.  The same XEX ran under DOS 2.5 and wrote `03 01 02`.
 
+The three fixup resolvers are also compiled by the main compiler:
+
+```sh
+make -C selfhost test-fixup-resolvers-hw
+# fixup-resolvers-hw: main compiler output 09/0a/20/14/20/0e/0a/14/20/20/00/00/00
+```
+
+The relative fixups resolve to 9/14, the absolute fixups to `$200A`/`$2014`
+low and high bytes, and the byte fixups to `$0A/$14/$20/$20`; `err` is zero.
+The same 13 bytes were written under DOS 2.5 on the 130XE.
+
 ## Closure values and dynamic funcall
 
 `closure-runtime.scm` provides native closure objects (code id plus capture

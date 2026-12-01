@@ -133,3 +133,4 @@ selfhost/.word-overlay-*
 selfhost/.wo-*
 selfhost/.fixup-position-hw*
 selfhost/.label-position-hw*
+selfhost/.fixup-resolvers-hw*
