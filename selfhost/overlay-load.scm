@@ -18,7 +18,7 @@
   (set-word! ov-off 0)
   (set-word! in-eof 0)
   (label OV-LOOP)
-  (if (< (whigh ov-off) 32)
+  (if (< (whigh ov-off) 64)
       (begin
         (set-word! ov-ch (call-word get-ch))
         (if (neq? (wlow in-eof) 0) (goto OV-DONE))

@@ -312,7 +312,8 @@ count, and numeric sum.  An iterative heap worklist visits the tagged form, so
 there is no recursive serializer frame to corrupt.
 
 The resident image ends at `$B070`, below the `$B800` compiler state, and the
-overlay is 2,520 bytes at `$4000`.  With `ec-pass` and `nf-init` cold, the
+overlay is 2,520 bytes at `$4000`.  Bank-2 overlays now carry up to sixteen
+procedures and up to the full 16 KB window.  With `ec-pass` and `nf-init` cold, the
 quote digest was booted under DOS 2.5 and matched the host exactly:
 
 ```text
