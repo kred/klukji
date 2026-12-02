@@ -158,6 +158,9 @@ test-map-pass:
 test-map-general-pass:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-map-general-pass.py
+test-filter-list-pass:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-filter-list-pass.py
 test-sym-inject-pass:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-sym-inject-pass.py

@@ -757,6 +757,16 @@ make -C selfhost test-map-general-pass
 
 The 130XE wrote `01 03 0B 16 21`.
 
+`filter-list` is lowered for lambda and named predicates, with byte
+predicates receiving the low byte and word predicates called directly:
+
+```sh
+make -C selfhost test-filter-list-pass
+# filter-list: lambda and named predicate both 1/2
+```
+
+The 130XE wrote `01 02 01 01 02 01`.
+
 Global word inference turns `define` variables with word initializers or
 word assignments into `define-word`, and rewrites their `set!` calls to
 `set-word!`.  Mixed byte/word expression contexts now coerce by low-byte or
