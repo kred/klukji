@@ -684,6 +684,22 @@ make -C selfhost test-decode-pass
 The 130XE wrote `03 05 34 12 03`: three decoded instructions, LDA immediate
 argument 5, the JMP word `$1234`, and three offset-index entries.
 
+The full un-stripped decode build keeps real symbol interning and compiles
+the fail-message expressions.  It is 27,617 bytes and ends at `$8BDE`, so the
+test uses a compiler-only layout: code may use the screen region, and the heap
+sits at `$8C00-$9500`:
+
+```sh
+make -C selfhost test-decode-full-pass
+# decode-full-pass: symbols, messages, 3 insns, offsets 5/2, 3/1
+```
+
+The 130XE wrote `03 01 05 01 34 12 01 03 05 02 01`: the LDA/JMP/RTS opcode
+checks, `LDA #5`, the JMP word `$1234`, the first reversed offset entry
+`(5 . 2)`, and an empty label index.  `fail` still halts rather than printing,
+and `number->string` is a stub, but the interning and message-construction
+paths are compiled rather than stripped.
+
 The three fixup resolvers are also compiled by the main compiler:
 
 ```sh

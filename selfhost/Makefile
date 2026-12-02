@@ -140,6 +140,9 @@ test-entry-map-pass:
 test-decode-pass:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-decode-pass.py
+test-decode-full-pass:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-decode-full-pass.py
 
 test-label-position-hw:
 	cd ../atari && $(MAKE) build-game
