@@ -144,3 +144,4 @@ selfhost/.build-label-portable*
 selfhost/.compute-offsets-portable*
 selfhost/.signed-compare-portable*
 selfhost/.entry-map-portable*
+selfhost/.decode-stripped-portable*

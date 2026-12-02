@@ -665,6 +665,25 @@ unconsumed offset.  The 130XE wrote:
 00 00 01 00 01 01 01 00
 ```
 
+Non-recursive local `define` procedures are now inlined into their enclosing
+scope, so calls such as `consume!` can mutate captured word variables without
+closure boxes.  Word-valued `let-word` expressions are also supported.  This is
+enough for the unmodified `decode-instructions` body.
+
+The decode image is size-stripped: `fail` messages are replaced by a halt, and
+the test uses integer opcode identities rather than the interned symbol table.
+The full diagnostic build is 27.6 KB and needs banking; the stripped image is
+21,995 bytes, ending at `$75EB`.  The test places the heap at `$7600` with
+`KLUKJI_HEAP_BASE`, below the screen at `$8000`:
+
+```sh
+make -C selfhost test-decode-pass
+# decode-pass: 3 insns, LDA arg 5, JMP $1234, 3 offsets
+```
+
+The 130XE wrote `03 05 34 12 03`: three decoded instructions, LDA immediate
+argument 5, the JMP word `$1234`, and three offset-index entries.
+
 The three fixup resolvers are also compiled by the main compiler:
 
 ```sh
