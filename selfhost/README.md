@@ -700,6 +700,33 @@ checks, `LDA #5`, the JMP word `$1234`, the first reversed offset entry
 and `number->string` is a stub, but the interning and message-construction
 paths are compiled rather than stripped.
 
+Target `case` now expands to `cond`/`eq?`, and chained comparisons such as
+`(<= 1 2 3)` are expanded left-to-right:
+
+```sh
+make -C selfhost test-case-compare-pass
+# case-compare: case 20/30, chains true/false, eq? true
+```
+
+The 130XE wrote `14 1E 01 00 01 01 01 01`.
+
+## Full compiler attempt
+
+Compiling `atari/compiler.scm` itself as a target program was attempted with
+the empty library:
+
+```sh
+cd atari
+./build-game ../.opencode/tmp/empty-lib.scm compiler.scm OUT.xex
+# 219 validation errors, build failed
+```
+
+The grouped failure list is in `full-compiler-gaps.txt`.  The largest blockers
+are host-only `quasiquote`/`map`/`for-each`, word `car`/`cdr` accessor
+variants, `call-word` in byte contexts, host environment/eval calls, and
+zero-page exhaustion from let arenas.  The source also needs a banked layout:
+even a successful image would be far larger than the resident code window.
+
 The three fixup resolvers are also compiled by the main compiler:
 
 ```sh

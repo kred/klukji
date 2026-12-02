@@ -1,0 +1,43 @@
+# Full compiler attempt: atari/compiler.scm as target
+# command: cd atari && ./build-game ../.opencode/tmp/empty-lib.scm compiler.scm OUT.xex
+# result: 219 validation errors, build failed
+
+  37 top level
+  26 zero page exhausted by let arenas
+  21 unknown expression operator: call-word
+  19 unknown statement operator: quasiquote
+  18 unknown word expression operator: cadr
+  17 unknown expression operator: car
+   8 unknown word expression operator: map
+   7 unknown expression operator: list?
+   6 unknown word expression operator: eq?
+   6 unknown statement operator: map
+   6 unknown statement operator: cons
+   4 unknown word expression operator: memv
+   4 unknown word expression operator: cdddr
+   4 procedure body
+   3 unknown statement operator: string->number
+   3 unknown expression operator: get-environment-variable
+   2 unknown word expression operator: let
+   2 unknown word expression operator: cddr
+   2 unknown word expression operator: call
+   2 unknown word expression operator: caddr
+   2 unknown statement operator: memv
+   2 unknown expression operator: memv
+   2 unknown expression operator: map
+   1 zero page exhausted by top-level let arena
+   1 unknown statement operator: string->symbol
+   1 unknown statement operator: number->string
+   1 unknown statement operator: list?
+   1 unknown statement operator: for-each
+   1 unknown statement operator: cdr
+   1 unknown expression operator: platform-flonum?
+   1 unknown expression operator: length
+   1 unknown expression operator: integer?
+   1 unknown expression operator: cons
+   1 unknown expression operator: cadr
+   1 unknown expression operator: caar
+   1 unknown expression operator: assoc
+   1 too many procedures for first-class function IDs
+   1 malformed source form rejected by validator
+   1 let

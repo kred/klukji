@@ -192,6 +192,10 @@
   (and (pair? x) (eq? (car x) 'quote)
        (pair? (cdr x)) (null? (cadr x))))
 
+(define (quoted-syntax-form? form)
+  (and (pair? form)
+       (memv (car form) '(quote quasiquote case letrec))))
+
 (define (strip-empty-quote x)
   (if (empty-list-quote? x) 0 x))
 
@@ -251,16 +255,19 @@
   (cond
    ((not (list? form)) form)
    ((null? form) form)
+   ((eq? (car form) 'quasiquote) form)
    ((eq? (car form) 'quote)
-    (if (null? (cadr form)) 0 form))
+    (if (and (pair? (cdr form)) (null? (cadr form)))
+        0
+        form))
    (else (map expand-empty-quotes form))))
 
 (define (expand-let-stars form)
   (cond
    ((not (list? form)) form)
    ((null? form) form)
-   ((eq? (car form) 'quote) form)
-   ((eq? (car form) 'let*)
+   ((quoted-syntax-form? form) form)
+   ((and (eq? (car form) 'let*) (pair? (cdr form)))
     (let ((bindings (cadr form))
           (body (map expand-let-stars (cddr form))))
       (if (null? bindings)
@@ -269,6 +276,7 @@
             `(let-word (,(list (car b) (expand-let-stars (cadr b))))
                ,(expand-let-stars `(let* ,(cdr bindings) ,@body)))))))
    ((and (memv (car form) '(define define-word))
+         (pair? (cdr form))
          (pair? (cadr form)))
     `(,(car form) ,(cadr form) ,@(map expand-let-stars (cddr form))))
    (else (map expand-let-stars form))))
@@ -291,7 +299,7 @@
   (cond
    ((not (list? form)) form)
    ((null? form) form)
-   ((eq? (car form) 'quote) form)
+   ((quoted-syntax-form? form) form)
    ((eq? (car form) 'define-macro) form)
    ((and (memv (car form) '(define define-word))
          (pair? (cadr form)))
@@ -332,7 +340,7 @@
   (cond
    ((not (list? form)) form)
    ((null? form) form)
-   ((eq? (car form) 'quote) form)
+   ((quoted-syntax-form? form) form)
    ((and (eq? (car form) 'let) (symbol? (cadr form)))
     ;; Named let: leave the loop name and binding list for
     ;; rewrite-named-lets, but lower the initializers and body.
@@ -355,7 +363,7 @@
   (cond
    ((not (list? form)) form)
    ((null? form) form)
-   ((eq? (car form) 'quote) form)
+   ((quoted-syntax-form? form) form)
    ((and (eq? (car form) 'if) (symbol? (cadr form)))
     (if (pair? (cdddr form))
         `(if (w= ,(cadr form) 0)
@@ -374,6 +382,12 @@
    (string-append "portable-" prefix "-"
                   (number->string portable-expansion-counter))))
 
+(define (word-comparison-chain op args)
+  (if (<= (length args) 2)
+      (cons op args)
+      `(and ,(list op (car args) (cadr args))
+            ,(word-comparison-chain op (cdr args)))))
+
 (define (rewrite-word-operators form)
   (cond
    ((eq? form #f) 0)
@@ -381,9 +395,10 @@
    ((and (platform-exact-int? form) (< form 0)) (+ form 65536))
    ((not (list? form)) form)
    ((null? form) form)
-   ((eq? (car form) 'quote) form)
+   ((quoted-syntax-form? form) form)
    ((eq? (car form) 'eq?) `(w= ,@(map rewrite-word-operators (cdr form))))
-   ((eq? (car form) '=) `(w= ,@(map rewrite-word-operators (cdr form))))
+   ((eq? (car form) '=)
+    (word-comparison-chain 'w= (map rewrite-word-operators (cdr form))))
    ((eq? (car form) 'set!)
     `(set-word! ,(cadr form)
                  ,(rewrite-word-operators (caddr form))))
@@ -392,10 +407,14 @@
       (cond ((null? args) 0)
             ((null? (cdr args)) `(if ,(car args) 1 0))
             (else `(if ,(car args) 1 ,(loop (cdr args)))))))
-   ((eq? (car form) '<) `(ws< ,@(map rewrite-word-operators (cdr form))))
-   ((eq? (car form) '>) `(ws> ,@(map rewrite-word-operators (cdr form))))
-   ((eq? (car form) '<=) `(ws<= ,@(map rewrite-word-operators (cdr form))))
-   ((eq? (car form) '>=) `(ws>= ,@(map rewrite-word-operators (cdr form))))
+   ((eq? (car form) '<)
+    (word-comparison-chain 'ws< (map rewrite-word-operators (cdr form))))
+   ((eq? (car form) '>)
+    (word-comparison-chain 'ws> (map rewrite-word-operators (cdr form))))
+   ((eq? (car form) '<=)
+    (word-comparison-chain 'ws<= (map rewrite-word-operators (cdr form))))
+   ((eq? (car form) '>=)
+    (word-comparison-chain 'ws>= (map rewrite-word-operators (cdr form))))
    ((eq? (car form) '+) `(w+ ,@(map rewrite-word-operators (cdr form))))
    ((eq? (car form) '-) `(w- ,@(map rewrite-word-operators (cdr form))))
    ((eq? (car form) '*) `(w* ,@(map rewrite-word-operators (cdr form))))
@@ -432,7 +451,7 @@
   (cond
    ((not (list? form)) `(drop-word ,form))
    ((null? form) `(drop-word 0))
-   ((eq? (car form) 'quote) form)
+   ((quoted-syntax-form? form) form)
    ((eq? (car form) 'if)
     `(if ,(cadr form)
          ,(statementize-word-form (caddr form))
@@ -454,7 +473,7 @@
   (cond
    ((not (list? form)) form)
    ((null? form) form)
-   ((eq? (car form) 'quote) form)
+   ((quoted-syntax-form? form) form)
    ((eq? (car form) 'for-each)
     (if (and (= (length form) 3)
              (pair? (cadr form))
@@ -557,9 +576,9 @@
         (let ((hit (assoc form (map cons params args))))
           (if hit (cdr hit) form))))
    ((not (pair? form)) form)
-   ((eq? (car form) 'quote) form)
-   ((and (eq? (car form) 'let) (symbol? (cadr form)))
-    (if (not (well-formed-let-bindings? (caddr form)))
+   ((quoted-syntax-form? form) form)
+   ((and (eq? (car form) 'let) (pair? (cdr form)) (symbol? (cadr form)))
+    (if (not (and (pair? (cddr form)) (well-formed-let-bindings? (caddr form))))
         form
         `(let ,(cadr form)
        ,(map (lambda (b)
@@ -572,7 +591,7 @@
                  (append (map car (caddr form)) bound)))
               (cdddr form)))))
    ((memv (car form) '(let let-word))
-    (if (not (well-formed-let-bindings? (cadr form)))
+    (if (not (and (pair? (cdr form)) (well-formed-let-bindings? (cadr form))))
         form
         (let* ((bindings (cadr form))
                (names (map car bindings))
@@ -604,7 +623,7 @@
   (cond
    ((not (list? form)) form)
    ((null? form) form)
-   ((eq? (car form) 'quote) form)
+   ((quoted-syntax-form? form) form)
    ((and (symbol? (car form))
          (assoc (car form) table)
          (not (memv (car form) active)))
@@ -624,8 +643,8 @@
                  `(begin ,@inlined))
              table (cons name active)))
           form)))
-   ((and (eq? (car form) 'let) (symbol? (cadr form)))
-    (if (not (well-formed-let-bindings? (caddr form)))
+   ((and (eq? (car form) 'let) (pair? (cdr form)) (symbol? (cadr form)))
+    (if (not (and (pair? (cddr form)) (well-formed-let-bindings? (caddr form))))
         form
         `(let ,(cadr form)
            ,(map (lambda (b)
@@ -635,7 +654,7 @@
            ,@(map (lambda (f) (expand-local-calls f table active))
                   (cdddr form)))))
    ((memv (car form) '(let let-word))
-    (if (not (well-formed-let-bindings? (cadr form)))
+    (if (not (and (pair? (cdr form)) (well-formed-let-bindings? (cadr form))))
         form
         `(,(car form)
           ,(map (lambda (b)
@@ -655,9 +674,9 @@
   (cond
    ((not (list? form)) form)
    ((null? form) form)
-   ((eq? (car form) 'quote) form)
-   ((and (eq? (car form) 'let) (symbol? (cadr form)))
-    (if (not (well-formed-let-bindings? (caddr form)))
+   ((quoted-syntax-form? form) form)
+   ((and (eq? (car form) 'let) (pair? (cdr form)) (symbol? (cadr form)))
+    (if (not (and (pair? (cddr form)) (well-formed-let-bindings? (caddr form))))
         form
         `(let ,(cadr form)
            ,(map (lambda (b)
@@ -665,7 +684,7 @@
                  (caddr form))
            ,@(process-local-body (cdddr form)))))
    ((memv (car form) '(let let-word))
-    (if (not (well-formed-let-bindings? (cadr form)))
+    (if (not (and (pair? (cdr form)) (well-formed-let-bindings? (cadr form))))
         form
         `(,(car form)
           ,(map (lambda (b)
@@ -676,7 +695,7 @@
     `(lambda ,(cadr form)
        ,@(process-local-body (cddr form))))
    ((memv (car form) '(define define-word))
-    (if (pair? (cadr form))
+    (if (and (pair? (cdr form)) (pair? (cadr form)))
         `(,(car form) ,(cadr form)
           ,@(process-local-body (cddr form)))
         form))
@@ -712,7 +731,7 @@
   (cond
    ((not (list? form)) form)
    ((null? form) form)
-   ((eq? (car form) 'quote) form)
+   ((quoted-syntax-form? form) form)
    ((eq? (car form) 'define-macro) form)
    ((named-let-form? form)
     (let* ((name (cadr form))
@@ -779,6 +798,11 @@
       form))
 
 (define (rewrite-static-forms forms)
+  (set! forms
+        (filter-list
+         (lambda (f)
+           (not (and (pair? f) (memv (car f) '(import include)))))
+         forms))
   ;; `define-abs` is a placement request, not a new evaluation rule.  Rewrite
   ;; it to the normal definition form and remember the name so the allocators
   ;; put it in the static arena.  Doing this before all the existing walkers
@@ -2219,7 +2243,7 @@
 (define (expression-form? form)
   (and (pair? form)
        (memv (car form)
-             '(+ - * = < > band bor or quotient modulo remainder
+             '(+ - * = < > eq? band bor or quotient modulo remainder
                if begin let call funcall make-closure
                peek abyte mem-read
                wlow whigh w= w< w> w<= w>= w<> ws< ws> ws<= ws>=
@@ -4197,6 +4221,8 @@
                     (compile-expr a) (pha!)
                     (compile-expr b) (sta-zp! TEMP2)
                     (pla!) (sec!) (sbc-zp! TEMP2)))))
+          ((eq?)
+           (compile-word-compare (cadr expr) (caddr expr) 'w=))
           ((=)
            (let ((a (cadr expr)) (b (caddr expr)))
              (cond ((platform-exact-int? b)
@@ -4830,7 +4856,7 @@
    ((pair? expr)
     (let ((op (car expr)))
       (case op
-        ((+ - * = < > band bor quotient modulo remainder)
+        ((+ - * = < > eq? band bor quotient modulo remainder)
          (arity! expr 2 2 "binary operator")
          (for-each (lambda (e) (validate-expr! e context)) (cdr expr)))
         ((or)
@@ -5379,6 +5405,29 @@
         ((pred (car lst)) (cons (car lst) (filter-list pred (cdr lst))))
         (else (filter-list pred (cdr lst)))))
 
+(define (comparison-chain op args)
+  (cond ((null? args) 0)
+        ((null? (cdr args)) 0)
+        ((null? (cddr args)) (list op (car args) (cadr args)))
+        (else `(and ,(list op (car args) (cadr args))
+                    ,(comparison-chain op (cdr args))))))
+
+(define (case-datums->test tmp datums)
+  (if (null? datums)
+      0
+      `(or ,@(map (lambda (d) `(eq? ,tmp ',d)) datums))))
+
+(define (expand-case form)
+  (let ((key (cadr form))
+        (clauses (cddr form)))
+    `(cond
+      ,@(map (lambda (clause)
+               (if (and (pair? clause) (eq? (car clause) 'else))
+                   `(else ,@(cdr clause))
+                   `(,(case-datums->test key (car clause))
+                     ,@(cdr clause))))
+             clauses))))
+
 (define (expand-form form)
   (if (pair? form)
       (let ((op (car form)))
@@ -5392,15 +5441,26 @@
                `(if ,(expand-form (cadr form)) 0 1)
                (begin (fail "not expects one argument") form)))
           ((<=)
-           (if (proper-arity? form 2)
-               `(if (< ,(expand-form (caddr form))
-                        ,(expand-form (cadr form))) 0 1)
-               (begin (fail "<= expects two arguments") form)))
+           (cond ((> (length (cdr form)) 2)
+                  (expand-form
+                   (comparison-chain '<= (map expand-form (cdr form)))))
+                 ((proper-arity? form 2)
+                  `(if (< ,(expand-form (caddr form))
+                           ,(expand-form (cadr form))) 0 1))
+                 (else (begin (fail "<= expects at least two arguments") form))))
           ((>=)
-           (if (proper-arity? form 2)
-               `(if (< ,(expand-form (cadr form))
-                        ,(expand-form (caddr form))) 0 1)
-               (begin (fail ">= expects two arguments") form)))
+           (cond ((> (length (cdr form)) 2)
+                  (expand-form
+                   (comparison-chain '>= (map expand-form (cdr form)))))
+                 ((proper-arity? form 2)
+                  `(if (< ,(expand-form (cadr form))
+                           ,(expand-form (caddr form))) 0 1))
+                 (else (begin (fail ">= expects at least two arguments") form))))
+          ((< > =)
+           (if (> (length (cdr form)) 2)
+               (expand-form
+                (comparison-chain op (map expand-form (cdr form))))
+               (map-preserving expand-form form)))
           ((neq?)
            (if (proper-arity? form 2)
                `(if (= ,(expand-form (cadr form))
@@ -5476,6 +5536,8 @@
                     (begin)
                     (begin ,@(map expand-form (cddr form))))
                (begin (fail "malformed unless") form)))
+          ((case) (expand-form (expand-case form)))
+          ((letrec) form)
           (else (map-preserving expand-form form))))
       form))
 
@@ -5548,6 +5610,7 @@
                                        bindings)))
                     (body (free-vars-body (cddr form) (append names bound))))
                (unique-symbols (append inits body)))))
+        ((case letrec) '())
         ((define define-word)
          (if (pair? (cadr form)) '()
              (free-vars (caddr form) bound)))
