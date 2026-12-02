@@ -806,8 +806,14 @@ plain word-recursive helpers was tried, but it exposed 34 deeper
 procedure-typing errors and was reverted; that history is recorded in
 `full-compiler-gaps.txt`.
 
-The remaining work is the named loop plus the banked image layout.  Even a
-validation-clean build would be far larger than the resident code window.
+A targeted annotation experiment lowered the named let but cascaded into
+map/length/string-append/negative-literal and raw-call errors (15 after fixes),
+so it was reverted.  The next attempt needs a closed word-procedure inference
+over the whole front-end helper layer rather than piecemeal annotations.
+
+The remaining work is that typing pass, the named loop, and the banked image
+layout.  Even a validation-clean build would be far larger than the resident
+code window.
 
 The three fixup resolvers are also compiled by the main compiler:
 

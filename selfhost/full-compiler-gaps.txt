@@ -9,3 +9,13 @@
 # Latest errors:
 let: bindings must be a list
 malformed source form rejected by validator
+
+# Procedure-typing experiment (reverted):
+# Annotating rewrite-named-tail, rewrite-tail-sequence, statementize-word-form,
+# expand-let-stars, rewrite-word-tests/operators, returnize, and
+# expand-named-let/portable-word-body lowered the named let but exposed
+# map/length/string-append/negative-literal and raw-call errors:
+#   44 -> 15 validation errors after adding general map, length, unary minus,
+#   and variadic string-append.
+# Piecemeal annotations cause cascades; the next attempt needs a closed
+# word-procedure inference over the whole front-end helper layer.
