@@ -131,6 +131,9 @@ test-vector-pass:
 test-symbol-pass:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-symbol-pass.py
+test-offsets-pass:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-offsets-pass.py
 
 test-label-position-hw:
 	cd ../atari && $(MAKE) build-game

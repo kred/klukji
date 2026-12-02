@@ -141,3 +141,5 @@ selfhost/.resolve-byte-portable*
 selfhost/.vecstr-portable*
 selfhost/.symbol-portable*
 selfhost/.build-label-portable*
+selfhost/.compute-offsets-portable*
+selfhost/.signed-compare-portable*

@@ -119,6 +119,8 @@ class CPU:
             elif op == 0x4D:
                 a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
                 self.a = self.nz(self.a ^ self.rd(a))
+            elif op == 0x49:
+                self.a = self.nz(self.a ^ self.rd(self.pc)); self.pc += 1
             elif op == 0x0E:
                 a = self.rd(self.pc) | (self.rd(self.pc+1) << 8); self.pc = (self.pc + 2) & 0xFFFF
                 v = self.rd(a)

@@ -627,6 +627,26 @@ The 130XE wrote `01 00 01 01 01 05 08` for interning/string operations and
 `0A 0B 01` for `build-label-index`: label offsets 0 and 5 map to 10 and 11,
 and the offset-7 label becomes the interned symbol `end`.
 
+Portable compiler code now uses signed 16-bit comparisons (`ws<`, `ws>`,
+`ws<=`, `ws>=`) and lowers negative literals to two's-complement words.  This
+matters for loops such as `(when (>= i 0) ... (loop (- i 1)))`, which otherwise
+wrap to `$FFFF` and never terminate.  Word `vector-length`/`string-length`
+also return the full 16-bit length.  Expression-position named lets inside
+`portable-word` procedures are lifted to static word procedures with their
+lexical captures passed as parameters.
+
+The unmodified `compute-code-offsets` pass from `compiler.scm` compiles with a
+300-byte data instruction and returns offsets 0, 300, 301, and 303:
+
+```sh
+make -C selfhost test-offsets-pass
+# offsets-pass: 0/300/301/303 with high bytes 0/1/1/1
+# offsets-pass: signed loop termination 01/01/03/03
+```
+
+The 130XE wrote `00 2C 2D 2F 00 01 01 01`, confirming the two-byte offsets
+across the 255 boundary.  The signed-comparison probe wrote `01 01 03 03`.
+
 The three fixup resolvers are also compiled by the main compiler:
 
 ```sh
