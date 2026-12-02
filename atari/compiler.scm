@@ -380,6 +380,14 @@
    ((eq? (car form) 'quote) form)
    ((eq? (car form) 'eq?) `(w= ,@(map rewrite-word-operators (cdr form))))
    ((eq? (car form) '=) `(w= ,@(map rewrite-word-operators (cdr form))))
+   ((eq? (car form) 'set!)
+    `(set-word! ,(cadr form)
+                 ,(rewrite-word-operators (caddr form))))
+   ((eq? (car form) 'or)
+    (let loop ((args (map rewrite-word-operators (cdr form))))
+      (cond ((null? args) 0)
+            ((null? (cdr args)) `(if ,(car args) 1 0))
+            (else `(if ,(car args) 1 ,(loop (cdr args)))))))
    ((eq? (car form) '<) `(ws< ,@(map rewrite-word-operators (cdr form))))
    ((eq? (car form) '>) `(ws> ,@(map rewrite-word-operators (cdr form))))
    ((eq? (car form) '<=) `(ws<= ,@(map rewrite-word-operators (cdr form))))
@@ -2578,7 +2586,8 @@
                   w= w< w> w<= w>= w<> ws< ws> ws<= ws>=
                   f+ f- f* f/ int->f f->int
                   vector-length string-length
-                  string-append symbol->string %make-symbol symbol?))
+                  string-append symbol->string %make-symbol
+                  pair? null? string? vector? float? symbol?))
         (memv (car expr) '(cons car cdr vector make-vector vector-ref call-word))))
    (else #f)))
 
@@ -3892,8 +3901,8 @@
        (sta-abs! WACC)
        (lda-imm! 0)
        (sta-abs! (+ WACC 1)))
-      ((symbol?)
-       (compile-tag? (cadr expr) 4)
+      ((pair? null? string? vector? float? symbol?)
+       (compile-expr expr)
        (sta-abs! WACC)
        (lda-imm! 0)
        (sta-abs! (+ WACC 1)))
@@ -4518,7 +4527,10 @@
         ((string-append)
          (arity! expr 2 2 "string-append")
          (for-each (lambda (e) (validate-word-expr! e context)) (cdr expr)))
-        ((symbol->string %make-symbol symbol?)
+        ((symbol->string %make-symbol)
+         (arity! expr 1 1 (safe-op-name op))
+         (validate-word-expr! (cadr expr) context))
+        ((pair? null? string? vector? float? symbol?)
          (arity! expr 1 1 (safe-op-name op))
          (validate-word-expr! (cadr expr) context))
         ((vector-ref)

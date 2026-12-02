@@ -143,3 +143,4 @@ selfhost/.symbol-portable*
 selfhost/.build-label-portable*
 selfhost/.compute-offsets-portable*
 selfhost/.signed-compare-portable*
+selfhost/.entry-map-portable*

@@ -134,6 +134,9 @@ test-symbol-pass:
 test-offsets-pass:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-offsets-pass.py
+test-entry-map-pass:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-entry-map-pass.py
 
 test-label-position-hw:
 	cd ../atari && $(MAKE) build-game

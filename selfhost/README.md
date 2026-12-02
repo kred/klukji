@@ -647,6 +647,24 @@ make -C selfhost test-offsets-pass
 The 130XE wrote `00 2C 2D 2F 00 01 01 01`, confirming the two-byte offsets
 across the 255 boundary.  The signed-comparison probe wrote `01 01 03 03`.
 
+The compiler also accepts word `set!`/`or` in portable code, target
+`append`/`memv`, and word-valued type predicates.  This is enough for the
+unmodified `fixups-on-boundaries?` and `entry-map` helpers:
+
+```sh
+make -C selfhost test-entry-map-pass
+# entry-map-pass: carry 0/0/1, live 0/1/1, boundaries 1/0
+```
+
+With a deleted middle instruction, labels carried from it mark the next live
+entry (`0 0 1`); without deletions all three live entries are marked
+(`0 1 1`).  The boundary predicate accepts the `1/3` fixup set and rejects an
+unconsumed offset.  The 130XE wrote:
+
+```text
+00 00 01 00 01 01 01 00
+```
+
 The three fixup resolvers are also compiled by the main compiler:
 
 ```sh
