@@ -158,6 +158,9 @@ test-map-pass:
 test-sym-inject-pass:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-sym-inject-pass.py
+test-infer-coerce-pass:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-infer-coerce-pass.py
 
 test-label-position-hw:
 	cd ../atari && $(MAKE) build-game

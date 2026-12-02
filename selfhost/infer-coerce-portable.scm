@@ -1,0 +1,17 @@
+(define big #x1234)
+(define (byte-five) 5)
+
+(define-abs-word io-out 0)
+(define-abs-word io-dummy 0)
+
+(set-word! io-out big)
+(call make-out-name)
+(call open-out)
+(set-word! io-dummy (call-word out-byte (whigh io-out)))
+(set-word! io-dummy (call-word out-byte (wlow io-out)))
+(set-word! io-out (call byte-five))
+(set-word! io-dummy (call-word out-byte (wlow io-out)))
+(set-word! io-dummy (call-word out-byte (if (list? (list 1 2)) 1 0)))
+(set-word! io-dummy (call-word out-byte (if (list? (vector 1 2)) 1 0)))
+(call close-out)
+(label DONE) (goto DONE)

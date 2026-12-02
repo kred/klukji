@@ -747,6 +747,19 @@ make -C selfhost test-sym-inject-pass
 
 The 130XE wrote `02 03 04 06` and `01 01 05`.
 
+Global word inference turns `define` variables with word initializers or
+word assignments into `define-word`, and rewrites their `set!` calls to
+`set-word!`.  Mixed byte/word expression contexts now coerce by low-byte or
+zero-extension; `list?`, `integer?`, `platform-flonum?`, environment/string
+number stubs, `number->string`, and `memv`/`assoc` injections are available:
+
+```sh
+make -C selfhost test-infer-coerce-pass
+# infer-coerce: word global 1234, call 5, list? true/false
+```
+
+The 130XE wrote `12 34 05 01 00`.
+
 ## Full compiler attempt
 
 Compiling `atari/compiler.scm` itself as a target program was attempted with
@@ -758,19 +771,24 @@ cd atari
 # 219 validation errors, build failed
 ```
 
-With word `c…r` accessors and `KLUKJI_STATIC_ALL=1`, the attempt reports 155
-errors; quasiquote plus word-expression statements reduce it to 72.  Adding
-map/for-each lowering and symbol injection reports 151: the count is not
-monotonic because more host lambdas are now compiled instead of skipped,
-exposing word/byte procedure-typing gaps (`call-word`, byte-context `car`,
-named-procedure `map`, and `call` used as a word expression).  The grouped list
-is in `full-compiler-gaps.txt`.
+The full attempt has fallen from 219 errors to 3:
 
-The largest remaining blockers are the 37 top-level host forms, byte-context
-`call-word`/`car`/`list?`, named-procedure and multi-list `map`, host
-environment/eval calls, and the 8-bit first-class procedure ID limit.  The
-source also needs a banked layout: even a successful image would be far larger
-than the resident code window.
+```text
+too many procedures for first-class function IDs
+let: bindings must be a list            (one named let in rewrite-named-tail)
+malformed source form rejected by validator
+```
+
+The reductions came from c…r accessors, static frames, quasiquote, word
+statements, map/symbol injection, byte/word coercion, global word inference,
+and target platform stubs.  Broad procedure annotation and word-named-let
+lifting were tried, but overexposed map/type errors and were reverted; the
+results are recorded in `full-compiler-gaps.txt`.
+
+The remaining blockers are architectural: the 8-bit first-class procedure ID
+limit, one host named loop, and the missing banked layout.  The source still
+needs a banked image because even a successful build would be far larger than
+the resident code window.
 
 The three fixup resolvers are also compiled by the main compiler:
 

@@ -2,42 +2,10 @@
 # baseline: 219 validation errors
 # c...r + KLUKJI_STATIC_ALL=1: 155
 # quasiquote + word-expression statements: 72
-# map/for-each + symbol injection: 151 (more host lambdas are now compiled, exposing word/byte typing gaps)
+# map/for-each + symbol injection: 151 (more host lambdas compiled)
+# byte/word coercion + global word inference + platform stubs: 3
 
-# Latest grouped errors:
-  37 top level
-  21 unknown expression operator: call-word
-  17 unknown expression operator: car
-   9 unknown expression operator: map
-   7 unknown expression operator: list?
-   5 unknown word expression operator: call
-   5 unknown statement operator: map
-   4 unknown word expression operator: map
-   4 procedure body
-   3 unknown word expression operator: rewrite-word-tests
-   3 unknown word expression operator: eq?
-   3 unknown statement operator: string->number
-   3 unknown expression operator: rewrite-tail-sequence
-   3 unknown expression operator: get-environment-variable
-   2 unknown word expression operator: rewrite-named-tail
-   2 unknown word expression operator: memv
-   2 unknown word expression operator: expand-let-stars
-   2 unknown statement operator: memv
-   2 unknown expression operator: memv
-   1 unknown word expression operator: word-comparison-chain
-   1 unknown word expression operator: rewrite-word-operators
-   1 unknown word expression operator: number->string
-   1 unknown word expression operator: let
-   1 unknown statement operator: number->string
-   1 unknown statement operator: list?
-   1 unknown expression operator: platform-flonum?
-   1 unknown expression operator: length
-   1 unknown expression operator: integer?
-   1 unknown expression operator: cons
-   1 unknown expression operator: cadr
-   1 unknown expression operator: caar
-   1 unknown expression operator: assoc
-   1 too many procedures for first-class function IDs
-   1 string-append
-   1 malformed source form rejected by validator
-   1 let
+# Latest errors:
+too many procedures for first-class function IDs
+let: bindings must be a list
+malformed source form rejected by validator

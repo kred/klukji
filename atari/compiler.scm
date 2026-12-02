@@ -22,6 +22,7 @@
 
 (include "platform.scm")
 
+
 ;; ---------------------------------------------------------------------
 ;; Association lists
 ;; ---------------------------------------------------------------------
@@ -797,12 +798,115 @@
                 (cddr form)))
       form))
 
+(define inferred-word-globals '())
+
+(define (word-initial-value? x)
+  (cond
+   ((platform-exact-int? x) (or (> x 255) (< x 0)))
+   ((string? x) #t)
+   ((vector? x) #t)
+   ((and (pair? x) (eq? (car x) 'quote))
+    (let ((d (cadr x)))
+      (or (pair? d) (vector? d) (string? d) (symbol? d))))
+   ((and (pair? x) (eq? (car x) 'let))
+    (and (pair? (cddr x))
+         (word-initial-value? (car (reverse (cddr x))))))
+   ((and (pair? x) (eq? (car x) 'if))
+    (or (and (pair? (cddr x)) (word-initial-value? (caddr x)))
+        (and (pair? (cdddr x)) (word-initial-value? (cadddr x)))))
+   ((and (pair? x)
+         (memv (car x)
+               '(cons list vector make-vector string-append symbol->string
+                      %make-symbol reverse append map assoc alist-ref-default
+                      vector-ref let-word)))
+    #t)
+   (else #f)))
+
+(define (collect-word-assignments form)
+  (cond
+   ((not (pair? form)) #t)
+   ((eq? (car form) 'quote) #t)
+   ((eq? (car form) 'quasiquote) #t)
+   ((memv (car form) '(define-macro portable-word)) #t)
+   (else
+    (when (and (memv (car form) '(set! set-word!))
+               (pair? (cdr form))
+               (symbol? (cadr form)))
+      (if (or (eq? (car form) 'set-word!)
+              (and (pair? (cddr form))
+                   (word-initial-value? (caddr form))))
+          (set! inferred-word-globals
+                (cons (cadr form) inferred-word-globals))))
+    (for-each collect-word-assignments form))))
+
+(define (rewrite-word-globals form)
+  (cond
+   ((not (list? form)) form)
+   ((null? form) form)
+   ((eq? (car form) 'quote) form)
+   ((eq? (car form) 'quasiquote) form)
+   ((eq? (car form) 'define-macro) form)
+   ((eq? (car form) 'portable-word) form)
+   ((and (eq? (car form) 'define)
+         (pair? (cdr form))
+         (symbol? (cadr form))
+         (pair? (cddr form))
+         (memv (cadr form) inferred-word-globals))
+    (let* ((raw (caddr form))
+           (init (if (and (platform-exact-int? raw) (< raw 0))
+                     (+ raw 65536)
+                     raw)))
+      `(define-word ,(cadr form)
+         ,(expand-portable-form init))))
+   ((and (memv (car form) '(set! set-word!))
+         (pair? (cdr form))
+         (symbol? (cadr form))
+         (memv (cadr form) inferred-word-globals))
+    `(set-word! ,(cadr form)
+                 ,(rewrite-word-globals (caddr form))))
+   (else (map rewrite-word-globals form))))
+
+(define (infer-word-globals forms)
+  (set! inferred-word-globals '())
+  (for-each
+   (lambda (f)
+     (when (and (pair? f) (eq? (car f) 'define)
+                (pair? (cdr f)) (symbol? (cadr f))
+                (pair? (cddr f)) (word-initial-value? (caddr f)))
+       (set! inferred-word-globals
+             (cons (cadr f) inferred-word-globals))))
+   forms)
+  (for-each collect-word-assignments forms)
+  (map rewrite-word-globals forms))
+
+(define inferred-word-procedures '())
+
+(define (word-procedure-body? body)
+  (or (form-contains-op? body 'call-word)
+      (form-contains-op? body 'quasiquote)
+      (form-contains-op? body 'string-append)
+      (form-contains-op? body 'cons)))
+
+(define (infer-word-procedures forms)
+  (set! inferred-word-procedures '())
+  (for-each
+   (lambda (f)
+     (when (and (pair? f) (eq? (car f) 'define)
+                (pair? (cadr f))
+                (word-procedure-body? (cddr f)))
+       (set! inferred-word-procedures
+             (cons (car (cadr f)) inferred-word-procedures))))
+   forms))
+
 (define (rewrite-static-forms forms)
   (set! forms
         (filter-list
          (lambda (f)
-           (not (and (pair? f) (memv (car f) '(import include)))))
+           (and (not (eq? f #f))
+                (not (eq? f #t))
+                (not (and (pair? f) (memv (car f) '(import include))))))
          forms))
+  (set! forms (infer-word-globals forms))
   ;; `define-abs` is a placement request, not a new evaluation rule.  Rewrite
   ;; it to the normal definition form and remember the name so the allocators
   ;; put it in the static arena.  Doing this before all the existing walkers
@@ -2247,7 +2351,8 @@
                if begin let call funcall make-closure
                peek abyte mem-read
                wlow whigh w= w< w> w<= w>= w<> ws< ws> ws<= ws>=
-               pair? null? string? vector? float? symbol?
+               pair? null? list? string? vector? float? symbol?
+               integer? platform-flonum?
                string-length string-ref string=?
                vector-length
                f= f< f> f<= f>= f<>))))
@@ -2841,6 +2946,7 @@
 
 (define (word-expression? expr)
   (cond
+   ((or (eq? expr #f) (eq? expr #t)) #t)
    ((platform-exact-int? expr) (> expr 255))
    ((platform-flonum? expr) #t)
    ((char? expr) #f)
@@ -2860,7 +2966,9 @@
                   f+ f- f* f/ int->f f->int
                   vector-length string-length
                   string-append symbol->string %make-symbol let-word
-                  pair? null? string? vector? float? symbol?))
+                  pair? null? list? string? vector? float? symbol?
+                  integer? platform-flonum?
+                  number->string string->number get-environment-variable))
         (memv (car expr) '(cons car cdr vector make-vector vector-ref call-word))))
    (else #f)))
 
@@ -3187,6 +3295,25 @@
     (lda-imm! 0)
     (sta-abs! WACC)
     (sta-abs! (+ WACC 1))
+    (define-label! done)))
+
+(define (compile-list? expr)
+  (compile-word-operand expr)
+  (let ((yes (fresh-label "listyes"))
+        (no (fresh-label "listno"))
+        (done (fresh-label "listdone")))
+    (lda-abs! WACC)
+    (ora-abs! (+ WACC 1))
+    (beq! yes)
+    (emit-ptr-from! WACC)
+    (ldy-imm! 0)
+    (lda-ind-y! TEMP1)
+    (beq! yes)
+    (define-label! no)
+    (lda-imm! 0)
+    (jmp! done)
+    (define-label! yes)
+    (lda-imm! 1)
     (define-label! done)))
 
 (define (compile-string-literal! s)
@@ -4083,6 +4210,11 @@
 
 (define (compile-word-expr expr)
   (cond
+   ((or (eq? expr #f) (eq? expr #t))
+    (lda-imm! (if expr 1 0))
+    (sta-abs! WACC)
+    (lda-imm! 0)
+    (sta-abs! (+ WACC 1)))
    ((platform-exact-int? expr)
     (unless (<= 0 expr 65535)
       (fail (string-append "word literal out of range: "
@@ -4180,7 +4312,15 @@
        (sta-abs! WACC)
        (lda-imm! 0)
        (sta-abs! (+ WACC 1)))
-      ((pair? null? string? vector? float? symbol?)
+      ((number->string)
+       (compile-string-literal! ""))
+      ((string->number get-environment-variable)
+       (lda-imm! 0)
+       (sta-abs! WACC)
+       (lda-imm! 0)
+       (sta-abs! (+ WACC 1)))
+      ((pair? null? list? string? vector? float? symbol?
+        integer? platform-flonum?)
        (compile-expr expr)
        (sta-abs! WACC)
        (lda-imm! 0)
@@ -4199,11 +4339,22 @@
       ((vector) (compile-vector-construct! (cdr expr)))
       ((vector-ref) (compile-vector-ref! (cadr expr) (caddr expr)))
       (else
-       (if (c-r-op? (car expr)) (compile-word-expr (expand-c-r expr)) (fail (string-append "unknown word expression operator: " (symbol->string (car expr))))))))
+       (cond ((c-r-op? (car expr))
+              (compile-word-expr (expand-c-r expr)))
+             ((expression-form? expr)
+              (compile-expr expr)
+              (sta-abs! WACC)
+              (lda-imm! 0)
+              (sta-abs! (+ WACC 1)))
+             (else
+              (fail (string-append "unknown word expression operator: "
+                                   (symbol->string (car expr)))))))))
    (else (fail "bad word expression"))))
 
 (define (compile-expr expr)
   (cond
+   ((eq? expr #f) (lda-imm! 0))
+   ((eq? expr #t) (lda-imm! 1))
    ((platform-exact-int? expr) (lda-imm! expr))
    ((char? expr) (lda-imm! (char-code expr "character literal")))
    ((symbol? expr)
@@ -4316,6 +4467,9 @@
           ((w= w< w> w<= w>= w<> ws< ws> ws<= ws>=)
            (compile-word-compare (cadr expr) (caddr expr) op))
           ((pair?) (compile-tag? (cadr expr) 0))
+          ((list?) (compile-list? (cadr expr)))
+          ((integer?) (compile-tag? (cadr expr) 3) (emit-boolean-not!))
+          ((platform-flonum?) (compile-tag? (cadr expr) 3))
           ((string?) (compile-tag? (cadr expr) 1))
           ((vector?) (compile-tag? (cadr expr) 2))
           ((float?) (compile-tag? (cadr expr) 3))
@@ -4421,8 +4575,12 @@
                     (compile-expr b) (sta-zp! TEMP2)
                     (pla!) (ora-zp! TEMP2)))))
           (else
-           (fail (string-append "unknown operator: "
-                                (safe-op-name op))))))))
+           (if (word-expression? expr)
+               (begin
+                 (compile-word-expr expr)
+                 (lda-abs! WACC))
+               (fail (string-append "unknown operator: "
+                                    (safe-op-name op)))))))))
    (else (fail "bad expression"))))
 
 ;; ---------------------------------------------------------------------
@@ -4439,9 +4597,12 @@
 
 (define (compile-stmt stmt)
   (cond
+   ((eq? stmt #f) (lda-imm! 0))
+   ((eq? stmt #t) (lda-imm! 1))
    ((platform-exact-int? stmt) (lda-imm! stmt))
    ((char? stmt) (lda-imm! (char-code stmt "character literal")))
    ((symbol? stmt) (compile-expr stmt))
+   ((or (string? stmt) (vector? stmt) (platform-flonum? stmt)) #t)
    ((not (pair? stmt)) (fail "bad statement"))
    (else
     (let ((op (car stmt)))
@@ -4720,6 +4881,7 @@
 
 (define (validate-word-expr! expr context)
   (cond
+   ((or (eq? expr #f) (eq? expr #t)) #t)
    ((platform-exact-int? expr) (validate-word-int! expr context))
    ((platform-flonum? expr)
     (unless (finite? expr)
@@ -4830,8 +4992,15 @@
         ((symbol->string %make-symbol)
          (arity! expr 1 1 (safe-op-name op))
          (validate-word-expr! (cadr expr) context))
-        ((pair? null? string? vector? float? symbol?)
+        ((pair? null? list? string? vector? float? symbol?
+          integer? platform-flonum?)
          (arity! expr 1 1 (safe-op-name op))
+         (validate-word-expr! (cadr expr) context))
+        ((number->string string->number)
+         (arity! expr 1 2 (safe-op-name op))
+         (for-each (lambda (e) (validate-word-expr! e context)) (cdr expr)))
+        ((get-environment-variable)
+         (arity! expr 1 1 "get-environment-variable")
          (validate-word-expr! (cadr expr) context))
         ((vector-ref)
          (arity! expr 2 2 "vector-ref")
@@ -4841,7 +5010,15 @@
                (validate-word-expr! idx context)
                (validate-expr! idx context))))
         (else
-         (if (c-r-op? op) (begin (arity! expr 1 1 (safe-op-name op)) (validate-word-expr! (cadr expr) context)) (fail (string-append "unknown word expression operator: " (safe-op-name op))))))))
+         (cond ((c-r-op? op)
+                (begin
+                  (arity! expr 1 1 (safe-op-name op))
+                  (validate-word-expr! (cadr expr) context)))
+               ((expression-form? expr)
+                (validate-expr! expr context))
+               (else
+                (fail (string-append "unknown word expression operator: "
+                                     (safe-op-name op)))))))))
    (else (fail (string-append context ": malformed word expression")))))
 
 (define (validate-addr! v context)
@@ -4873,6 +5050,7 @@
 
 (define (validate-expr! expr context)
   (cond
+   ((or (eq? expr #f) (eq? expr #t)) #t)
    ((platform-exact-int? expr) (validate-int! expr context))
    ((char? expr) (validate-char! expr context))
    ((symbol? expr) #t)
@@ -4915,7 +5093,8 @@
          (arity! expr 2 2 (safe-op-name op))
          (for-each (lambda (e) (validate-word-expr! e context))
                    (cdr expr)))
-        ((pair? null? string? vector? float? symbol?
+        ((pair? null? list? string? vector? float? symbol?
+          integer? platform-flonum?
           string-length vector-length)
          (arity! expr 1 1 (safe-op-name op))
          (validate-word-expr! (arg-at expr 1) context))
@@ -4962,9 +5141,12 @@
          (validate-addr! (arg-at expr 1) "abyte base")
          (validate-expr! (arg-at expr 2) context))
         (else
-         (fail (string-append "unknown expression operator: "
-                              (safe-op-name op)))))))
-   (else (fail (string-append context ": malformed expression")))))
+         (if (word-expression? expr)
+             (validate-word-expr! expr context)
+             (fail (string-append "unknown expression operator: "
+                                  (safe-op-name op))))))))
+   (else
+    (fail (string-append context ": malformed expression")))))
 
 (define (validate-value! expr context)
   (if (or (platform-exact-int? expr) (char? expr) (symbol? expr) (expression-form? expr))
@@ -5031,9 +5213,11 @@
 
 (define (validate-stmt! stmt context)
   (cond
+   ((or (eq? stmt #f) (eq? stmt #t)) #t)
    ((platform-exact-int? stmt) (validate-int! stmt context))
    ((char? stmt) (validate-char! stmt context))
    ((symbol? stmt) #t)
+   ((or (string? stmt) (vector? stmt) (platform-flonum? stmt)) #t)
    ((not (pair? stmt)) (fail (string-append context ": malformed statement")))
    (else
     (let ((op (car stmt)))
@@ -5682,8 +5866,10 @@
                (unique-symbols (append inits body)))))
         ((case letrec) '())
         ((define define-word)
-         (if (pair? (cadr form)) '()
-             (free-vars (caddr form) bound)))
+         (cond ((not (pair? (cdr form))) '())
+               ((pair? (cadr form)) '())
+               ((pair? (cddr form)) (free-vars (caddr form) bound))
+               (else '())))
         ((set! set-word!)
          (append (if (memv (cadr form) bound) '() (list (cadr form)))
                  (free-vars (caddr form) bound)))
@@ -6581,6 +6767,18 @@
                 forms)))
     (cons kept (- (length forms) (length kept)))))
 
+(define runtime-memv-form
+  '(define-abs-word (memv x lst)
+     (if (null? lst) (return-word 0))
+     (if (w= (car lst) x) (return-word lst))
+     (return-word (call-word memv x (cdr lst)))))
+
+(define runtime-assoc-form
+  '(define-abs-word (assoc key lst)
+     (if (null? lst) (return-word 0))
+     (if (w= (car (car lst)) key) (return-word (car lst)))
+     (return-word (call-word assoc key (cdr lst)))))
+
 (define runtime-reverse-form
   '(define-abs-word (reverse lst)
      (let-word ((in lst) (out 0))
@@ -6793,6 +6991,12 @@
              (or (any? (lambda (f) (form-contains-op? f 'append)) forms)
                  (any? (lambda (f) (form-contains-op? f 'quasiquote)) forms)))
     (set! forms (append forms (list runtime-append-form))))
+  (when (and (not (defines-procedure? 'memv forms))
+             (any? (lambda (f) (form-contains-op? f 'memv)) forms))
+    (set! forms (append forms (list runtime-memv-form))))
+  (when (and (not (defines-procedure? 'assoc forms))
+             (any? (lambda (f) (form-contains-op? f 'assoc)) forms))
+    (set! forms (append forms (list runtime-assoc-form))))
   (when (and (not (defines-procedure? 'reverse forms))
              (or (any? (lambda (f) (form-contains-op? f 'map)) forms)
                  (any? (lambda (f) (form-contains-op? f 'reverse)) forms)))
