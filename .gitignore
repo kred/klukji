@@ -149,3 +149,5 @@ selfhost/.decode-full-portable*
 selfhost/.case-compare-portable*
 selfhost/.cr-portable*
 selfhost/.qq-portable*
+selfhost/.map-for-each-portable*
+selfhost/.sym-inject-portable*

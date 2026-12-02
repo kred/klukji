@@ -6581,6 +6581,33 @@
                 forms)))
     (cons kept (- (length forms) (length kept)))))
 
+(define runtime-reverse-form
+  '(define-abs-word (reverse lst)
+     (let-word ((in lst) (out 0))
+       (label reverse-runtime-loop)
+       (if (null? in)
+           (return-word out)
+           (begin
+             (set-word! out (cons (car in) out))
+             (set-word! in (cdr in))
+             (goto reverse-runtime-loop))))))
+
+(define runtime-symbol-forms
+  '((define-abs-word target-symbol-table 0)
+    (define-abs-word (string->symbol s)
+      (let-word ((p target-symbol-table))
+        (label target-symbol-loop)
+        (if (null? p)
+            (let-word ((sym (%make-symbol s)))
+              (set-word! target-symbol-table (cons sym target-symbol-table))
+              (return-word sym))
+            (if (string=? (symbol->string (car p)) s)
+                (return-word (car p))
+                (begin
+                  (set-word! p (cdr p))
+                  (goto target-symbol-loop))))))
+    (set-word! target-symbol-table 0)))
+
 (define runtime-append-form
   '(define-abs-word (append a b)
      (let-word ((src a) (rev 0))
@@ -6607,6 +6634,108 @@
                (pair? (cadr f))
                (eq? (car (cadr f)) name)))
         forms))
+
+(define map-generated-defs '())
+
+(define (map-call-form? form)
+  (and (list? form)
+       (memv (car form) '(map for-each))
+       (= (length form) 3)
+       (pair? (cadr form))
+       (eq? (car (cadr form)) 'lambda)
+       (list? (cadr (cadr form)))
+       (pair? (cadr (cadr form)))
+       (null? (cdr (cadr (cadr form))))
+       (pair? (cddr (cadr form)))))
+
+(define (lower-map-for-each form bound)
+  (cond
+   ((not (list? form)) form)
+   ((null? form) form)
+   ((quoted-syntax-form? form) form)
+   ((map-call-form? form)
+    (let* ((kind (car form))
+           (lambda-form (cadr form))
+           (param (car (cadr lambda-form)))
+           (body (map (lambda (f)
+                        (lower-map-for-each f (cons param bound)))
+                      (cddr lambda-form)))
+           (lst (lower-map-for-each (caddr form) bound))
+           (captures
+            (filter-list
+             (lambda (v) (memv v bound))
+             (free-vars-body body (list param))))
+           (proc (portable-fresh "map-proc"))
+           (list-param (portable-fresh "map-list"))
+           (out-param (portable-fresh "map-out"))
+           (loop-label (portable-fresh "map-loop"))
+           (body-expr (if (null? (cdr body))
+                          (car body)
+                          `(begin ,@body)))
+           (proc-body
+            (if (eq? kind 'map)
+                `(let-word ((,out-param 0))
+                   (label ,loop-label)
+                   (if (null? ,list-param)
+                       (return-word
+                        (call-word reverse ,out-param))
+                       (begin
+                         (let-word ((,param (car ,list-param)))
+                           (set-word! ,out-param
+                                      (cons ,body-expr ,out-param)))
+                         (set-word! ,list-param (cdr ,list-param))
+                         (goto ,loop-label))))
+                `(begin
+                   (label ,loop-label)
+                   (if (null? ,list-param)
+                       (return-word 0)
+                       (begin
+                         (let-word ((,param (car ,list-param)))
+                           ,@body)
+                         (set-word! ,list-param (cdr ,list-param))
+                         (goto ,loop-label)))))))
+      (set! static-procedures (cons proc static-procedures))
+      (set! map-generated-defs
+            (cons `(define-word (,proc ,list-param ,@captures)
+                     ,proc-body)
+                  map-generated-defs))
+      `(call-word ,proc ,lst ,@captures)))
+   ((memv (car form) '(let let-word))
+    (if (not (and (pair? (cdr form))
+                  (well-formed-let-bindings? (cadr form))))
+        form
+        (let* ((bindings (cadr form))
+               (names (map car bindings))
+               (inits (map (lambda (b)
+                             (list (car b)
+                                   (lower-map-for-each (cadr b) bound)))
+                           bindings))
+               (body (map (lambda (f)
+                            (lower-map-for-each
+                             f (append names bound)))
+                          (cddr form))))
+          `(,(car form) ,inits ,@body))))
+   ((eq? (car form) 'lambda)
+    `(lambda ,(cadr form)
+       ,@(map (lambda (f)
+                (lower-map-for-each
+                 f (append (cadr form) bound)))
+              (cddr form))))
+   ((and (memv (car form) '(define define-word))
+         (pair? (cdr form)))
+    (if (pair? (cadr form))
+        `(,(car form) ,(cadr form)
+          ,@(map (lambda (f)
+                   (lower-map-for-each
+                    f (append (cdr (cadr form)) bound)))
+                 (cddr form)))
+        form))
+   (else (map (lambda (f) (lower-map-for-each f bound)) form))))
+
+(define (lower-map-for-each-forms forms)
+  (set! map-generated-defs '())
+  (let ((out (map (lambda (f) (lower-map-for-each f '())) forms)))
+    (append out (reverse map-generated-defs))))
 
 (define (compile-program forms path)
   (set! code '())
@@ -6664,6 +6793,15 @@
              (or (any? (lambda (f) (form-contains-op? f 'append)) forms)
                  (any? (lambda (f) (form-contains-op? f 'quasiquote)) forms)))
     (set! forms (append forms (list runtime-append-form))))
+  (when (and (not (defines-procedure? 'reverse forms))
+             (or (any? (lambda (f) (form-contains-op? f 'map)) forms)
+                 (any? (lambda (f) (form-contains-op? f 'reverse)) forms)))
+    (set! forms (append forms (list runtime-reverse-form))))
+  (when (and (not (defines-procedure? 'string->symbol forms))
+             (or (any? (lambda (f) (form-contains-op? f 'string->symbol)) forms)
+                 (any? (lambda (f) (form-contains-op? f 'quasiquote)) forms)
+                 (any? (lambda (f) (form-contains-op? f 'quote)) forms)))
+    (set! forms (append runtime-symbol-forms forms)))
   (set! forms (rewrite-static-forms forms))
   ;; PASS 0: expand user macros, then built-ins, then lift lambdas.
   (set! forms
@@ -6675,6 +6813,7 @@
           (begin
             (set! forms (expand-macros! forms))
             (set! forms (expand-forms! forms))
+            (set! forms (lower-map-for-each-forms forms))
             (set! forms (expand-lambdas! forms))
             forms)))
   ;; Reject dotted lists before whole-program analysis can walk them.

@@ -733,6 +733,20 @@ make -C selfhost test-qq-pass
 
 The 130XE wrote `01 02 03 04 01`.
 
+One-list `map` and `for-each` with a lambda are lowered to generated static
+word procedures with lexical captures; a target `reverse` is injected for
+`map`.  Quoted symbols cause a target `string->symbol` interning runtime to be
+injected automatically:
+
+```sh
+make -C selfhost test-map-pass
+# map-pass: map 2/3/4, for-each sum 6
+make -C selfhost test-sym-inject-pass
+# sym-inject: quoted symbol interns, round-trips, length 5
+```
+
+The 130XE wrote `02 03 04 06` and `01 01 05`.
+
 ## Full compiler attempt
 
 Compiling `atari/compiler.scm` itself as a target program was attempted with
@@ -745,11 +759,16 @@ cd atari
 ```
 
 With word `c…r` accessors and `KLUKJI_STATIC_ALL=1`, the attempt reports 155
-errors; with quasiquote and word-expression statements it reports 72.  The
-grouped list is in `full-compiler-gaps.txt`.  The largest remaining blockers
-are the 37 top-level host forms, `map`/`for-each`, `call-word` in byte
-contexts, byte-context `car`/`list?`, host environment/eval calls, target
-`string->symbol` injection, and the 8-bit first-class procedure ID limit.  The
+errors; quasiquote plus word-expression statements reduce it to 72.  Adding
+map/for-each lowering and symbol injection reports 151: the count is not
+monotonic because more host lambdas are now compiled instead of skipped,
+exposing word/byte procedure-typing gaps (`call-word`, byte-context `car`,
+named-procedure `map`, and `call` used as a word expression).  The grouped list
+is in `full-compiler-gaps.txt`.
+
+The largest remaining blockers are the 37 top-level host forms, byte-context
+`call-word`/`car`/`list?`, named-procedure and multi-list `map`, host
+environment/eval calls, and the 8-bit first-class procedure ID limit.  The
 source also needs a banked layout: even a successful image would be far larger
 than the resident code window.
 

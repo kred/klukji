@@ -152,6 +152,12 @@ test-cr-pass:
 test-qq-pass:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-qq-pass.py
+test-map-pass:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-map-pass.py
+test-sym-inject-pass:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-sym-inject-pass.py
 
 test-label-position-hw:
 	cd ../atari && $(MAKE) build-game
