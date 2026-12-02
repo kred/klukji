@@ -700,6 +700,17 @@ checks, `LDA #5`, the JMP word `$1234`, the first reversed offset entry
 and `number->string` is a stub, but the interning and message-construction
 paths are compiled rather than stripped.
 
+Word `c…r` accessors (`cadr`, `caddr`, `cddddr`, and so on) now compile as
+nested word `car`/`cdr`.  `KLUKJI_STATIC_ALL=1` assigns every procedure a
+private static frame, removing zero-page let-arena exhaustion:
+
+```sh
+make -C selfhost test-cr-pass
+# cr-pass: cadr 2, caddr 3, cddddr empty
+```
+
+The 130XE wrote `02 03 01`.
+
 Target `case` now expands to `cond`/`eq?`, and chained comparisons such as
 `(<= 1 2 3)` are expanded left-to-right:
 
@@ -721,11 +732,13 @@ cd atari
 # 219 validation errors, build failed
 ```
 
-The grouped failure list is in `full-compiler-gaps.txt`.  The largest blockers
-are host-only `quasiquote`/`map`/`for-each`, word `car`/`cdr` accessor
-variants, `call-word` in byte contexts, host environment/eval calls, and
-zero-page exhaustion from let arenas.  The source also needs a banked layout:
-even a successful image would be far larger than the resident code window.
+With word `c…r` accessors and `KLUKJI_STATIC_ALL=1`, the same attempt reports
+155 errors; zero-page let-arena exhaustion and c…r failures are gone.  The
+grouped list is in `full-compiler-gaps.txt`.  The largest remaining blockers
+are host-only `quasiquote`/`map`/`for-each`, `call-word` in byte contexts,
+byte-context `car`/`list?`, host environment/eval calls, and the 37 top-level
+forms that are still host-only.  The source also needs a banked layout: even a
+successful image would be far larger than the resident code window.
 
 The three fixup resolvers are also compiled by the main compiler:
 

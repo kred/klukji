@@ -2814,6 +2814,31 @@
   (lda-abs! (+ src 1))
   (sta-zp! TEMP4))
 
+(define (c-r-op? op)
+  (and (symbol? op)
+       (let* ((text (symbol->string op))
+              (n (string-length text)))
+         (and (>= n 3)
+              (char=? (string-ref text 0) #\c)
+              (char=? (string-ref text (- n 1)) #\r)
+              (let loop ((i 1))
+                (cond ((= i (- n 1)) #t)
+                      ((memv (string-ref text i) '(#\a #\d)) (loop (+ i 1)))
+                      (else #f)))))))
+
+(define (expand-c-r expr)
+  (let* ((text (symbol->string (car expr)))
+         (n (string-length text))
+         (letters (reverse
+                   (string->list (substring text 1 (- n 1)))))
+         (result (cadr expr)))
+    (for-each
+     (lambda (ch)
+       (set! result
+             (list (if (char=? ch #\a) 'car 'cdr) result)))
+     letters)
+    result))
+
 (define (word-expression? expr)
   (cond
    ((platform-exact-int? expr) (> expr 255))
@@ -2821,14 +2846,15 @@
    ((char? expr) #f)
    ((string? expr) #t)
    ((vector? expr) #t)
-   ((symbol? expr) (word-variable? expr))
+   ((symbol? expr) (or (word-variable? expr) (c-r-op? expr)))
    ((and (pair? expr) (eq? (car expr) 'if))
     (or (word-expression? (cadr expr))
         (word-expression? (caddr expr))
         (and (pair? (cdddr expr))
              (word-expression? (cadddr expr)))))
    ((pair? expr)
-    (or (memv (car expr)
+    (or (c-r-op? (car expr))
+        (memv (car expr)
               '(w+ w- w* w/ wmod wband wbor wxor wshl wshr wbytes
                   w= w< w> w<= w>= w<> ws< ws> ws<= ws>=
                   f+ f- f* f/ int->f f->int
@@ -4173,8 +4199,7 @@
       ((vector) (compile-vector-construct! (cdr expr)))
       ((vector-ref) (compile-vector-ref! (cadr expr) (caddr expr)))
       (else
-       (fail (string-append "unknown word expression operator: "
-                            (symbol->string (car expr)))))))
+       (if (c-r-op? (car expr)) (compile-word-expr (expand-c-r expr)) (fail (string-append "unknown word expression operator: " (symbol->string (car expr))))))))
    (else (fail "bad word expression"))))
 
 (define (compile-expr expr)
@@ -4815,10 +4840,7 @@
                (validate-word-expr! idx context)
                (validate-expr! idx context))))
         (else
-         (fail (string-append "unknown word expression operator: "
-                              (safe-op-name op)))
-         (fail (string-append "unknown word expression operator: "
-                              (safe-op-name op)))))))
+         (if (c-r-op? op) (begin (arity! expr 1 1 (safe-op-name op)) (validate-word-expr! (cadr expr) context)) (fail (string-append "unknown word expression operator: " (safe-op-name op))))))))
    (else (fail (string-append context ": malformed word expression")))))
 
 (define (validate-addr! v context)
@@ -6390,6 +6412,8 @@
                        user-procedure-ids)))
   (set! funcall-procedures (collect-funcall-procedures forms))
   (pre-scan-procedures! forms)
+  (when (get-environment-variable "KLUKJI_STATIC_ALL")
+    (set! static-procedures (map car procedures)))
   (when first-class-used?
     (for-each
      (lambda (entry)

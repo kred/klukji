@@ -146,6 +146,9 @@ test-decode-full-pass:
 test-case-compare-pass:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-case-compare-pass.py
+test-cr-pass:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-cr-pass.py
 
 test-label-position-hw:
 	cd ../atari && $(MAKE) build-game
