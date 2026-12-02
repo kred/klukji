@@ -19,3 +19,15 @@ malformed source form rejected by validator
 #   and variadic string-append.
 # Piecemeal annotations cause cascades; the next attempt needs a closed
 # word-procedure inference over the whole front-end helper layer.
+
+# Closed front-end pass (current state):
+# - case expands early; named lets/wide-value procedures are promoted only
+#   with KLUKJI_INFER_WORDS; non-tail loop calls recurse as word calls.
+# - mutable let bindings and quasiquote unquotes are rewritten without
+#   treating binding names as calls.
+# - platform-* ops, char?, member, assv, max/min, list-ref, string->list,
+#   list->vector, apply-over-list and guard are lowered; target DOS CIO
+#   output helpers are injected.
+# - Full build result: 0 validation errors.
+# - Code generation reaches $3ABA5 (~240 KB), then reports code overlap.
+# - Next: banked code/heap layout and cross-bank trampolines.

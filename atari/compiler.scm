@@ -22,6 +22,9 @@
 
 (include "platform.scm")
 
+;; Target-only annotation: CHICKEN evaluates this as a no-op.
+(define (portable-word name) #f)
+
 
 
 ;; ---------------------------------------------------------------------
@@ -219,8 +222,9 @@
                   (reverse out)
                   (loop (+ i 1) (cdr vs)
                         (cons (string->symbol
-                               (string-append (symbol->string name) "-t"
-                                              (number->string i)))
+                               (string-append
+                                (string-append (symbol->string name) "-t")
+                                (number->string i)))
                               out)))))
            (binds (map (lambda (t a) (list t a)) temps args))
            (sets (map (lambda (v t) `(set-word! ,v ,t)) vars temps)))
@@ -238,6 +242,24 @@
     `(begin ,@(rewrite-tail-sequence (cdr x) name vars label)))
    (else `(return-word ,x))))
 
+(portable-word rewrite-named-tail)
+
+(define (rewrite-named-nontail form name proc captures)
+  (cond
+   ((not (pair? form)) form)
+   ((quoted-syntax-form? form) form)
+   ((and (eq? (car form) name)
+         (not (named-let-form? form)))
+    `(call-word ,proc
+                ,@(map (lambda (a)
+                         (rewrite-named-nontail a name proc captures))
+                       (cdr form))
+                ,@captures))
+   (else
+    (map (lambda (f)
+           (rewrite-named-nontail f name proc captures))
+         form))))
+
 (define (expand-named-let form)
   (let* ((name (cadr form))
          (bindings (caddr form))
@@ -249,6 +271,8 @@
     `(let-word ,(map list vars inits)
        (label ,label)
        ,@(rewrite-tail-sequence body name vars label))))
+
+(portable-word expand-named-let)
 
 (define portable-word-procs '())
 (define portable-byte-procs '())
@@ -283,6 +307,44 @@
     `(,(car form) ,(cadr form) ,@(map expand-let-stars (cddr form))))
    (else (map expand-let-stars form))))
 
+(portable-word expand-let-stars)
+
+(define (form-has-named-let? x)
+  (cond
+   ((not (pair? x)) #f)
+   ((eq? (car x) 'quote) #f)
+   ((named-let-form? x) #t)
+   (else (or (form-has-named-let? (car x))
+             (form-has-named-let? (cdr x))))))
+
+(define (form-has-wide-literal? x)
+  (cond
+   ((platform-exact-int? x) (or (> x 255) (< x 0)))
+   ((not (pair? x)) #f)
+   ((eq? (car x) 'quote) #f)
+   (else (or (form-has-wide-literal? (car x))
+             (form-has-wide-literal? (cdr x))))))
+
+(define (infer-word-literal-procedures forms)
+  (let loop ((fs forms) (out '()))
+    (cond
+     ((null? fs) out)
+     ((and (pair? (car fs)) (eq? (car (car fs)) 'define)
+           (pair? (cadr (car fs)))
+           (form-has-wide-literal? (cddr (car fs))))
+      (loop (cdr fs) (cons (car (cadr (car fs))) out)))
+     (else (loop (cdr fs) out)))))
+
+(define (infer-word-named-let-procedures forms)
+  (let loop ((fs forms) (out '()))
+    (cond
+     ((null? fs) out)
+     ((and (pair? (car fs)) (eq? (car (car fs)) 'define)
+           (pair? (cadr (car fs)))
+           (form-has-named-let? (cddr (car fs))))
+      (loop (cdr fs) (cons (car (cadr (car fs))) out)))
+     (else (loop (cdr fs) out)))))
+
 (define (collect-portable-procs forms)
   (set! portable-word-procs '())
   (set! portable-byte-procs '())
@@ -297,15 +359,74 @@
                  (cons (car (cadr f)) portable-byte-procs)))))
    forms))
 
+(define (rewrite-calls-in-quasiquote template depth)
+  (cond
+   ((not (pair? template)) template)
+   ((eq? (car template) 'unquote)
+    (if (= depth 1)
+        (list 'unquote (rewrite-calls (cadr template)))
+        (list 'unquote
+              (rewrite-calls-in-quasiquote (cadr template) (- depth 1)))))
+   ((eq? (car template) 'unquote-splicing)
+    (if (= depth 1)
+        (list 'unquote-splicing (rewrite-calls (cadr template)))
+        (list 'unquote-splicing
+              (rewrite-calls-in-quasiquote (cadr template) (- depth 1)))))
+   ((eq? (car template) 'quasiquote)
+    (list 'quasiquote
+          (rewrite-calls-in-quasiquote (cadr template) (+ depth 1))))
+   (else
+    (cons (rewrite-calls-in-quasiquote (car template) depth)
+          (rewrite-calls-in-quasiquote (cdr template) depth)))))
+
+(define (rewrite-calls-bindings bs)
+  (if (null? bs)
+      '()
+      (let ((b (car bs)))
+        (cons (if (and (pair? b) (pair? (cdr b)))
+                  (cons (car b)
+                        (cons (rewrite-calls (cadr b)) (cddr b)))
+                  b)
+              (rewrite-calls-bindings (cdr bs))))))
+
 (define (rewrite-calls form)
   (cond
    ((not (list? form)) form)
    ((null? form) form)
+   ((eq? (car form) 'append)
+    (let ((args (cdr form)))
+      (cond ((null? args) 0)
+            ((null? (cdr args)) (rewrite-calls (car args)))
+            ((null? (cddr args))
+             (if (memv 'append portable-word-procs)
+                 `(call-word append ,@(map rewrite-calls args))
+                 (if (memv 'append portable-byte-procs)
+                     `(call append ,@(map rewrite-calls args))
+                     (cons 'append (map rewrite-calls args)))))
+            (else
+             (rewrite-calls
+              `(append (append ,(car args) ,(cadr args))
+                       ,@(cddr args)))))))
+   ((and (eq? (car form) 'quasiquote)
+         (pair? (cdr form)))
+    (list 'quasiquote (rewrite-calls-in-quasiquote (cadr form) 1)))
    ((quoted-syntax-form? form) form)
    ((eq? (car form) 'define-macro) form)
    ((and (memv (car form) '(define define-word))
          (pair? (cadr form)))
     `(,(car form) ,(cadr form) ,@(map rewrite-calls (cddr form))))
+   ((memv (car form) '(let let-word let* letrec))
+    (if (and (eq? (car form) 'let)
+             (pair? (cdr form)) (symbol? (cadr form))
+             (pair? (cddr form)) (list? (caddr form)))
+        `(let ,(cadr form)
+           ,(rewrite-calls-bindings (caddr form))
+           ,@(map rewrite-calls (cdddr form)))
+        (if (and (pair? (cdr form)) (list? (cadr form)))
+            `(,(car form)
+              ,(rewrite-calls-bindings (cadr form))
+              ,@(map rewrite-calls (cddr form)))
+            (map rewrite-calls form))))
    ((and (symbol? (car form)) (memv (car form) portable-word-procs))
     `(call-word ,(car form) ,@(map rewrite-calls (cdr form))))
    ((and (symbol? (car form)) (memv (car form) portable-byte-procs))
@@ -320,6 +441,8 @@
    (else
     (cons (statementize-word-form (car forms))
           (rewrite-tail-sequence (cdr forms) name vars label)))))
+
+(portable-word rewrite-tail-sequence)
 
 (define (rewrite-named-lets forms)
   (map
@@ -376,6 +499,8 @@
              ,(rewrite-word-tests (caddr form)))))
    (else (map rewrite-word-tests form))))
 
+(portable-word rewrite-word-tests)
+
 (define portable-expansion-counter 0)
 
 (define (portable-fresh prefix)
@@ -384,17 +509,29 @@
    (string-append "portable-" prefix "-"
                   (number->string portable-expansion-counter))))
 
+(define (fold-word-arithmetic op args)
+  (cond
+   ((null? args) 0)
+   ((null? (cdr args))
+    (if (eq? op 'w-) `(w- 0 ,(car args)) (car args)))
+   ((null? (cddr args)) `(,op ,(car args) ,(cadr args)))
+   (else (fold-word-arithmetic op
+                               (cons `(,op ,(car args) ,(cadr args))
+                                     (cddr args))))))
+
 (define (word-comparison-chain op args)
   (if (<= (length args) 2)
       (cons op args)
       `(and ,(list op (car args) (cadr args))
             ,(word-comparison-chain op (cdr args)))))
 
+(portable-word word-comparison-chain)
+
 (define (rewrite-word-operators form)
   (cond
    ((eq? form #f) 0)
    ((eq? form #t) 1)
-   ((and (platform-exact-int? form) (< form 0)) (+ form 65536))
+   ((and (platform-exact-int? form) (< form 0)) (platform-bitwise-and form #xFFFF))
    ((not (list? form)) form)
    ((null? form) form)
    ((quoted-syntax-form? form) form)
@@ -417,9 +554,12 @@
     (word-comparison-chain 'ws<= (map rewrite-word-operators (cdr form))))
    ((eq? (car form) '>=)
     (word-comparison-chain 'ws>= (map rewrite-word-operators (cdr form))))
-   ((eq? (car form) '+) `(w+ ,@(map rewrite-word-operators (cdr form))))
-   ((eq? (car form) '-) `(w- ,@(map rewrite-word-operators (cdr form))))
-   ((eq? (car form) '*) `(w* ,@(map rewrite-word-operators (cdr form))))
+   ((eq? (car form) '+)
+    (fold-word-arithmetic 'w+ (map rewrite-word-operators (cdr form))))
+   ((eq? (car form) '-)
+    (fold-word-arithmetic 'w- (map rewrite-word-operators (cdr form))))
+   ((eq? (car form) '*)
+    (fold-word-arithmetic 'w* (map rewrite-word-operators (cdr form))))
    ((eq? (car form) '/) `(w/ ,@(map rewrite-word-operators (cdr form))))
    ((memv (car form) '(modulo remainder))
     `(wmod ,@(map rewrite-word-operators (cdr form))))
@@ -449,6 +589,8 @@
     `(cdr (cdr (cdr ,(rewrite-word-operators (cadr form))))))
    (else (map rewrite-word-operators form))))
 
+(portable-word rewrite-word-operators)
+
 (define (statementize-word-form form)
   (cond
    ((not (list? form)) `(drop-word ,form))
@@ -470,6 +612,8 @@
                        return-word return-t drop-word while))
     form)
    (else `(drop-word ,form))))
+
+(portable-word statementize-word-form)
 
 (define (rewrite-for-each form)
   (cond
@@ -521,6 +665,8 @@
    ((null? (cdr forms)) (list (returnize-word (car forms))))
    (else (cons (car forms) (returnize-sequence (cdr forms))))))
 
+(portable-word returnize-sequence)
+
 (define (returnize-word x)
   (cond
    ((and (pair? x) (eq? (car x) 'if))
@@ -537,7 +683,13 @@
             (else (loop (cdr xs) (cons (car xs) out))))))
    ((and (pair? x) (eq? (car x) 'let-word))
     `(let-word ,(cadr x) ,@(returnize-sequence (cddr x))))
+   ((and (pair? x)
+         (memv (car x) '(set-word! set-car! set-cdr! vector-set!
+                         drop-word while)))
+    `(begin ,x (return-word 0)))
    (else `(return-word ,x))))
+
+(portable-word returnize-word)
 
 (define (portable-word-body body)
   (let loop ((bs body) (out '()))
@@ -552,6 +704,8 @@
           (else
            (loop (cdr bs)
                  (cons (expand-portable-form (car bs)) out))))))
+
+(portable-word portable-word-body)
 
 (define (local-define-form? f)
   (and (pair? f) (eq? (car f) 'define)
@@ -569,6 +723,8 @@
                 (null? (cddr (car xs))))
            (loop (cdr xs)))
           (else #f))))
+
+(portable-word well-formed-let-bindings?)
 
 (define (substitute-formals form params args bound)
   (cond
@@ -759,7 +915,9 @@
            (proc-body
             `(let-word ,(map list vars loop-params)
                (label ,label)
-               ,@(rewrite-tail-sequence body name vars label))))
+               ,@(map (lambda (f)
+                        (rewrite-named-nontail f name proc captures))
+                      (rewrite-tail-sequence body name vars label)))))
       (set! static-procedures (cons proc static-procedures))
       (set! portable-generated-defs
             (cons `(define-word (,proc ,@loop-params ,@captures) ,proc-body)
@@ -798,6 +956,38 @@
                    b (cdr (cadr form))))
                 (cddr form)))
       form))
+
+(define (expand-cases-early-quasi template depth)
+  (cond
+   ((not (pair? template)) template)
+   ((eq? (car template) 'unquote)
+    (if (= depth 1)
+        (list 'unquote (expand-cases-early (cadr template)))
+        (list 'unquote
+              (expand-cases-early-quasi (cadr template) (- depth 1)))))
+   ((eq? (car template) 'unquote-splicing)
+    (if (= depth 1)
+        (list 'unquote-splicing (expand-cases-early (cadr template)))
+        (list 'unquote-splicing
+              (expand-cases-early-quasi (cadr template) (- depth 1)))))
+   ((eq? (car template) 'quasiquote)
+    (list 'quasiquote
+          (expand-cases-early-quasi (cadr template) (+ depth 1))))
+   (else
+    (cons (expand-cases-early-quasi (car template) depth)
+          (expand-cases-early-quasi (cdr template) depth)))))
+
+(define (expand-cases-early form)
+  (cond
+   ((not (pair? form)) form)
+   ((eq? (car form) 'quote) form)
+   ((and (eq? (car form) 'quasiquote) (pair? (cdr form)))
+    (list 'quasiquote (expand-cases-early-quasi (cadr form) 1)))
+   ((eq? (car form) 'case)
+    (expand-cases-early (expand-case form)))
+   (else
+    (cons (expand-cases-early (car form))
+          (expand-cases-early (cdr form))))))
 
 (define inferred-word-globals '())
 
@@ -855,7 +1045,7 @@
          (memv (cadr form) inferred-word-globals))
     (let* ((raw (caddr form))
            (init (if (and (platform-exact-int? raw) (< raw 0))
-                     (+ raw 65536)
+                     (platform-bitwise-and raw #xFFFF)
                      raw)))
       `(define-word ,(cadr form)
          ,(expand-portable-form init))))
@@ -866,6 +1056,8 @@
     `(set-word! ,(cadr form)
                  ,(rewrite-word-globals (caddr form))))
    (else (map rewrite-word-globals form))))
+
+(portable-word rewrite-word-globals)
 
 (define (infer-word-globals forms)
   (set! inferred-word-globals '())
@@ -878,6 +1070,22 @@
              (cons (cadr f) inferred-word-globals))))
    forms)
   (for-each collect-word-assignments forms)
+  ;; Propagate word-ness through direct symbol initializers such as
+  ;; (define abs-next ABS-BASE).
+  (let loop ()
+    (let ((before (length inferred-word-globals)))
+      (for-each
+       (lambda (f)
+         (when (and (pair? f) (eq? (car f) 'define)
+                    (pair? (cdr f)) (symbol? (cadr f))
+                    (pair? (cddr f)) (symbol? (caddr f))
+                    (memv (caddr f) inferred-word-globals)
+                    (not (memv (cadr f) inferred-word-globals)))
+           (set! inferred-word-globals
+                 (cons (cadr f) inferred-word-globals))))
+       forms)
+      (unless (= before (length inferred-word-globals))
+        (loop))))
   (map rewrite-word-globals forms))
 
 (define inferred-word-procedures '())
@@ -886,7 +1094,16 @@
   (or (form-contains-op? body 'call-word)
       (form-contains-op? body 'quasiquote)
       (form-contains-op? body 'string-append)
-      (form-contains-op? body 'cons)))
+      (form-contains-op? body 'cons)
+      (form-contains-op? body 'map)
+      (form-contains-op? body 'filter-list)
+      (form-contains-op? body 'append)
+      (form-contains-op? body 'reverse)
+      (form-contains-op? body 'list)
+      (form-contains-op? body 'car)
+      (form-contains-op? body 'cdr)
+      (form-contains-op? body 'vector)
+      (form-contains-op? body 'vector-ref)))
 
 (define (infer-word-procedures forms)
   (set! inferred-word-procedures '())
@@ -897,7 +1114,134 @@
                 (word-procedure-body? (cddr f)))
        (set! inferred-word-procedures
              (cons (car (cadr f)) inferred-word-procedures))))
-   forms))
+   forms)
+  inferred-word-procedures)
+
+(define (lower-target-primitives-quasi template depth)
+  (cond
+   ((not (pair? template)) template)
+   ((eq? (car template) 'unquote)
+    (if (= depth 1)
+        (list 'unquote (lower-target-primitives (cadr template)))
+        (list 'unquote
+              (lower-target-primitives-quasi (cadr template) (- depth 1)))))
+   ((eq? (car template) 'unquote-splicing)
+    (if (= depth 1)
+        (list 'unquote-splicing (lower-target-primitives (cadr template)))
+        (list 'unquote-splicing
+              (lower-target-primitives-quasi (cadr template) (- depth 1)))))
+   ((eq? (car template) 'quasiquote)
+    (list 'quasiquote
+          (lower-target-primitives-quasi (cadr template) (+ depth 1))))
+   (else
+    (cons (lower-target-primitives-quasi (car template) depth)
+          (lower-target-primitives-quasi (cdr template) depth)))))
+
+(define (lower-target-primitives form)
+  (cond
+   ((not (pair? form)) form)
+   ((eq? (car form) 'quote) form)
+   ((and (eq? (car form) 'quasiquote) (pair? (cdr form)))
+    (list 'quasiquote
+          (lower-target-primitives-quasi (cadr form) 1)))
+   ((eq? (car form) 'platform-bitwise-and)
+    `(wband ,@(map lower-target-primitives (cdr form))))
+   ((eq? (car form) 'platform-bitwise-ior)
+    `(wbor ,@(map lower-target-primitives (cdr form))))
+   ((eq? (car form) 'platform-arithmetic-shift)
+    (let* ((a (lower-target-primitives (cadr form)))
+           (n (lower-target-primitives (caddr form))))
+      (cond ((and (platform-exact-int? n) (< n 0))
+             `(wshr ,a ,(- n)))
+            ((and (platform-exact-int? n) (>= n 0))
+             `(wshl ,a ,n))
+            (else
+             `(if (ws< ,n 0)
+                  (wshr ,a (w- 0 ,n))
+                  (wshl ,a ,n))))))
+   ((eq? (car form) 'platform-exact-int?)
+    `(and (integer? ,(lower-target-primitives (cadr form)))
+          (not (platform-flonum? ,(lower-target-primitives (cadr form))))))
+   ((eq? (car form) 'char?)
+    `(and (integer? ,(lower-target-primitives (cadr form)))
+          (w< ,(lower-target-primitives (cadr form)) 256)))
+   ((eq? (car form) 'member)
+    `(memv ,@(map lower-target-primitives (cdr form))))
+   ((eq? (car form) 'assv)
+    `(assoc ,@(map lower-target-primitives (cdr form))))
+   ((and (eq? (car form) 'max) (= (length form) 3))
+    (let ((a (lower-target-primitives (cadr form)))
+          (b (lower-target-primitives (caddr form))))
+      `(if (w< ,a ,b) ,b ,a)))
+   ((and (eq? (car form) 'min) (= (length form) 3))
+    (let ((a (lower-target-primitives (cadr form)))
+          (b (lower-target-primitives (caddr form))))
+      `(if (w< ,a ,b) ,a ,b)))
+   ((eq? (car form) 'apply)
+    (let ((fn (cadr form))
+          (args (lower-target-primitives (caddr form))))
+      (cond ((eq? fn 'append) `(append-list ,args))
+            ((eq? fn 'max) `(max-list ,args))
+            ((eq? fn 'min) `(min-list ,args))
+            (else 0))))
+   ((eq? (car form) 'guard)
+    `(begin ,@(map lower-target-primitives (cddr form))))
+   ((eq? (car form) 'platform-print)
+    (let ((args (map lower-target-primitives (cdr form))))
+      (if (null? args)
+          0
+          `(begin ,@(map (lambda (a) `(platform-print1 ,a)) args)
+                  0))))
+   ((eq? (car form) 'platform-eval) 0)
+   ((eq? (car form) 'procedure?) 1)
+   ((eq? (car form) 'equal?)
+    `(w= ,@(map lower-target-primitives (cdr form))))
+   ((eq? (car form) 'finite?) 1)
+   ((and (eq? (car form) 'string->list)
+         (pair? (cadr form))
+         (eq? (car (cadr form)) 'substring))
+    `(substring->list
+      ,@(map lower-target-primitives (cdr (cadr form)))))
+   ((memv (car form) '(define define-word define-abs define-abs-word))
+    (if (pair? (cdr form))
+        `(,(car form) ,(cadr form)
+          ,@(map lower-target-primitives (cddr form)))
+        form))
+   ((eq? (car form) 'lambda)
+    (if (pair? (cdr form))
+        `(lambda ,(cadr form)
+           ,@(map lower-target-primitives (cddr form)))
+        form))
+   ((memv (car form) '(let let-word let* letrec))
+    (cond
+     ((and (eq? (car form) 'let)
+           (pair? (cdr form)) (symbol? (cadr form))
+           (pair? (cddr form)) (list? (caddr form)))
+      `(let ,(cadr form)
+         ,(map (lambda (b)
+                 (if (and (pair? b) (pair? (cdr b)))
+                     (cons (car b)
+                           (cons (lower-target-primitives (cadr b))
+                                 (cddr b)))
+                     b))
+               (caddr form))
+         ,@(map lower-target-primitives (cdddr form))))
+     ((and (pair? (cdr form)) (list? (cadr form)))
+      `(,(car form)
+        ,(map (lambda (b)
+                (if (and (pair? b) (pair? (cdr b)))
+                    (cons (car b)
+                          (cons (lower-target-primitives (cadr b))
+                                (cddr b)))
+                    b))
+              (cadr form))
+        ,@(map lower-target-primitives (cddr form))))
+     (else
+      (cons (lower-target-primitives (car form))
+            (lower-target-primitives (cdr form))))))
+   (else
+    (cons (lower-target-primitives (car form))
+          (lower-target-primitives (cdr form))))))
 
 (define (rewrite-static-forms forms)
   (set! forms
@@ -907,6 +1251,8 @@
                 (not (eq? f #t))
                 (not (and (pair? f) (memv (car f) '(import include))))))
          forms))
+  (set! forms (map expand-cases-early forms))
+  (set! forms (map lower-target-primitives forms))
   (set! forms (infer-word-globals forms))
   ;; `define-abs` is a placement request, not a new evaluation rule.  Rewrite
   ;; it to the normal definition form and remember the name so the allocators
@@ -918,11 +1264,17 @@
   (set! portable-lift-names '())
   (set! abs-next ABS-BASE)
   (set! portable-word-names
-        (let loop ((fs forms) (out '()))
-          (cond ((null? fs) out)
-                ((portable-word-form? (car fs))
-                 (loop (cdr fs) (cons (cadr (car fs)) out)))
-                (else (loop (cdr fs) out)))))
+        (append
+         (let loop ((fs forms) (out '()))
+           (cond ((null? fs) out)
+                 ((portable-word-form? (car fs))
+                  (loop (cdr fs) (cons (cadr (car fs)) out)))
+                 (else (loop (cdr fs) out))))
+         (if (get-environment-variable "KLUKJI_INFER_WORDS")
+             (append (infer-word-procedures forms)
+                     (infer-word-named-let-procedures forms)
+                     (infer-word-literal-procedures forms))
+             '())))
   (let* ((rewritten
           (map
            (lambda (form)
@@ -961,6 +1313,8 @@
            (all (append lifted (reverse portable-generated-defs))))
       (collect-portable-procs all)
       (rewrite-calls all))))
+
+(portable-word rewrite-static-forms)
 
 (define (check-byte! value context)
   (unless (and (platform-exact-int? value) (>= value 0) (<= value 255))
@@ -1129,6 +1483,9 @@
       #f)
      ((eq? (static-variable-kind name) 'byte)
       (allocate-abs-variable! name 'byte 1))
+     ((and (> zp-next ZP-LIMIT)
+           (get-environment-variable "KLUKJI_STATIC_ALL"))
+      (allocate-abs-variable! name 'byte 1))
      ((> zp-next ZP-LIMIT)
       (fail (string-append "zero page exhausted at: "
                            (symbol->string name)))
@@ -1154,6 +1511,9 @@
                            (symbol->string name)))
       #f)
      ((eq? (static-variable-kind name) 'word)
+      (allocate-abs-variable! name 'word 2))
+     ((and (> (+ zp-next 1) ZP-LIMIT)
+           (get-environment-variable "KLUKJI_STATIC_ALL"))
       (allocate-abs-variable! name 'word 2))
      ((> (+ zp-next 1) ZP-LIMIT)
       (fail (string-append "zero page exhausted at: "
@@ -1202,6 +1562,8 @@
       (begin (emit! #x8D) (emit2! a))))
 (define (lda-abs! a)  (emit! #xAD) (emit2! a))
 (define (sta-abs! a)  (emit! #x8D) (emit2! a))
+
+(portable-word sta-abs!)
 (define (ldx-abs! a)  (emit! #xAE) (emit2! a))
 (define (ldy-abs! a)  (emit! #xAC) (emit2! a))
 (define (stx-abs! a)  (emit! #x8E) (emit2! a))
@@ -4257,6 +4619,10 @@
       ((wmod) (compile-word-binary (cadr expr) (caddr expr) 'mod))
       ((wshl) (compile-word-binary (cadr expr) (caddr expr) 'shl))
       ((wshr) (compile-word-binary (cadr expr) (caddr expr) 'shr))
+      ((list)
+       (compile-word-expr
+        (let loop ((xs (reverse (cdr expr))) (out 0))
+          (if (null? xs) out (loop (cdr xs) (list 'cons (car xs) out))))))
       ((wbytes)
        (compile-expr (cadr expr))
        (pha!)
@@ -4389,15 +4755,21 @@
                     (compile-expr b) (sta-zp! TEMP2)
                     (pla!) (clc!) (adc-zp! TEMP2)))))
           ((-)
-           (let ((a (cadr expr)) (b (caddr expr)))
-             (cond ((and (platform-exact-int? b) (zero? b))
-                    (compile-expr a))
+           (if (null? (cddr expr))
+               (begin
+                 (lda-imm! 0) (pha!)
+                 (compile-expr (cadr expr))
+                 (sta-zp! TEMP2)
+                 (pla!) (sec!) (sbc-zp! TEMP2))
+               (let ((a (cadr expr)) (b (caddr expr)))
+                 (cond ((and (platform-exact-int? b) (zero? b))
+                        (compile-expr a))
                    ((platform-exact-int? b)
                     (compile-expr a) (sec!) (sbc-imm! b))
                    (else
                     (compile-expr a) (pha!)
                     (compile-expr b) (sta-zp! TEMP2)
-                    (pla!) (sec!) (sbc-zp! TEMP2)))))
+                    (pla!) (sec!) (sbc-zp! TEMP2))))))
           ((eq?)
            (compile-word-compare (cadr expr) (caddr expr) 'w=))
           ((=)
@@ -4932,6 +5304,8 @@
         ((cons)
          (arity! expr 2 2 "cons")
          (for-each (lambda (e) (validate-word-expr! e context)) (cdr expr)))
+        ((list)
+         (for-each (lambda (e) (validate-word-expr! e context)) (cdr expr)))
         ((car cdr)
          (arity! expr 1 1 (safe-op-name op))
          (validate-word-expr! (cadr expr) context))
@@ -5054,12 +5428,16 @@
    ((or (eq? expr #f) (eq? expr #t)) #t)
    ((platform-exact-int? expr) (validate-int! expr context))
    ((char? expr) (validate-char! expr context))
+   ((string? expr) (validate-string-literal! expr context))
    ((symbol? expr) #t)
    ((pair? expr)
     (let ((op (car expr)))
       (case op
-        ((+ - * = < > eq? band bor quotient modulo remainder)
+        ((+ * = < > eq? band bor quotient modulo remainder)
          (arity! expr 2 2 "binary operator")
+         (for-each (lambda (e) (validate-expr! e context)) (cdr expr)))
+        ((-)
+         (arity! expr 1 2 (safe-op-name op))
          (for-each (lambda (e) (validate-expr! e context)) (cdr expr)))
         ((or)
          (arity! expr 0 #f "or")
@@ -5144,13 +5522,15 @@
         (else
          (if (word-expression? expr)
              (validate-word-expr! expr context)
-             (fail (string-append "unknown expression operator: "
-                                  (safe-op-name op))))))))
+             (begin
+               (fail (string-append "unknown expression operator: "
+                                    (safe-op-name op)))))))))
    (else
     (fail (string-append context ": malformed expression")))))
 
 (define (validate-value! expr context)
-  (if (or (platform-exact-int? expr) (char? expr) (symbol? expr) (expression-form? expr))
+  (if (or (platform-exact-int? expr) (char? expr) (string? expr)
+          (symbol? expr) (expression-form? expr))
       (validate-expr! expr context)
       (validate-stmt! expr context)))
 
@@ -5165,18 +5545,18 @@
 
 (define (validate-let! expr context value?)
   (arity! expr 2 #f "let")
-  (unless (list? (cadr expr))
-    (fail "let: bindings must be a list"))
-  (for-each
-   (lambda (binding)
-     (if (not (and (pair? binding) (= (length binding) 2)))
-         (fail "let: each binding must be (name init)")
-         (begin
-           (check-symbol! (car binding) "let binding")
-           (validate-expr! (cadr binding) "let init"))))
-   (cadr expr))
-  (when (list? (cadr expr))
-    (check-distinct-bindings! (cadr expr) "let"))
+  (if (not (list? (cadr expr)))
+      (fail "let: bindings must be a list")
+      (begin
+        (for-each
+         (lambda (binding)
+           (if (not (and (pair? binding) (= (length binding) 2)))
+               (fail "let: each binding must be (name init)")
+               (begin
+                 (check-symbol! (car binding) "let binding")
+                 (validate-expr! (cadr binding) "let init"))))
+         (cadr expr))
+        (check-distinct-bindings! (cadr expr) "let")))
   (if value?
       (for-each (lambda (b) (validate-value! b context)) (cddr expr))
       (for-each (lambda (b) (validate-stmt! b context)) (cddr expr))))
@@ -5429,7 +5809,11 @@
       (fail (string-append "empty procedure: " (symbol->string name))))
     (check-gotos! body (string-append "procedure " (symbol->string name)))
     (set! validating-word-procedure? word?)
-    (for-each (lambda (s) (validate-stmt! s "procedure body")) body)
+    (for-each (lambda (s)
+                (validate-stmt!
+                 s (string-append "procedure "
+                                  (symbol->string name))))
+              body)
     (set! validating-word-procedure? #f)))
 
 (define (validate-forms! forms)
@@ -5787,6 +6171,13 @@
                     (begin)
                     (begin ,@(map expand-form (cddr form))))
                (begin (fail "malformed unless") form)))
+          ((string-append)
+           (if (> (length (cdr form)) 2)
+               (expand-form
+                `(string-append
+                  (string-append ,(cadr form) ,(caddr form))
+                  ,@(cdddr form)))
+               (map-preserving expand-form form)))
           ((quasiquote)
            (if (proper-arity? form 1)
                (expand-form (expand-quasiquote (cadr form) 1))
@@ -5796,18 +6187,28 @@
           (else (map-preserving expand-form form))))
       form))
 
+(define (proper-list-spine? x)
+  (cond ((null? x) #t)
+        ((pair? x) (proper-list-spine? (cdr x)))
+        (else #f)))
+
+(define (proper-shape-tree? x)
+  (cond ((not (pair? x)) #t)
+        ((eq? (car x) 'quote) #t)
+        ((eq? (car x) 'quasiquote) #t)
+        ((not (proper-list-spine? x)) #f)
+        (else (and (proper-shape-tree? (car x))
+                   (proper-shape-tree? (cdr x))))))
+
 (define (check-proper-shapes! forms)
   ;; After macro expansion there is no dotted-pair syntax in the language;
   ;; a dotted application or parameter list is malformed source.
-  (define (walk x)
-    (cond ((null? x) #t)
-          ((not (pair? x)) #f)
-          (else (walk (car x)) (walk (cdr x)))))
   (for-each
    (lambda (form)
      (cond ((null? form) #t)
            ((not (pair? form)) (fail "improper list in source form"))
-           (else (walk form))))
+           ((proper-shape-tree? form) #t)
+           (else (fail "improper list in source form"))))
    forms))
 
 (define (map-preserving f form)
@@ -5984,8 +6385,20 @@
                                      (expand-lambda-form a bound))
                                    (cddr form)))))
         (else
-         (map-preserving (lambda (e) (expand-lambda-form e bound))
-                         form)))))))
+         (if (and (symbol? op)
+                  (memv op bound)
+                  (not (memv op
+                             '(quote quasiquote lambda let let-word let*
+                               letrec if begin define define-word
+                               set! set-word! and or cond case call
+                               call-word funcall make-closure do while
+                               label goto return return-word return-t
+                               drop-word))))
+             `(funcall ,@(map (lambda (a)
+                                (expand-lambda-form a bound))
+                              form))
+             (map-preserving (lambda (e) (expand-lambda-form e bound))
+                             form))))))))
 
 (define (expand-lambdas! forms)
   (set! lambda-defs '())
@@ -6780,6 +7193,17 @@
      (if (w= (car (car lst)) key) (return-word (car lst)))
      (return-word (call-word assoc key (cdr lst)))))
 
+(define runtime-length-form
+  '(define-abs-word (length lst)
+     (let-word ((p lst) (n 0))
+       (label length-runtime-loop)
+       (if (null? p)
+           (return-word n)
+           (begin
+             (set-word! p (cdr p))
+             (set-word! n (w+ n 1))
+             (goto length-runtime-loop))))))
+
 (define runtime-reverse-form
   '(define-abs-word (reverse lst)
      (let-word ((in lst) (out 0))
@@ -6806,6 +7230,129 @@
                   (set-word! p (cdr p))
                   (goto target-symbol-loop))))))
     (set-word! target-symbol-table 0)))
+
+(define runtime-platform-print-form
+  '(define-abs-word (platform-print1 x)
+     (return-word 0)))
+
+(define runtime-platform-output-forms
+  '((define-abs (target-put-ch v)
+       (aset! 48928 0 v)
+       (poke 868 32) (poke 869 191)
+       (poke 872 1) (poke 873 0)
+       (poke 866 11)
+       (poke 1538 32) (ldx 1538) (jsr 58454)
+       (sty 1537)
+       (return 0))
+     (define-abs-word (platform-write-byte b port)
+       (call target-put-ch (wlow b))
+       (return-word 0))
+     (define-abs-word (open-output-file path)
+       (aset! 48992 0 68) (aset! 48992 1 50) (aset! 48992 2 58)
+       (aset! 48992 3 79) (aset! 48992 4 85) (aset! 48992 5 84)
+       (aset! 48992 6 80) (aset! 48992 7 85) (aset! 48992 8 84)
+       (aset! 48992 9 46) (aset! 48992 10 88) (aset! 48992 11 69)
+       (aset! 48992 12 88) (aset! 48992 13 155)
+       (poke 866 3)
+       (poke 868 96) (poke 869 191)
+       (poke 872 0) (poke 873 0)
+       (poke 874 8) (poke 875 0)
+       (poke 1538 32) (ldx 1538) (jsr 58454)
+       (sty 1537)
+       (return-word 0))
+     (define-abs-word (close-output-port port)
+       (poke 866 12)
+       (poke 1538 32) (ldx 1538) (jsr 58454)
+       (return-word 0))))
+
+(define runtime-max-list-form
+  '(define-abs-word (max-list xs)
+     (if (null? xs)
+         (return-word 0)
+         (let-word ((m (car xs)) (p (cdr xs)))
+           (label max-list-runtime-loop)
+           (if (null? p)
+               (return-word m)
+               (begin
+                 (if (w< m (car p)) (set-word! m (car p)) (begin))
+                 (set-word! p (cdr p))
+                 (goto max-list-runtime-loop)))))))
+
+(define runtime-min-list-form
+  '(define-abs-word (min-list xs)
+     (if (null? xs)
+         (return-word 0)
+         (let-word ((m (car xs)) (p (cdr xs)))
+           (label min-list-runtime-loop)
+           (if (null? p)
+               (return-word m)
+               (begin
+                 (if (w< (car p) m) (set-word! m (car p)) (begin))
+                 (set-word! p (cdr p))
+                 (goto min-list-runtime-loop)))))))
+
+(define runtime-list-ref-form
+  '(define-abs-word (list-ref lst n)
+     (let-word ((p lst) (i n))
+       (label list-ref-runtime-loop)
+       (if (w= i 0)
+           (return-word (car p))
+           (begin
+             (set-word! p (cdr p))
+             (set-word! i (w- i 1))
+             (goto list-ref-runtime-loop))))))
+
+(define runtime-string->list-form
+  '(define-abs-word (string->list s)
+     (let-word ((i (w- (string-length s) 1)) (out 0))
+       (label string->list-runtime-loop)
+       (if (ws< i 0)
+           (return-word out)
+           (begin
+             (set-word! out (cons (string-ref s (wlow i)) out))
+             (set-word! i (w- i 1))
+             (goto string->list-runtime-loop))))))
+
+(define runtime-substring->list-form
+  '(define-abs-word (substring->list s start end)
+     (let-word ((i (w- end 1)) (out 0))
+       (label substring->list-runtime-loop)
+       (if (w< i start)
+           (return-word out)
+           (begin
+             (set-word! out (cons (string-ref s (wlow i)) out))
+             (set-word! i (w- i 1))
+             (goto substring->list-runtime-loop))))))
+
+(define runtime-vector->list-form
+  '(define-abs-word (vector->list v)
+     (let-word ((i (w- (vector-length v) 1)) (out 0))
+       (label vector->list-runtime-loop)
+       (if (ws< i 0)
+           (return-word out)
+           (begin
+             (set-word! out (cons (vector-ref v i) out))
+             (set-word! i (w- i 1))
+             (goto vector->list-runtime-loop))))))
+
+(define runtime-list->vector-form
+  '(define-abs-word (list->vector lst)
+     (let-word ((n (length lst)) (v (make-vector n 0)) (i 0) (p lst))
+       (label list->vector-runtime-loop)
+       (if (null? p)
+           (return-word v)
+           (begin
+             (vector-set! v i (car p))
+             (set-word! p (cdr p))
+             (set-word! i (w+ i 1))
+             (goto list->vector-runtime-loop))))))
+
+(define runtime-append-list-form
+  '(define-abs-word (append-list lists)
+     (if (null? lists)
+         (return-word 0)
+         (return-word (append (car lists)
+                              (append-list (cdr lists)))))))
 
 (define runtime-append-form
   '(define-abs-word (append a b)
@@ -6924,8 +7471,10 @@
                      (if (and (= (length params) 1)
                               (memv fn '(car cdr)))
                          (list (list fn (car params)))
-                         (list (cons 'call-word
-                                     (cons fn params))))))
+                         (if (memv fn '(list cons))
+                             (list (cons fn params))
+                             (list (cons 'call-word
+                                         (cons fn params)))))))
            (body-expr (if (null? (cdr body))
                           (car body)
                           `(begin ,@body)))
@@ -7064,16 +7613,51 @@
   (set! second-pass-peepholes 0)
   (set! second-pass-returns 0)
   (set! dead-procedures 0)
+  (unless (defines-procedure? 'platform-print1 forms)
+    (set! forms (append forms (list runtime-platform-print-form))))
+  (for-each
+   (lambda (f)
+     (let ((name (if (pair? (cadr f)) (car (cadr f)) (cadr f))))
+       (unless (defines-procedure? name forms)
+         (set! forms (append forms (list f))))))
+   runtime-platform-output-forms)
   (when (and (not (defines-procedure? 'append forms))
              (or (any? (lambda (f) (form-contains-op? f 'append)) forms)
                  (any? (lambda (f) (form-contains-op? f 'quasiquote)) forms)))
     (set! forms (append forms (list runtime-append-form))))
+  (when (and (not (defines-procedure? 'length forms))
+             (any? (lambda (f) (form-contains-op? f 'length)) forms))
+    (set! forms (append forms (list runtime-length-form))))
   (when (and (not (defines-procedure? 'memv forms))
-             (any? (lambda (f) (form-contains-op? f 'memv)) forms))
+             (any? (lambda (f) (or (form-contains-op? f 'memv)
+                                  (form-contains-op? f 'member))) forms))
     (set! forms (append forms (list runtime-memv-form))))
   (when (and (not (defines-procedure? 'assoc forms))
-             (any? (lambda (f) (form-contains-op? f 'assoc)) forms))
+             (any? (lambda (f) (or (form-contains-op? f 'assoc)
+                                  (form-contains-op? f 'assv))) forms))
     (set! forms (append forms (list runtime-assoc-form))))
+  (when (and (not (defines-procedure? 'string->list forms))
+             (any? (lambda (f) (form-contains-op? f 'string->list)) forms))
+    (set! forms (append forms (list runtime-string->list-form))))
+  (when (and (not (defines-procedure? 'list->vector forms))
+             (any? (lambda (f) (form-contains-op? f 'list->vector)) forms))
+    (set! forms (append forms (list runtime-list->vector-form))))
+  (when (and (not (defines-procedure? 'list-ref forms))
+             (any? (lambda (f) (form-contains-op? f 'list-ref)) forms))
+    (set! forms (append forms (list runtime-list-ref-form))))
+  (when (and (not (defines-procedure? 'substring->list forms))
+             (any? (lambda (f) (form-contains-op? f 'substring))
+                   forms))
+    (set! forms (append forms (list runtime-substring->list-form))))
+  (when (and (not (defines-procedure? 'vector->list forms))
+             (any? (lambda (f) (form-contains-op? f 'vector->list))
+                   forms))
+    (set! forms (append forms (list runtime-vector->list-form))))
+  (when (and (not (defines-procedure? 'append-list forms))
+             (any? (lambda (f) (form-contains-op? f 'apply)) forms))
+    (set! forms (append forms (list runtime-append-list-form
+                                    runtime-max-list-form
+                                    runtime-min-list-form))))
   (when (and (not (defines-procedure? 'reverse forms))
              (or (any? (lambda (f) (form-contains-op? f 'map)) forms)
                  (any? (lambda (f) (form-contains-op? f 'filter-list)) forms)
@@ -7104,7 +7688,8 @@
   ;; PASS 1: analyze the full source and validate every definition.
   (analyze-program! forms)
   (guard (exn
-          (else (fail "malformed source form rejected by validator")))
+          (else
+           (fail "malformed source form rejected by validator")))
     (validate-forms! forms))
   (if (pair? errors)
       (begin

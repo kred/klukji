@@ -793,37 +793,38 @@ The 130XE wrote `03`.
 
 ## Full compiler attempt
 
-Compiling `atari/compiler.scm` itself as a target program was attempted with
-the empty library:
+Compiling `atari/compiler.scm` itself as a target program now passes the whole
+validator.  The full build needs both static-arena allocation and automatic
+word-procedure inference for the front-end helper layer:
 
 ```sh
 cd atari
-./build-game ../.opencode/tmp/empty-lib.scm compiler.scm OUT.xex
-# 219 validation errors, build failed
+KLUKJI_STATIC_ALL=1 KLUKJI_INFER_WORDS=1   ./build-game ../.opencode/tmp/empty-lib.scm compiler.scm OUT.xex
+# 0 validation errors; code generation reaches $3ABA5
+# ERROR: code overlaps reserved Atari memory: ends at $3aba5
 ```
 
-The full attempt has fallen from 219 errors to 2:
+The last validation blockers were raw calls inside `case` bodies, named lets
+and word-valued helpers in normal definitions, variadic arithmetic,
+non-tail named-loop calls, mutable let bindings misread as calls, and the
+host `platform-*`/I/O surface.  These are now expanded or lowered before
+validation:
 
-```text
-let: bindings must be a list            (one named let in rewrite-named-tail)
-malformed source form rejected by validator
-```
+- `case` expands before call and word rewriting.
+- Named lets and procedures with wide word values are promoted to word
+  procedures, and non-tail loop calls become recursive word calls.
+- Automatic inference is gated by `KLUKJI_INFER_WORDS` so ordinary programs
+  keep the strict byte/word diagnostics (the compiler and semantic suites
+  remain 140/140 and 52/52).
+- `platform-bitwise-*`, shifts, `char?`, `member`, `assv`, `max`/`min`,
+  `list-ref`, `string->list`, `list->vector`, `apply` over list procedures,
+  and `guard` are lowered to target forms/runtime helpers.
+- DOS CIO output helpers and `platform-print1` are injected for the target.
 
-The first-class ID limit is gone: IDs are assigned only to value-used
-procedures, so the 8-bit table now covers the actual first-class set.  The
-remaining named loop is the last validation blocker.  Extracting it into
-plain word-recursive helpers was tried, but it exposed 34 deeper
-procedure-typing errors and was reverted; that history is recorded in
-`full-compiler-gaps.txt`.
-
-A targeted annotation experiment lowered the named let but cascaded into
-map/length/string-append/negative-literal and raw-call errors (15 after fixes),
-so it was reverted.  The next attempt needs a closed word-procedure inference
-over the whole front-end helper layer rather than piecemeal annotations.
-
-The remaining work is that typing pass, the named loop, and the banked image
-layout.  Even a validation-clean build would be far larger than the resident
-code window.
+At 0 validation errors the image is roughly 240 KB (`$3ABA5`), far beyond the
+resident code window.  The next required step is banked code/heap layout:
+split the compiler into resident and banked segments, add cross-bank call
+trampolines, and only then retry a native run and stage2/stage3 identity.
 
 The three fixup resolvers are also compiled by the main compiler:
 
