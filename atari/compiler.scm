@@ -6839,13 +6839,14 @@
 (define (map-call-form? form)
   (and (list? form)
        (memv (car form) '(map for-each))
-       (= (length form) 3)
-       (pair? (cadr form))
-       (eq? (car (cadr form)) 'lambda)
-       (list? (cadr (cadr form)))
-       (pair? (cadr (cadr form)))
-       (null? (cdr (cadr (cadr form))))
-       (pair? (cddr (cadr form)))))
+       (>= (length form) 3)
+       (or (and (pair? (cadr form))
+                (eq? (car (cadr form)) 'lambda)
+                (list? (cadr (cadr form)))
+                (= (length (cadr (cadr form)))
+                   (- (length form) 2))
+                (pair? (cddr (cadr form))))
+           (symbol? (cadr form)))))
 
 (define (lower-map-for-each form bound)
   (cond
@@ -6854,51 +6855,73 @@
    ((quoted-syntax-form? form) form)
    ((map-call-form? form)
     (let* ((kind (car form))
-           (lambda-form (cadr form))
-           (param (car (cadr lambda-form)))
-           (body (map (lambda (f)
-                        (lower-map-for-each f (cons param bound)))
-                      (cddr lambda-form)))
-           (lst (lower-map-for-each (caddr form) bound))
-           (captures
-            (filter-list
-             (lambda (v) (memv v bound))
-             (free-vars-body body (list param))))
-           (proc (portable-fresh "map-proc"))
-           (list-param (portable-fresh "map-list"))
-           (out-param (portable-fresh "map-out"))
-           (loop-label (portable-fresh "map-loop"))
+           (fn (cadr form))
+           (lambda? (and (pair? fn) (eq? (car fn) 'lambda)))
+           (lists (map (lambda (x) (lower-map-for-each x bound))
+                       (cddr form)))
+           (params (if lambda?
+                       (cadr fn)
+                       (map (lambda (x) (portable-fresh "map-arg"))
+                            lists)))
+           (body (if lambda?
+                     (map (lambda (f)
+                            (lower-map-for-each
+                             f (append params bound)))
+                          (cddr fn))
+                     (if (and (= (length params) 1)
+                              (memv fn '(car cdr)))
+                         (list (list fn (car params)))
+                         (list (cons 'call-word
+                                     (cons fn params))))))
            (body-expr (if (null? (cdr body))
                           (car body)
                           `(begin ,@body)))
+           (captures
+            (filter-list
+             (lambda (v) (memv v bound))
+             (if lambda?
+                 (free-vars-body body params)
+                 '())))
+           (proc (portable-fresh "map-proc"))
+           (list-params (map (lambda (x) (portable-fresh "map-list"))
+                             lists))
+           (out-param (portable-fresh "map-out"))
+           (loop-label (portable-fresh "map-loop"))
+           (loop-cond (if (null? (cdr list-params))
+                          `(null? ,(car list-params))
+                          `(or ,@(map (lambda (x) `(null? ,x))
+                                      list-params))))
+           (bindings (map list params
+                          (map (lambda (x) `(car ,x)) list-params)))
+           (advance (map (lambda (x) `(set-word! ,x (cdr ,x)))
+                         list-params))
            (proc-body
             (if (eq? kind 'map)
                 `(let-word ((,out-param 0))
                    (label ,loop-label)
-                   (if (null? ,list-param)
+                   (if ,loop-cond
                        (return-word
                         (call-word reverse ,out-param))
                        (begin
-                         (let-word ((,param (car ,list-param)))
+                         (let-word ,bindings
                            (set-word! ,out-param
                                       (cons ,body-expr ,out-param)))
-                         (set-word! ,list-param (cdr ,list-param))
+                         ,@advance
                          (goto ,loop-label))))
                 `(begin
                    (label ,loop-label)
-                   (if (null? ,list-param)
+                   (if ,loop-cond
                        (return-word 0)
                        (begin
-                         (let-word ((,param (car ,list-param)))
-                           ,@body)
-                         (set-word! ,list-param (cdr ,list-param))
+                         (let-word ,bindings ,@body)
+                         ,@advance
                          (goto ,loop-label)))))))
       (set! static-procedures (cons proc static-procedures))
       (set! map-generated-defs
-            (cons `(define-word (,proc ,list-param ,@captures)
+            (cons `(define-word (,proc ,@list-params ,@captures)
                      ,proc-body)
                   map-generated-defs))
-      `(call-word ,proc ,lst ,@captures)))
+      `(call-word ,proc ,@lists ,@captures)))
    ((memv (car form) '(let let-word))
     (if (not (and (pair? (cdr form))
                   (well-formed-let-bindings? (cadr form))))

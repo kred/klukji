@@ -747,6 +747,16 @@ make -C selfhost test-sym-inject-pass
 
 The 130XE wrote `02 03 04 06` and `01 01 05`.
 
+Named-procedure and multi-list `map`/`for-each` are also lowered, including
+`(map car lst)` and two-list lambdas:
+
+```sh
+make -C selfhost test-map-general-pass
+# map-general: named 1/3, two-list 11/22, for-each 33
+```
+
+The 130XE wrote `01 03 0B 16 21`.
+
 Global word inference turns `define` variables with word initializers or
 word assignments into `define-word`, and rewrites their `set!` calls to
 `set-word!`.  Mixed byte/word expression contexts now coerce by low-byte or
