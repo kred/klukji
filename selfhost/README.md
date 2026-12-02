@@ -826,6 +826,13 @@ resident code window.  The next required step is banked code/heap layout:
 split the compiler into resident and banked segments, add cross-bank call
 trampolines, and only then retry a native run and stage2/stage3 identity.
 
+Current target caveats: `platform-eval` and generic `apply` are stubs, so
+user-defined `define-macro` transformers are not yet functional on the Atari;
+`platform-print1` is a no-op, so compiler diagnostics are silent there; and
+the injected DOS output helpers currently open a fixed `D2:OUTPUT.XEX` and
+ignore the requested path.  These must be replaced before claiming full
+self-hosting.
+
 The three fixup resolvers are also compiled by the main compiler:
 
 ```sh
