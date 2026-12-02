@@ -152,3 +152,4 @@ selfhost/.qq-portable*
 selfhost/.map-for-each-portable*
 selfhost/.sym-inject-portable*
 selfhost/.infer-coerce-portable*
+selfhost/.first-class-many-portable*

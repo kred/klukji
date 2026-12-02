@@ -4,8 +4,8 @@
 # quasiquote + word-expression statements: 72
 # map/for-each + symbol injection: 151 (more host lambdas compiled)
 # byte/word coercion + global word inference + platform stubs: 3
+# closure IDs only for value-used procedures: 2
 
 # Latest errors:
-too many procedures for first-class function IDs
 let: bindings must be a list
 malformed source form rejected by validator

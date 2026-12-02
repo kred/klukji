@@ -161,6 +161,9 @@ test-sym-inject-pass:
 test-infer-coerce-pass:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-infer-coerce-pass.py
+test-first-class-many-pass:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-first-class-many-pass.py
 
 test-label-position-hw:
 	cd ../atari && $(MAKE) build-game

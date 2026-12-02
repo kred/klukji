@@ -760,6 +760,17 @@ make -C selfhost test-infer-coerce-pass
 
 The 130XE wrote `12 34 05 01 00`.
 
+Closure IDs are now assigned only to procedures actually used as first-class
+values, not to every top-level procedure.  A 300-procedure program with one
+lambda funcall compiles and runs:
+
+```sh
+make -C selfhost test-first-class-many-pass
+# first-class-many: 300 procedures + lambda funcall = 3
+```
+
+The 130XE wrote `03`.
+
 ## Full compiler attempt
 
 Compiling `atari/compiler.scm` itself as a target program was attempted with
@@ -771,24 +782,22 @@ cd atari
 # 219 validation errors, build failed
 ```
 
-The full attempt has fallen from 219 errors to 3:
+The full attempt has fallen from 219 errors to 2:
 
 ```text
-too many procedures for first-class function IDs
 let: bindings must be a list            (one named let in rewrite-named-tail)
 malformed source form rejected by validator
 ```
 
-The reductions came from c…r accessors, static frames, quasiquote, word
-statements, map/symbol injection, byte/word coercion, global word inference,
-and target platform stubs.  Broad procedure annotation and word-named-let
-lifting were tried, but overexposed map/type errors and were reverted; the
-results are recorded in `full-compiler-gaps.txt`.
+The first-class ID limit is gone: IDs are assigned only to value-used
+procedures, so the 8-bit table now covers the actual first-class set.  The
+remaining named loop is the last validation blocker.  Extracting it into
+plain word-recursive helpers was tried, but it exposed 34 deeper
+procedure-typing errors and was reverted; that history is recorded in
+`full-compiler-gaps.txt`.
 
-The remaining blockers are architectural: the 8-bit first-class procedure ID
-limit, one host named loop, and the missing banked layout.  The source still
-needs a banked image because even a successful build would be far larger than
-the resident code window.
+The remaining work is the named loop plus the banked image layout.  Even a
+validation-clean build would be far larger than the resident code window.
 
 The three fixup resolvers are also compiled by the main compiler:
 

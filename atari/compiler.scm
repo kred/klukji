@@ -23,6 +23,7 @@
 (include "platform.scm")
 
 
+
 ;; ---------------------------------------------------------------------
 ;; Association lists
 ;; ---------------------------------------------------------------------
@@ -6632,19 +6633,19 @@
         (or (form-contains-op? forms 'make-closure)
             (form-contains-op? forms 'funcall)))
   (set! user-procedure-order (collect-user-procedures forms))
-  (when (and first-class-used? (> (length user-procedure-order) 255))
-    (fail "too many procedures for first-class function IDs"))
-  (set! user-procedure-ids
-        (let loop ((names user-procedure-order) (i 0) (out '()))
-          (if (null? names) (reverse out)
-              (loop (cdr names) (+ i 1)
-                    (cons (cons (car names) i) out)))))
   (let ((used-names (if first-class-used?
                         (collect-used-procedures forms user-procedure-order)
                         '())))
-    (set! used-procedure-ids
-          (filter-list (lambda (entry) (memv (car entry) used-names))
-                       user-procedure-ids)))
+    (set! user-procedure-ids
+          (let loop ((names user-procedure-order) (i 0) (out '()))
+            (cond ((null? names) (reverse out))
+                  ((memv (car names) used-names)
+                   (loop (cdr names) (+ i 1)
+                         (cons (cons (car names) i) out)))
+                  (else (loop (cdr names) i out)))))
+    (set! used-procedure-ids user-procedure-ids)
+    (when (and first-class-used? (> (length used-procedure-ids) 255))
+      (fail "too many procedures for first-class function IDs")))
   (set! funcall-procedures (collect-funcall-procedures forms))
   (pre-scan-procedures! forms)
   (when (get-environment-variable "KLUKJI_STATIC_ALL")
@@ -7130,7 +7131,7 @@
             (lda-imm! (platform-arithmetic-shift HEAP-BASE -8))
             (sta-abs! (+ HEAP-PTR 1)))
           (when first-class-used?
-            (lda-imm! (length user-procedure-order))
+            (lda-imm! (length used-procedure-ids))
             (sta-zp! CLOSURE-NEXT)
             (for-each
              (lambda (entry)
