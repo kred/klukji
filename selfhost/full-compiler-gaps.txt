@@ -30,7 +30,9 @@ malformed source form rejected by validator
 #   output helpers are injected.
 # - Full build result: 0 validation errors.
 # - Code generation reaches $3ABA5 (~240 KB), then reports code overlap.
-# - Next: banked code/heap layout and cross-bank trampolines.
+# - Next: overlay layout.  The 232357-byte image exceeds the 130XE's
+#   entire 128 KB RAM, so banking alone is insufficient; resident core plus
+#   disk-loaded overlays (or major code-size reduction) is required.
 # Semantic stubs still required for full functionality:
 # - platform-eval and generic apply are 0; define-macro transformers do not
 #   run on target yet.

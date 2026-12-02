@@ -821,10 +821,13 @@ validation:
   and `guard` are lowered to target forms/runtime helpers.
 - DOS CIO output helpers and `platform-print1` are injected for the target.
 
-At 0 validation errors the image is roughly 240 KB (`$3ABA5`), far beyond the
-resident code window.  The next required step is banked code/heap layout:
-split the compiler into resident and banked segments, add cross-bank call
-trampolines, and only then retry a native run and stage2/stage3 identity.
+At 0 validation errors the image is roughly 240 KB (`$3ABA5`).  That is
+larger than the 130XE's entire 128 KB of RAM, so bank switching alone cannot
+hold it.  The next required step is an overlay layout: keep the parser,
+validator, symbol/table core, and bank switcher resident, and load colder
+front-end/codegen/optimizer segments from disk on demand.  A major code-size
+reduction would be needed before a purely banked image is possible.  Only
+then can a native run and stage2/stage3 identity be retried.
 
 Current target caveats: `platform-eval` and generic `apply` are stubs, so
 user-defined `define-macro` transformers are not yet functional on the Atari;
