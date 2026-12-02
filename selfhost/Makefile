@@ -149,6 +149,9 @@ test-case-compare-pass:
 test-cr-pass:
 	cd ../atari && $(MAKE) build-game
 	cd ../selfhost && $(PYTHON) test-cr-pass.py
+test-qq-pass:
+	cd ../atari && $(MAKE) build-game
+	cd ../selfhost && $(PYTHON) test-qq-pass.py
 
 test-label-position-hw:
 	cd ../atari && $(MAKE) build-game

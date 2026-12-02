@@ -1,39 +1,28 @@
 # Full compiler attempts: atari/compiler.scm as target
-# command: cd atari && ./build-game ../.opencode/tmp/empty-lib.scm compiler.scm OUT.xex
 # baseline: 219 validation errors
-# with word c...r accessors + KLUKJI_STATIC_ALL=1: 155 validation errors
+# c...r + KLUKJI_STATIC_ALL=1: 155
+# quasiquote + word-expression statements: 72
 
-# Remaining grouped errors (static-all build):
+# Remaining grouped errors (latest build):
   37 top level
-  21 unknown expression operator: call-word
-  19 unknown statement operator: quasiquote
-  17 unknown expression operator: car
-   7 unknown expression operator: list?
-   6 unknown statement operator: map
-   6 unknown statement operator: cons
-   4 unknown word expression operator: map
-   4 procedure body
-   3 unknown word expression operator: eq?
+   7 unknown expression operator: call-word
    3 unknown statement operator: string->number
    3 unknown expression operator: get-environment-variable
-   2 unknown word expression operator: memv
+   3 unknown expression operator: car
+   2 unknown word expression operator: map
    2 unknown statement operator: memv
-   2 unknown expression operator: memv
-   2 unknown expression operator: map
+   1 unknown word procedure: string->symbol
    1 unknown word expression operator: let
    1 unknown word expression operator: call
-   1 unknown statement operator: string->symbol
    1 unknown statement operator: number->string
    1 unknown statement operator: list?
-   1 unknown statement operator: for-each
-   1 unknown statement operator: cdr
    1 unknown expression operator: platform-flonum?
-   1 unknown expression operator: length
+   1 unknown expression operator: list?
    1 unknown expression operator: integer?
    1 unknown expression operator: cons
-   1 unknown expression operator: cadr
    1 unknown expression operator: caar
    1 unknown expression operator: assoc
    1 too many procedures for first-class function IDs
+   1 procedure body
+   1 not a word procedure: string->symbol
    1 malformed source form rejected by validator
-   1 let

@@ -4650,10 +4650,11 @@
         ((goto) (jmp! (cadr stmt)))
         ((call) (emit-call! stmt))
         (else
-         (if (expression-form? stmt)
-             (compile-expr stmt)
-             (fail (string-append "unknown statement: "
-                                  (safe-op-name op))))))))))
+         (cond ((expression-form? stmt) (compile-expr stmt))
+               ((word-expression? stmt) (compile-word-expr stmt))
+               (else
+                (fail (string-append "unknown statement: "
+                                     (safe-op-name op)))))))))))
 
 ;; ---------------------------------------------------------------------
 ;; Validation
@@ -5191,10 +5192,12 @@
                                   (symbol->string name))))))
         ((call) (validate-procedure-call! stmt context))
         (else
-         (if (expression-form? stmt)
-             (validate-expr! stmt context)
-             (fail (string-append "unknown statement operator: "
-                                  (safe-op-name op))))))))))
+         (cond ((expression-form? stmt) (validate-expr! stmt context))
+               ((word-expression? stmt)
+                (validate-word-expr! stmt context))
+               (else
+                (fail (string-append "unknown statement operator: "
+                                     (safe-op-name op)))))))))))
 
 (define (collect-tag form tag acc)
   (if (pair? form)
@@ -5450,6 +5453,47 @@
                      ,@(cdr clause))))
              clauses))))
 
+(define (quasiquote-symbol name)
+  `(call-word string->symbol ,(symbol->string name)))
+
+(define (expand-quasiquote template depth)
+  (cond
+   ((not (pair? template)) (expand-quote template))
+   ((eq? (car template) 'unquote)
+    (if (= depth 1)
+        (cadr template)
+        (list 'cons (list 'quote 'unquote)
+              (list 'cons
+                    (expand-quasiquote (cadr template) (- depth 1))
+                    0))))
+   ((eq? (car template) 'unquote-splicing)
+    (if (= depth 1)
+        (begin (fail "unquote-splicing outside a list") 0)
+        (list 'cons (list 'quote 'unquote-splicing)
+              (list 'cons
+                    (expand-quasiquote (cadr template) (- depth 1))
+                    0))))
+   ((eq? (car template) 'quasiquote)
+    (list 'cons (list 'quote 'quasiquote)
+          (list 'cons
+                (expand-quasiquote (cadr template) (+ depth 1))
+                0)))
+   (else (expand-quasiquote-list template depth))))
+
+(define (expand-quasiquote-list template depth)
+  (cond
+   ((null? template) 0)
+   ((not (pair? template)) (expand-quasiquote template depth))
+   ((and (pair? (car template))
+         (eq? (car (car template)) 'unquote-splicing)
+         (= depth 1))
+    `(call-word append
+                ,(cadr (car template))
+                ,(expand-quasiquote-list (cdr template) depth)))
+   (else
+    `(cons ,(expand-quasiquote (car template) depth)
+           ,(expand-quasiquote-list (cdr template) depth)))))
+
 (define (expand-form form)
   (if (pair? form)
       (let ((op (car form)))
@@ -5558,6 +5602,10 @@
                     (begin)
                     (begin ,@(map expand-form (cddr form))))
                (begin (fail "malformed unless") form)))
+          ((quasiquote)
+           (if (proper-arity? form 1)
+               (expand-form (expand-quasiquote (cadr form) 1))
+               (begin (fail "quasiquote expects one argument") form)))
           ((case) (expand-form (expand-case form)))
           ((letrec) form)
           (else (map-preserving expand-form form))))
@@ -5765,6 +5813,7 @@
    ((eq? (car form) op) #t)
    (else (let loop ((xs form))
            (cond ((null? xs) #f)
+                 ((not (pair? xs)) (form-contains-op? xs op))
                  ((form-contains-op? (car xs) op) #t)
                  (else (loop (cdr xs))))))))
 
@@ -6532,6 +6581,33 @@
                 forms)))
     (cons kept (- (length forms) (length kept)))))
 
+(define runtime-append-form
+  '(define-abs-word (append a b)
+     (let-word ((src a) (rev 0))
+       (label append-runtime-rev)
+       (if (null? src)
+           (begin)
+           (begin
+             (set-word! rev (cons (car src) rev))
+             (set-word! src (cdr src))
+             (goto append-runtime-rev)))
+       (let-word ((out b))
+         (label append-runtime-forward)
+         (if (null? rev)
+             (return-word out)
+             (begin
+               (set-word! out (cons (car rev) out))
+               (set-word! rev (cdr rev))
+               (goto append-runtime-forward)))))))
+
+(define (defines-procedure? name forms)
+  (any? (lambda (f)
+          (and (pair? f)
+               (memv (car f) '(define define-word define-abs-word define-abs))
+               (pair? (cadr f))
+               (eq? (car (cadr f)) name)))
+        forms))
+
 (define (compile-program forms path)
   (set! code '())
   (set! code-len 0)
@@ -6584,6 +6660,10 @@
   (set! second-pass-peepholes 0)
   (set! second-pass-returns 0)
   (set! dead-procedures 0)
+  (when (and (not (defines-procedure? 'append forms))
+             (or (any? (lambda (f) (form-contains-op? f 'append)) forms)
+                 (any? (lambda (f) (form-contains-op? f 'quasiquote)) forms)))
+    (set! forms (append forms (list runtime-append-form))))
   (set! forms (rewrite-static-forms forms))
   ;; PASS 0: expand user macros, then built-ins, then lift lambdas.
   (set! forms

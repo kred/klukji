@@ -721,6 +721,18 @@ make -C selfhost test-case-compare-pass
 
 The 130XE wrote `14 1E 01 00 01 01 01 01`.
 
+Quasiquote now expands to target `cons`/`append` construction, including
+`unquote` and `unquote-splicing`.  A two-argument target `append` procedure is
+injected when needed, and word expressions are allowed as statements so
+constructed lists can be evaluated for effect:
+
+```sh
+make -C selfhost test-qq-pass
+# qq-pass: (1 2 3 4) from quasiquote and splicing
+```
+
+The 130XE wrote `01 02 03 04 01`.
+
 ## Full compiler attempt
 
 Compiling `atari/compiler.scm` itself as a target program was attempted with
@@ -732,13 +744,14 @@ cd atari
 # 219 validation errors, build failed
 ```
 
-With word `c…r` accessors and `KLUKJI_STATIC_ALL=1`, the same attempt reports
-155 errors; zero-page let-arena exhaustion and c…r failures are gone.  The
+With word `c…r` accessors and `KLUKJI_STATIC_ALL=1`, the attempt reports 155
+errors; with quasiquote and word-expression statements it reports 72.  The
 grouped list is in `full-compiler-gaps.txt`.  The largest remaining blockers
-are host-only `quasiquote`/`map`/`for-each`, `call-word` in byte contexts,
-byte-context `car`/`list?`, host environment/eval calls, and the 37 top-level
-forms that are still host-only.  The source also needs a banked layout: even a
-successful image would be far larger than the resident code window.
+are the 37 top-level host forms, `map`/`for-each`, `call-word` in byte
+contexts, byte-context `car`/`list?`, host environment/eval calls, target
+`string->symbol` injection, and the 8-bit first-class procedure ID limit.  The
+source also needs a banked layout: even a successful image would be far larger
+than the resident code window.
 
 The three fixup resolvers are also compiled by the main compiler:
 

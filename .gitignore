@@ -148,3 +148,4 @@ selfhost/.decode-stripped-portable*
 selfhost/.decode-full-portable*
 selfhost/.case-compare-portable*
 selfhost/.cr-portable*
+selfhost/.qq-portable*
