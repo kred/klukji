@@ -54,6 +54,15 @@
            (desugar (if (null? table) f (expand-local-calls f table))))
          rest)))
 
+(define symbol-ids '())
+(define (symbol-id sym)
+  (let ((hit (assoc sym symbol-ids)))
+    (if hit
+        (cdr hit)
+        (let ((id (+ 1 (length symbol-ids))))
+          (set! symbol-ids (cons (cons sym id) symbol-ids))
+          id))))
+
 (define (cons-list xs)
   (if (null? xs)
       0
@@ -85,7 +94,7 @@
          (let ((a (lower-datum (car x)))
                (d (lower-datum (cdr x))))
            (and a d `(cons ,a ,d))))
-        ((symbol? x) (symbol-expr x))
+        ((symbol? x) (symbol-id x))
         ((string? x) (string-expr x))
         ((vector? x)
          `(call-word vfl
@@ -190,19 +199,50 @@
     form)
    (else `(return-word ,(desugar form)))))
 
+(define (symbol-init-forms)
+  (if (null? symbol-ids)
+      '()
+      (list
+       (list 'set-word! 'scnt (length symbol-ids))
+       (list 'set-word! 'stab
+             (let loop ((ids symbol-ids) (out 0))
+               (if (null? ids)
+                   out
+                   (loop (cdr ids)
+                         (list 'cons
+                               (list 'cons
+                                     (cdr (car ids))
+                                     (string-expr
+                                      (symbol->string (car (car ids)))))
+                               out))))))))
+
 (define (main)
   (let* ((args (cdr (command-line)))
          (src (car args))
-         (dst (cadr args)))
-    (call-with-input-file src
-      (lambda (in)
-        (call-with-output-file dst
-          (lambda (out)
-            (let loop ()
-              (let ((form (read in)))
-                (unless (eof-object? form)
-                  (write (desugar form) out)
-                  (newline out)
-                  (loop))))))))))
+         (dst (cadr args))
+         (forms (call-with-input-file src
+                  (lambda (in)
+                    (let loop ((acc '()))
+                      (let ((x (read in)))
+                        (if (eof-object? x)
+                            (reverse acc)
+                            (loop (cons x acc))))))))
+         (out-forms (map desugar forms))
+         (defs (filter (lambda (f)
+                         (and (pair? f)
+                              (memv (car f)
+                                    '(define define-word define-abs
+                                      define-abs-word define-macro))))
+                       out-forms))
+         (rest (filter (lambda (f)
+                         (not (and (pair? f)
+                                   (memv (car f)
+                                         '(define define-word define-abs
+                                           define-abs-word define-macro)))))
+                       out-forms)))
+    (call-with-output-file dst
+      (lambda (out)
+        (for-each (lambda (f) (write f out) (newline out))
+                  (append defs (symbol-init-forms) rest))))))
 
 (main)

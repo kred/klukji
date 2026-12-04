@@ -363,3 +363,27 @@ not a table overflow.  The host lowering expands quoted compiler data into
 large runtime `cons`/string/vector constructor expressions, making top-level
 initialization enormous.  The next step is a static data/quote representation
 or module-by-module loading, not more runtime constructors.
+
+## Static symbol-table initialization
+
+Quoted symbols now lower to compile-time IDs, and the dynamic runtime symbol
+table is initialized once per unique symbol:
+
+```text
+runtime-layer symbol-quote-test2 -> [1, 1]
+runtime-layer symbol-runtime-test -> [97, 98, 1, 1, 1, 1]
+```
+
+The generated initialization is placed after all definitions and before
+executable forms, preserving bcomp's definition-first convention.
+
+Retrying the full desugared main source with this static symbol table still
+stalls during top-level code emission:
+
+```text
+pc $3D05 after 300M steps, output 0, err 0
+```
+
+Per-occurrence strings/vectors and the remaining large tables still expand
+into runtime constructors.  A true static data representation or modular
+loading is still required before the main source can finish.
