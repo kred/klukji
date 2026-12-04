@@ -160,6 +160,8 @@ test-map-general-pass:
 	cd ../selfhost && $(PYTHON) test-map-general-pass.py
 test-compact-budget:
 	cd ../selfhost && $(PYTHON) test-compact-budget.py
+test-cold-overlay:
+	cd ../selfhost && $(PYTHON) test-cold-overlay.py
 test-word-let: stage1
 	cd ../selfhost && $(PYTHON) test-word-let.py
 test-filter-list-pass:

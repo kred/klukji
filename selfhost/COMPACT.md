@@ -113,3 +113,27 @@ Moving `stmt-cas` and `stmt-let` would free roughly 1.2 KB before loader and
 trampoline costs, enough for word comparisons and the next named-let attempt.
 The existing `partition.py`/`bcomp-overlay.scm` tooling is the starting point;
 it must be ported to the current bcomp.
+
+## Bank-2 cold-overlay prototype
+
+`bcomp-overlay2.scm` ports the overlay loader to the current compact core
+(word `let`, loader, DOS overlay open, bank-2 copy).  `partition.py` moves
+`stmt-cas` and `stmt-let` out of the resident image:
+
+```sh
+make -C selfhost test-cold-overlay
+# cold-overlay: partitioned stmt-cas, stmt-let
+#   (1411 file-backed bytes at $4000, 1243 resident bytes saved)
+# cold-overlay: partitioned stage1 compiled word-let -> 7
+# cold-overlay: overlay 1412 bytes, stage2 raw 39297 bytes (needs linkage)
+```
+
+The partitioned stage1 executes both cold procedures from bank 2 and compiles
+a real program.  The unpartitioned stage2 with the loader is 39,297 bytes and
+crashes at `$B7C5`, confirming that the next step is not another language
+feature but stage2 overlay linkage.
+
+The raw stage2 still needs a fixed trampoline/runtime segment shared by
+stage2 and stage3 (the `test-cond-overlay.py` pattern).  Once that linkage is
+in place, stage2/stage3 byte identity can be checked again, and only then
+should `w<`/`w>` or named `let` be added to the compact core.

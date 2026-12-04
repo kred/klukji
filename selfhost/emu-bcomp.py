@@ -78,16 +78,17 @@ class Cio:
 
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         print(__doc__)
         return 1
-    compiler, source, outpath = sys.argv[1:]
+    compiler, source, outpath = sys.argv[1:4]
+    overlay = sys.argv[4] if len(sys.argv) == 5 else None
     mem, segs, run, raw = load_xex(compiler)
     cpu = CPU(mem)
     cpu.pc = run
-    cio = Cio(source, outpath)
+    cio = Cio(source, outpath, overlay)
     cpu.cio_hook = cio.handle
-    cpu.run(200000000)
+    cpu.run(400000000)
     if cio.output:
         open(outpath, "wb").write(cio.output)
     print(f"pc=${cpu.pc:04X} steps={cpu.steps} halt={cpu.reason}")

@@ -158,3 +158,5 @@ selfhost/.filter-list-portable*
 selfhost/.word-let-test.xex
 selfhost/.stage3-*.xex
 selfhost/.stage4-*.xex
+selfhost/.cold-*
+selfhost/.ov-*
