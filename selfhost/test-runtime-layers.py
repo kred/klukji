@@ -60,12 +60,16 @@ def main():
     run_case("make-vector-test",
              ["native-runtime.scm", "make-vector-runtime.scm"], [9, 0])
     run_case("symbol-quote-test2",
-             ["native-runtime.scm", "symbol-runtime.scm"], [1, 1])
+             ["native-runtime.scm", "symbol-runtime.scm"], [1, 1, 1])
     run_case("string-vector-quote-test",
              ["native-runtime.scm", "symbol-runtime.scm"], [98, 9, 104])
     run_case("symbol-runtime-test",
              ["native-runtime.scm", "symbol-runtime.scm"],
              [97, 98, 1, 1, 1, 1])
+    run_case("host-ho-test",
+             ["native-runtime.scm", "symbol-runtime.scm",
+              "make-vector-runtime.scm"],
+             [7, 0, 6, 0])
     return 0
 
 

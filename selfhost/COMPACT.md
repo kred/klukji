@@ -441,3 +441,63 @@ desugared source 217974 bytes, constant blob 85174 bytes
 So the source-level constructor explosion is gone, but the compact compiler
 still stalls during top-level emission.  The next requirement is module
 splitting/loading or larger compiler tables, not more constant lowering.
+
+## Host higher-order lowering and alpha-renaming
+
+The host front-end now lowers `map`/`for-each` to generated helper
+procedures and alpha-renames every source definition, local binding, and
+label to a unique eight-character name.  Quoted data is left untouched.
+
+A probe with deliberately long, colliding procedure names plus `map`,
+`for-each`, and multiple labels returns:
+
+```text
+runtime-layer host-ho-test -> [7, 0, 6, 0]
+```
+
+All earlier runtime-layer probes still pass.  Running the host pass over
+`atari/compiler.scm` now produces a 215,477-byte source with:
+
+```text
+defs 617  unique-prefixes 617  collision-groups 0
+```
+
+This removes the eight-character table collisions that previously collapsed
+the main source to a much smaller procedure count.
+
+## Larger global table
+
+The compact core had 128 global table entries at `$5000-$5800`; the main
+source needs 147 globals.  The local table moved from `$5800` to `$5A00`,
+giving the global table `$5000-$5A00` (160 entries) and leaving
+`$5A00-$6000` (96 entries) for locals.
+
+The overlay self-host still closes:
+
+```text
+cold-overlay-selfhost: stage2 == stage3, 38113 bytes, overlay 3098 bytes
+cold-overlay-selfhost: sha1 4b9c856010c32c837459b15a632df8b3b9aa5a73
+cold-overlay-selfhost: stage2 compiled word-let -> 7
+cold-overlay-selfhost: stage2 compiled w</w> -> 1/0/1/0
+```
+
+The main source still does not compile.  After the table fix, the compact
+compiler reaches top-level emission and stops with `err 4`; the first
+unresolved `call` token is `vector-ref`.  This is not a constant-data or
+table-capacity problem:
+
+- bcomp treats `(define ...)` procedures and globals as byte-sized, but the
+  main source uses `define` for word procedures and word initializers.
+- bcomp word procedures require explicit `return-word`; the main source relies
+  on implicit value returns.
+- bcomp supports `let`/`let-word` only in statement position; the main source
+  has word `let` initializers at top level and in expressions.
+- bcomp does not understand `caar`/`cadr`/`caddr`, `append`, `length`,
+  `assoc`, `null?`, and similar R7RS calls without a host lowering.
+
+The main compiler already infers word procedures, word globals, and return
+conventions in `analyze-program!`/`word-procedure-body?`/`returnize-word`.
+The next real step is to feed that inferred type/return information into the
+host lowering so it emits `define-word`/`call-word`/`return-word` and
+word-`let` where required, rather than treating the main source as an
+untyped bcomp program.

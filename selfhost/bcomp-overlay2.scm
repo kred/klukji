@@ -133,10 +133,10 @@
    (call bank-off)
    (return 0))
  (define-abs (tab-addr page i off)
-   ;; $4000 procedures, $5000 globals, $5800 locals.
+   ;; $4000 procedures, $5000 globals (to $5A00), $5A00 locals.
    (set! tab-page 64)
    (if (= page 169) (set! tab-page 80))
-   (if (= page 173) (set! tab-page 88))
+   (if (= page 173) (set! tab-page 90))
    (set-word! tab-adr
               (w+ (wbytes 0 tab-page)
                   (w+ (wshl (wbytes i 0) 4) off)))

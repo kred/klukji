@@ -54,6 +54,315 @@
            (desugar (if (null? table) f (expand-local-calls f table))))
          rest)))
 
+
+;; ------------------------------------------------------------------
+;; Host-side map / for-each lowering
+;; ------------------------------------------------------------------
+
+(define ho-counter 0)
+(define ho-defs '())
+
+(define (ho-fresh prefix)
+  (set! ho-counter (+ ho-counter 1))
+  (string->symbol (string-append prefix (number->string ho-counter))))
+
+(define (unique-syms xs)
+  (let loop ((in xs) (seen '()) (out '()))
+    (cond ((null? in) (reverse out))
+          ((memv (car in) seen) (loop (cdr in) seen out))
+          (else (loop (cdr in) (cons (car in) seen)
+                      (cons (car in) out))))))
+
+(define (free-vars-body forms bound)
+  (unique-syms
+   (let loop ((fs forms) (out '()))
+     (if (null? fs)
+         out
+         (loop (cdr fs) (append (free-vars (car fs) bound) out))))))
+
+(define (free-vars form bound)
+  (cond
+   ((symbol? form) (if (memv form bound) '() (list form)))
+   ((not (pair? form)) '())
+   ((memv (car form) '(quote quasiquote)) '())
+   ((eq? (car form) 'lambda)
+    (free-vars-body (cddr form) (append (cadr form) bound)))
+   ((and (memv (car form) '(let let* let-word))
+         (pair? (cdr form)) (list? (cadr form)))
+    (let* ((bs (cadr form))
+           (names (map car bs))
+           (inits (apply append
+                         (map (lambda (b) (free-vars (cadr b) bound)) bs)))
+           (body (free-vars-body (cddr form) (append names bound))))
+      (append inits body)))
+   ((and (memv (car form) '(define define-word define-abs define-abs-word))
+         (pair? (cdr form)))
+    (let ((sig (cadr form)))
+      (if (pair? sig)
+          (free-vars-body (cddr form) (append (cdr sig) bound))
+          (free-vars-body (cddr form) bound))))
+   ((memv (car form) '(set! set-word!))
+    (append (if (memv (cadr form) bound) '() (list (cadr form)))
+            (free-vars (caddr form) bound)))
+   ((memv (car form) '(call call-word))
+    (apply append (map (lambda (a) (free-vars a bound)) (cddr form))))
+   (else
+    (apply append (map (lambda (a) (free-vars a bound)) (cdr form))))))
+
+(define (lower-ho form bound)
+  (cond
+   ((not (pair? form)) form)
+   ((memv (car form) '(quote quasiquote)) form)
+   ((memv (car form) '(map for-each)) (lower-ho-call form bound))
+   ((eq? (car form) 'case)
+    `(case ,(lower-ho (cadr form) bound)
+       ,@(map (lambda (cl)
+                (if (and (pair? cl) (eq? (car cl) 'else))
+                    `(else ,@(map (lambda (b) (lower-ho b bound))
+                                  (cdr cl)))
+                    `(,(car cl)
+                      ,@(map (lambda (b) (lower-ho b bound))
+                            (cdr cl)))))
+              (cddr form))))
+   ((eq? (car form) 'lambda)
+    `(lambda ,(cadr form)
+       ,@(map (lambda (b)
+                (lower-ho b (append (cadr form) bound)))
+              (cddr form))))
+   ((and (memv (car form) '(let let* let-word))
+         (pair? (cdr form)) (list? (cadr form)))
+    (let* ((bs (cadr form))
+           (names (map car bs))
+           (inits (map (lambda (b)
+                         (if (and (pair? b) (pair? (cdr b)))
+                             (list (car b) (lower-ho (cadr b) bound))
+                             b))
+                       bs)))
+      `(,(car form) ,inits
+        ,@(map (lambda (b) (lower-ho b (append names bound)))
+               (cddr form)))))
+   ((and (memv (car form) '(define define-word define-abs define-abs-word))
+         (pair? (cdr form)))
+    (let ((sig (cadr form)))
+      (if (pair? sig)
+          `(,(car form) ,sig
+            ,@(map (lambda (b) (lower-ho b (append (cdr sig) bound)))
+                   (cddr form)))
+          `(,(car form) ,sig
+            ,@(map (lambda (b) (lower-ho b bound)) (cddr form))))))
+   (else (map (lambda (x) (lower-ho x bound)) form))))
+
+(define (lower-ho-call form bound)
+  (let* ((kind (car form))
+         (fn (cadr form))
+         (lists (map (lambda (x) (lower-ho x bound)) (cddr form)))
+         (lambda? (and (pair? fn) (eq? (car fn) 'lambda)))
+         (params (if lambda?
+                     (cadr fn)
+                     (map (lambda (x) (ho-fresh "a")) lists)))
+         (body (if lambda?
+                   (map (lambda (b)
+                          (lower-ho b (append params bound)))
+                        (cddr fn))
+                   (if (eq? kind 'map)
+                       (list (cons 'call-word (cons fn params)))
+                       (list (cons 'call (cons fn params))))))
+         (captures (if lambda?
+                       (filter (lambda (v) (memv v bound))
+                               (free-vars-body body params))
+                       '()))
+         (proc (ho-fresh (if (eq? kind 'map) "mp" "fe")))
+         (out (ho-fresh "o"))
+         (loop (ho-fresh "l"))
+         (list-params (map (lambda (x) (ho-fresh "s")) lists))
+         (capture-params (map (lambda (x) (ho-fresh "c")) captures))
+         (bindings (map list params (map (lambda (x) `(car ,x)) list-params)))
+         (advance (map (lambda (x) `(set-word! ,x (cdr ,x))) list-params))
+         (end-test (if (null? list-params)
+                       0
+                       (if (null? (cdr list-params))
+                           `(w= ,(car list-params) 0)
+                           `(or ,@(map (lambda (x) `(w= ,x 0))
+                                       list-params))))))
+    (when (and lambda? (not (= (length params) (length lists))))
+      (error "map/for-each lambda arity mismatch" form))
+    (if (eq? kind 'map)
+        (begin
+          (when (not (= (length body) 1))
+            (error "map lambda must have one body form" form))
+          (set! ho-defs
+                (cons
+                 `(define-word (,proc ,@list-params ,@capture-params)
+                    (let-word ((,out 0))
+                      (label ,loop)
+                      (if ,end-test
+                          (return-word (call-word reverse ,out))
+                          (begin
+                            (let-word ,bindings
+                              (set-word! ,out (cons ,(car body) ,out)))
+                            ,@advance
+                            (goto ,loop)))))
+                 ho-defs))
+          `(call-word ,proc ,@lists ,@captures))
+        (begin
+          (set! ho-defs
+                (cons
+                 `(define-abs-word (,proc ,@list-params ,@capture-params)
+                    (label ,loop)
+                    (if ,end-test
+                        (return-word 0)
+                        (begin
+                          (let-word ,bindings ,@body)
+                          ,@advance
+                          (goto ,loop))))
+                 ho-defs))
+          `(call-word ,proc ,@lists ,@captures)))))
+
+(define (lower-ho-forms forms)
+  (set! ho-defs '())
+  (let ((out (map (lambda (f) (lower-ho f '())) forms)))
+    (append out (reverse ho-defs))))
+
+;; ------------------------------------------------------------------
+;; Alpha-renaming to unique eight-character names
+;; ------------------------------------------------------------------
+
+(define rename-counter 0)
+(define top-map '())
+
+(define (rename-fresh prefix)
+  (set! rename-counter (+ rename-counter 1))
+  (string->symbol (string-append prefix (number->string rename-counter))))
+
+(define (def-name form)
+  (and (pair? form)
+       (memv (car form) '(define define-word define-abs define-abs-word))
+       (pair? (cdr form))
+       (let ((sig (cadr form)))
+         (cond ((symbol? sig) sig)
+               ((and (pair? sig) (symbol? (car sig))) (car sig))
+               (else #f)))))
+
+(define (top-resolve sym)
+  (let ((hit (assoc sym top-map)))
+    (if hit (cdr hit) sym)))
+
+(define (resolve sym env)
+  (let ((hit (assoc sym env)))
+    (if hit (cdr hit) (top-resolve sym))))
+
+(define (bind-one sym)
+  (cons sym (rename-fresh "v")))
+
+(define (bind-params p)
+  (cond ((null? p) '())
+        ((symbol? p) (list (bind-one p)))
+        ((pair? p) (cons (bind-one (car p)) (bind-params (cdr p))))
+        (else '())))
+
+(define (rename-param-tree p env)
+  (cond ((null? p) '())
+        ((symbol? p) (resolve p env))
+        ((pair? p) (cons (resolve (car p) env)
+                         (rename-param-tree (cdr p) env)))
+        (else p)))
+
+(define (collect-labels form)
+  (cond ((not (pair? form)) '())
+        ((memv (car form) '(quote quasiquote)) '())
+        ((eq? (car form) 'label) (list (cadr form)))
+        ((memv (car form) '(lambda define define-word define-abs define-abs-word)) '())
+        (else (append (collect-labels (car form))
+                      (collect-labels (cdr form))))))
+
+(define (label-map forms)
+  (let loop ((fs forms) (seen '()) (out '()))
+    (cond ((null? fs) out)
+          ((memv (car fs) seen) (loop (cdr fs) seen out))
+          (else (loop (cdr fs) (cons (car fs) seen)
+                      (cons (cons (car fs) (rename-fresh "l")) out))))))
+
+(define (label-resolve sym labels)
+  (let ((hit (assoc sym labels)))
+    (if hit (cdr hit) sym)))
+
+(define (rename form env labels)
+  (cond
+   ((symbol? form) (resolve form env))
+   ((not (pair? form)) form)
+   ((memv (car form) '(quote quasiquote)) form)
+   ((eq? (car form) 'lambda)
+    (let* ((p (cadr form))
+           (benv (bind-params p))
+           (env2 (append benv env))
+           (labels2 (label-map (cddr form))))
+      `(lambda ,(rename-param-tree p benv)
+         ,@(map (lambda (b) (rename b env2 labels2)) (cddr form)))))
+   ((and (memv (car form) '(let let* let-word))
+         (pair? (cdr form)) (list? (cadr form)))
+    (let* ((bs (cadr form))
+           (benv (map (lambda (b)
+                        (if (and (pair? b) (symbol? (car b)))
+                            (bind-one (car b))
+                            b))
+                      bs))
+           (inits
+            (let loop ((bs bs) (benv benv) (env2 env) (out '()))
+              (if (null? bs)
+                  (reverse out)
+                  (let* ((b (car bs)) (hit (car benv)) (n (cdr hit)))
+                    (loop (cdr bs) (cdr benv) (cons hit env2)
+                          (cons (list n (rename (cadr b) env2 labels))
+                                out))))))
+           (env2 (append benv env)))
+      `(,(car form) ,inits
+        ,@(map (lambda (b) (rename b env2 labels)) (cddr form)))))
+   ((memv (car form) '(define define-word define-abs define-abs-word))
+    (let ((sig (cadr form)) (new-name (top-resolve (def-name form))))
+      (if (pair? sig)
+          (let* ((benv (bind-params (cdr sig)))
+                 (env2 (append benv env))
+                 (labels2 (label-map (cddr form))))
+            `(,(car form) (,new-name ,@(rename-param-tree (cdr sig) benv))
+              ,@(map (lambda (b) (rename b env2 labels2)) (cddr form))))
+          `(,(car form) ,new-name
+            ,@(map (lambda (b) (rename b env labels)) (cddr form))))))
+   ((eq? (car form) 'label) `(label ,(label-resolve (cadr form) labels)))
+   ((eq? (car form) 'goto) `(goto ,(label-resolve (cadr form) labels)))
+   ((memv (car form) '(call call-word))
+    `(,(car form)
+      ,(if (symbol? (cadr form))
+           (top-resolve (cadr form))
+           (rename (cadr form) env labels))
+      ,@(map (lambda (a) (rename a env labels)) (cddr form))))
+   ((eq? (car form) 'case)
+    `(case ,(rename (cadr form) env labels)
+       ,@(map (lambda (cl)
+                (if (and (pair? cl) (eq? (car cl) 'else))
+                    `(else ,@(map (lambda (b) (rename b env labels))
+                                  (cdr cl)))
+                    `(,(car cl)
+                      ,@(map (lambda (b) (rename b env labels))
+                            (cdr cl)))))
+              (cddr form))))
+   (else (map (lambda (x) (rename x env labels)) form))))
+
+(define (rename-forms forms)
+  (set! rename-counter 0)
+  (set! top-map '())
+  (for-each
+   (lambda (f)
+     (let ((n (def-name f)))
+       (when (and n (not (assoc n top-map)))
+         (set! top-map (cons (cons n (rename-fresh "p")) top-map)))))
+   forms)
+  (let ((top-labels (label-map (filter (lambda (f) (not (def-name f))) forms))))
+    (map (lambda (f)
+           (if (def-name f)
+               (rename f '() '())
+               (rename f '() top-labels)))
+         forms)))
+
 (define symbol-ids '())
 (define (symbol-id sym)
   (let ((hit (assoc sym symbol-ids)))
@@ -236,22 +545,20 @@
     form)
    (else `(return-word ,(desugar form)))))
 
+(define (symbol-values)
+  (let loop ((ids symbol-ids) (out 0))
+    (if (null? ids)
+        out
+        (loop (cdr ids)
+              (cons (cons (cdr (car ids)) (symbol->string (car (car ids)))) out)))))
+
 (define (symbol-init-forms)
   (if (null? symbol-ids)
       '()
       (list
        (list 'set-word! 'scnt (length symbol-ids))
        (list 'set-word! 'stab
-             (let loop ((ids symbol-ids) (out 0))
-               (if (null? ids)
-                   out
-                   (loop (cdr ids)
-                         (list 'cons
-                               (list 'cons
-                                     (cdr (car ids))
-                                     (string-const
-                                      (symbol->string (car (car ids)))))
-                               out))))))))
+             (list-const (symbol-values))))))
 
 (define (constant-init-forms)
   (if (null? constants)
@@ -364,14 +671,19 @@
          (base (if (pair? (cddr args))
                    (string->number (caddr args))
                    40960))
-         (forms (call-with-input-file src
-                  (lambda (in)
-                    (let loop ((acc '()))
-                      (let ((x (read in)))
-                        (if (eof-object? x)
-                            (reverse acc)
-                            (loop (cons x acc))))))))
-         (out-forms (map desugar forms))
+         (raw-forms (call-with-input-file src
+                      (lambda (in)
+                        (let loop ((acc '()))
+                          (let ((x (read in)))
+                            (if (eof-object? x)
+                                (reverse acc)
+                                (loop (cons x acc))))))))
+         (forms (filter (lambda (f)
+                          (not (and (pair? f)
+                                    (memv (car f) '(import include)))))
+                        raw-forms))
+         (forms (lower-ho-forms forms))
+         (out-forms (rename-forms (map desugar forms)))
          (defs (filter (lambda (f)
                          (and (pair? f)
                               (memv (car f)
@@ -384,14 +696,15 @@
                                          '(define define-word define-abs
                                            define-abs-word define-macro)))))
                        out-forms)))
-    (let* ((const-def (if (null? constants)
+    (let* ((symbol-init (symbol-init-forms))
+           (const-def (if (null? constants)
                           '()
                           (list '(define-word kcv 0))))
            (defs (append defs const-def))
            (init (append (if (null? constants)
                              '()
                              (list (list 'set-word! 'kcv base)))
-                         (symbol-init-forms))))
+                         symbol-init)))
       (when (pair? constants)
         (write-constant-blob (string-append dst ".const") base))
       (call-with-output-file dst

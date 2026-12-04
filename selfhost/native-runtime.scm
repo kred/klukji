@@ -38,6 +38,16 @@
    (wbytes (mem-read (whigh (w+ p 3)) (wlow (w+ p 3)))
            (mem-read (whigh (w+ p 4)) (wlow (w+ p 4))))))
 
+(define-word (reverse lst)
+  (let-word ((out 0))
+    (label rev-loop)
+    (if (w= lst 0)
+        (return-word out)
+        (begin
+          (set-word! out (cons (car lst) out))
+          (set-word! lst (cdr lst))
+          (goto rev-loop)))))
+
 (define-word (memv x lst)
   (label MEMV)
   (if (or (neq? (wlow lst) 0) (neq? (whigh lst) 0))
