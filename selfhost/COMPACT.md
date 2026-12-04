@@ -59,6 +59,17 @@ Every feature lands with:
 2. a bcomp self-host (stage2/stage3 identity),
 3. a size report against these budgets.
 
+### Naming rule
+
+bcomp compares identifiers in an eight-character name field.  Two
+procedures whose names share the same first eight characters collide in
+stage2 even if the host compiler accepts them.  New names must be at most
+eight characters or have a unique eight-character prefix.  Run
+`rename_long.py` and reject its `collisions` report before adding a feature.
+The first `let-word` attempt failed exactly this way: `stmt-let-word`
+collided with `stmt-let`; renaming it to `stmt-lw` restored stage2/stage3
+identity.
+
 ## Feature ladder
 
 Start with the smallest missing language concepts and keep each step

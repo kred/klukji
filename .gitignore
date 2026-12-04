@@ -155,3 +155,6 @@ selfhost/.infer-coerce-portable*
 selfhost/.first-class-many-portable*
 selfhost/.map-general-portable*
 selfhost/.filter-list-portable*
+selfhost/.word-let-test.xex
+selfhost/.stage3-*.xex
+selfhost/.stage4-*.xex
