@@ -1,0 +1,10 @@
+(define-abs-word nx 0)
+(define-abs-word (nx-test)
+  (let-word loop ((i 0) (acc 0))
+    (if (w= i 5)
+        acc
+        (loop (w+ i 1) (w+ acc i)))))
+(set-word! nx (call-word nx-test))
+(poke 1536 (wlow nx))
+(poke 1537 (whigh nx))
+(label DONE) (goto DONE)

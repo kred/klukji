@@ -23,19 +23,29 @@ def main():
          os.path.join(SELF, "bcomp-overlay2.scm"), STAGE0],
         cwd=os.path.join(ROOT, "atari"), check=True,
         stdout=subprocess.DEVNULL)
-    subprocess.run(
-        ["csi", "-s", os.path.join(SELF, "desugar-named-let.scm"),
-         SRC, DESUGARED], check=True, stdout=subprocess.DEVNULL)
-    subprocess.run(
-        [PY, os.path.join(SELF, "emu-bcomp.py"), STAGE0, DESUGARED, OUT],
-        check=True, stdout=subprocess.DEVNULL)
-    mem, segs, run, raw = load_xex(OUT)
-    cpu = CPU(mem)
-    cpu.pc = run
-    cpu.run(2000000)
-    got = cpu.mem[0x600] | (cpu.mem[0x601] << 8)
-    if got != 10:
-        raise SystemExit("desugared named let output %d, want 10" % got)
+    cases = [
+        ("named-let-host-test.scm", "explicit return"),
+        ("named-let-expr-test.scm", "value return"),
+    ]
+    for name, label in cases:
+        src = os.path.join(SELF, name)
+        desugared = os.path.join(SELF, ".named-desugared-" + name)
+        out = os.path.join(SELF, ".named-desugared-" + name + ".xex")
+        subprocess.run(
+            ["csi", "-s", os.path.join(SELF, "desugar-named-let.scm"),
+             src, desugared], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(
+            [PY, os.path.join(SELF, "emu-bcomp.py"), STAGE0, desugared, out],
+            check=True, stdout=subprocess.DEVNULL)
+        mem, segs, run, raw = load_xex(out)
+        cpu = CPU(mem)
+        cpu.pc = run
+        cpu.run(2000000)
+        got = cpu.mem[0x600] | (cpu.mem[0x601] << 8)
+        if got != 10:
+            raise SystemExit("%s (%s) output %d, want 10"
+                             % (name, label, got))
+        print("named-let-desugar: %s -> 10" % label)
     print("named-let-desugar: host lowering compiled 0..4 sum = 10")
     return 0
 

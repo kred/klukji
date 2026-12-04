@@ -235,3 +235,27 @@ cold-overlay-selfhost: stage2 compiled w</w> -> 1/0/1/0
 The next step is to broaden this host lowering (expression-position named
 lets, list/vector/string forms, type annotations) and run it over the main
 compiler source before feeding the compact compiler.
+
+## Main-source desugaring attempt
+
+The host desugarer now handles both explicit-return and value-return named
+lets.  Running it over `atari/compiler.scm` rewrites 73 named loops and
+produces a 220 KB source with no reader errors.
+
+Feeding that source to the compact compiler gets past collection but stops
+with the first unsupported forms:
+
+```text
+err 8, token "define" (length 6)   ; local define inside a procedure body
+err 6, token "make..." (length 11) ; make-vector/make-string in byte context
+```
+
+Both desugared named-let cases compile and return 10:
+
+```text
+named-let-desugar: explicit return -> 10
+named-let-desugar: value return -> 10
+```
+
+The next browser blockers are therefore local-define lowering and `make-*`
+word construction/type inference, not named let.
