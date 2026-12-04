@@ -169,3 +169,29 @@ IDENTICAL
 The hardware build also compiled `word-let-test.scm` to a program that
 returned `7`.  This is the first verified bank-2 self-host identity for the
 compact core.
+
+## Word `<` layer in the overlay core
+
+The overlay core now also compiles unsigned word `<` conditions.  The first
+overlay feature consumes almost all remaining resident room:
+
+```text
+cold-overlay-selfhost: stage2 == stage3, 38792 bytes, overlay 1411 bytes
+cold-overlay-selfhost: sha1 1144a15c5bd3332325360b59ca1ad5cd483c9b5d
+cold-overlay-selfhost: stage2 compiled word-let -> 7
+cold-overlay-selfhost: stage2 compiled w< -> 1/0
+```
+
+Stage2 code ends at `$B755`; the shared RC segment starts at `$B770`, leaving
+27 bytes.  Hardware reproduced the same result:
+
+```text
+hardware w< result: 1 0
+stage2   38792 1144a15c5bd3332325360b59ca1ad5cd483c9b5d
+stage3hw 38792 1144a15c5bd3332325360b59ca1ad5cd483c9b5d
+IDENTICAL
+```
+
+The next layer cannot be added resident.  Move `stmt-lw` (728 bytes in the
+bcomp map) into the same bank-2 overlay first, which should free enough room
+for `w>` and a named-let attempt while keeping the `$B770` trampoline.

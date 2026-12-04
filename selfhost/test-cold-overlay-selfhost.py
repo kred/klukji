@@ -256,6 +256,19 @@ def main():
     if got != 7:
         raise SystemExit("stage2 word-let output %d, want 7" % got)
     print("cold-overlay-selfhost: stage2 compiled word-let -> 7")
+
+    lt_out = os.path.join(SELF, ".cold2-wordlt.xex")
+    subprocess.run([PY, os.path.join(SELF, "emu-bcomp.py"), STAGE2,
+                    os.path.join(SELF, "word-lt-test.scm"), lt_out, ovl_path],
+                   check=True, stdout=subprocess.DEVNULL)
+    mem, segs, run_addr, raw = load_xex(lt_out)
+    cpu = CPU(mem)
+    cpu.pc = run_addr
+    cpu.run(1000000)
+    if cpu.mem[0x600] != 1 or cpu.mem[0x601] != 0:
+        raise SystemExit("stage2 word-lt output %d/%d, want 1/0"
+                         % (cpu.mem[0x600], cpu.mem[0x601]))
+    print("cold-overlay-selfhost: stage2 compiled w< -> 1/0")
     return 0
 
 
