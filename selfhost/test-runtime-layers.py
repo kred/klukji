@@ -51,7 +51,7 @@ def run_case(name, sources, want):
 
 def main():
     build_stage0()
-    run_case("quote-list-test", ["native-runtime.scm"], [2, 0])
+    run_case("quote-list-test", ["native-runtime.scm", "make-vector-runtime.scm"], [2, 0])
     run_case("make-vector-test",
              ["native-runtime.scm", "make-vector-runtime.scm"], [9, 0])
     run_case("symbol-quote-test2",

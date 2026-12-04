@@ -387,3 +387,30 @@ pc $3D05 after 300M steps, output 0, err 0
 Per-occurrence strings/vectors and the remaining large tables still expand
 into runtime constructors.  A true static data representation or modular
 loading is still required before the main source can finish.
+
+## Static constant table (`kcv`)
+
+Quoted lists, strings, and vectors are now interned into one runtime constant
+vector:
+
+- each unique constant is initialized once after definitions;
+- occurrences become `(vector-ref kcv id)`;
+- symbol names reuse the same string constants.
+
+Runtime-layer probes all pass:
+
+```text
+quote-list [2, 0], make-vector [9, 0], symbol-quote [1, 1],
+string-vector [98, 9, 104], symbol-runtime [97, 98, 1, 1, 1, 1]
+```
+
+The full main source still stalls in top-level emission:
+
+```text
+desugared source 359817 bytes
+pc $7AD9 after 300M steps, output 0, err 0
+```
+
+The constant table reduces per-occurrence constructors, but the compact
+compiler must still compile every initialization form.  A binary data segment
+or module loader is required to move the constant table out of source code.

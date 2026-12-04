@@ -63,20 +63,61 @@
           (set! symbol-ids (cons (cons sym id) symbol-ids))
           id))))
 
+(define constant-keys '())
+(define constants '())
+
+(define (intern-constant key expr)
+  (let ((hit (assoc key constant-keys)))
+    (if hit
+        (cdr hit)
+        (let ((id (length constant-keys)))
+          (set! constant-keys (cons (cons key id) constant-keys))
+          (set! constants (cons (cons id expr) constants))
+          id))))
+
+(define (const-ref id) (list 'vector-ref 'kcv id))
+
+(define (raw-string-expr s)
+  `(call-word sfl ,(cons-list (map char->integer (string->list s)))))
+
 (define (cons-list xs)
   (if (null? xs)
       0
       `(cons ,(car xs) ,(cons-list (cdr xs)))))
 
-(define (string-expr s)
-  `(call-word sfl ,(cons-list (map char->integer (string->list s)))))
+(define (list-expr x)
+  (cond ((null? x) 0)
+        ((pair? x)
+         (list 'cons (lower-datum (car x)) (list-expr (cdr x))))
+        (else (lower-datum x))))
+
+(define (string-const s)
+  (const-ref (intern-constant (list 'str s) (raw-string-expr s))))
+
+(define (list-const x)
+  (const-ref (intern-constant (list 'lst x) (list-expr x))))
+
+(define (vector-const v)
+  (const-ref
+   (intern-constant
+    (list 'vec (vector->list v))
+    `(call-word vfl ,(list-expr (vector->list v))))))
 
 (define (symbol-expr sym)
-  `(call-word s2y ,(string-expr (symbol->string sym))))
+  (string-const (symbol->string sym)))
+
+(define (has-unquote? x depth)
+  (cond ((not (pair? x)) #f)
+        ((eq? (car x) 'unquote)
+         (or (= depth 1) (has-unquote? (cadr x) (- depth 1))))
+        ((eq? (car x) 'quasiquote)
+         (has-unquote? (cadr x) (+ depth 1)))
+        (else (or (has-unquote? (car x) depth)
+                  (has-unquote? (cdr x) depth)))))
 
 (define (qq x depth)
   (cond
-   ((not (pair? x)) (list 'quote x))
+   ((not (and (pair? x) (has-unquote? x depth))) (lower-datum x))
    ((eq? (car x) 'unquote)
     (if (= depth 1)
         (desugar (cadr x))
@@ -90,25 +131,18 @@
 
 (define (lower-datum x)
   (cond ((null? x) 0)
-        ((pair? x)
-         (let ((a (lower-datum (car x)))
-               (d (lower-datum (cdr x))))
-           (and a d `(cons ,a ,d))))
+        ((pair? x) (list-const x))
         ((symbol? x) (symbol-id x))
-        ((string? x) (string-expr x))
-        ((vector? x)
-         `(call-word vfl
-            ,(cons-list (map lower-datum (vector->list x)))))
+        ((string? x) (string-const x))
+        ((vector? x) (vector-const x))
         ((or (integer? x) (boolean? x) (char? x)) x)
         (else #f)))
 
 (define (desugar form)
   (cond
    ((not (pair? form))
-    (cond ((string? form) (string-expr form))
-          ((vector? form)
-           `(call-word vfl
-              ,(cons-list (map desugar (vector->list form)))))
+    (cond ((string? form) (string-const form))
+          ((vector? form) (vector-const form))
           (else form)))
    ((eq? (car form) 'quote)
     (or (lower-datum (cadr form)) form))
@@ -212,9 +246,19 @@
                          (list 'cons
                                (list 'cons
                                      (cdr (car ids))
-                                     (string-expr
+                                     (string-const
                                       (symbol->string (car (car ids)))))
                                out))))))))
+
+(define (constant-init-forms)
+  (if (null? constants)
+      '()
+      (cons
+       (list 'set-word! 'kcv
+             (list 'call-word 'make-vector (length constants) 0))
+       (map (lambda (p)
+              (list 'vector-set! 'kcv (car p) (cdr p)))
+            (reverse constants)))))
 
 (define (main)
   (let* ((args (cdr (command-line)))
@@ -240,9 +284,15 @@
                                          '(define define-word define-abs
                                            define-abs-word define-macro)))))
                        out-forms)))
-    (call-with-output-file dst
-      (lambda (out)
-        (for-each (lambda (f) (write f out) (newline out))
-                  (append defs (symbol-init-forms) rest))))))
+    (let* ((const-def (if (null? constants)
+                          '()
+                          (list '(define-word kcv 0))))
+           (defs (append defs const-def))
+           (init (append (constant-init-forms)
+                         (symbol-init-forms))))
+      (call-with-output-file dst
+        (lambda (out)
+          (for-each (lambda (f) (write f out) (newline out))
+                    (append defs init rest)))))))
 
 (main)
