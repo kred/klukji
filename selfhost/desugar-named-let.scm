@@ -54,14 +54,16 @@
            (desugar (if (null? table) f (expand-local-calls f table))))
          rest)))
 
-(define symbol-ids '())
-(define (symbol-id sym)
-  (let ((hit (assoc sym symbol-ids)))
-    (if hit
-        (cdr hit)
-        (let ((id (+ 1 (length symbol-ids))))
-          (set! symbol-ids (cons (cons sym id) symbol-ids))
-          id))))
+(define (cons-list xs)
+  (if (null? xs)
+      0
+      `(cons ,(car xs) ,(cons-list (cdr xs)))))
+
+(define (string-expr s)
+  `(call-word sfl ,(cons-list (map char->integer (string->list s)))))
+
+(define (symbol-expr sym)
+  `(call-word s2y ,(string-expr (symbol->string sym))))
 
 (define (qq x depth)
   (cond
@@ -83,13 +85,22 @@
          (let ((a (lower-datum (car x)))
                (d (lower-datum (cdr x))))
            (and a d `(cons ,a ,d))))
-        ((symbol? x) (symbol-id x))
+        ((symbol? x) (symbol-expr x))
+        ((string? x) (string-expr x))
+        ((vector? x)
+         `(call-word vfl
+            ,(cons-list (map lower-datum (vector->list x)))))
         ((or (integer? x) (boolean? x) (char? x)) x)
         (else #f)))
 
 (define (desugar form)
   (cond
-   ((not (pair? form)) form)
+   ((not (pair? form))
+    (cond ((string? form) (string-expr form))
+          ((vector? form)
+           `(call-word vfl
+              ,(cons-list (map desugar (vector->list form)))))
+          (else form)))
    ((eq? (car form) 'quote)
     (or (lower-datum (cadr form)) form))
    ((eq? (car form) 'quasiquote) (desugar (qq (cadr form) 1)))

@@ -43,18 +43,24 @@ def run_case(name, sources, want):
     cpu = CPU(mem)
     cpu.pc = run
     cpu.run(2000000)
-    got = cpu.mem[0x600] | (cpu.mem[0x601] << 8)
+    got = list(cpu.mem[0x600:0x600 + len(want)])
     if got != want:
-        raise SystemExit("%s output %d, want %d" % (name, got, want))
-    print("runtime-layer %s -> %d" % (name, want))
+        raise SystemExit("%s output %s, want %s" % (name, got, want))
+    print("runtime-layer %s -> %s" % (name, want))
 
 
 def main():
     build_stage0()
-    run_case("quote-list-test", ["native-runtime.scm"], 2)
+    run_case("quote-list-test", ["native-runtime.scm"], [2, 0])
     run_case("make-vector-test",
-             ["native-runtime.scm", "make-vector-runtime.scm"], 9)
-    run_case("symbol-quote-test2", ["native-runtime.scm"], 0x0101)
+             ["native-runtime.scm", "make-vector-runtime.scm"], [9, 0])
+    run_case("symbol-quote-test2",
+             ["native-runtime.scm", "symbol-runtime.scm"], [1, 1])
+    run_case("string-vector-quote-test",
+             ["native-runtime.scm", "symbol-runtime.scm"], [98, 9, 104])
+    run_case("symbol-runtime-test",
+             ["native-runtime.scm", "symbol-runtime.scm"],
+             [97, 98, 1, 1, 1, 1])
     return 0
 
 

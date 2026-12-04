@@ -317,3 +317,31 @@ make -C selfhost test-runtime-layers
 Still missing: dynamic `string->symbol`/`symbol->string` interning, quoted
 strings and vectors, and non-static quasiquote splicing.  The main compiler
 source needs the dynamic symbol table in addition to these static IDs.
+
+## Dynamic symbols, strings, and vector constants
+
+The target prelude now has a runtime symbol table:
+
+- `sfl` builds a string from a list of character codes.
+- `s2y` interns a string and returns a numeric symbol ID.
+- `y2s` maps an ID back to its string.
+- `seq` compares strings.
+- `vfl` builds a vector from a list.
+
+Host lowering now rewrites quoted symbols and quoted/bare strings and
+vectors to these runtime calls.  Runtime-layer probes pass:
+
+```text
+runtime-layer quote-list-test -> [2, 0]
+runtime-layer make-vector-test -> [9, 0]
+runtime-layer symbol-quote-test2 -> [1, 1]
+runtime-layer string-vector-quote-test -> [98, 9, 104]
+runtime-layer symbol-runtime-test -> [97, 98, 1, 1, 1, 1]
+```
+
+Retrying `atari/compiler.scm` with the native, symbol, and make-vector
+preludes now crashes the compact compiler at `$38F3` with no output/error
+byte, rather than reaching the earlier `err 8`.  The remaining blocker is no
+longer quote/string/vector constants; it is a compiler-capacity or
+unsupported-main-source-form limit (tables, macros, include forms, or code
+generation).
