@@ -299,3 +299,21 @@ uses `make-vector-runtime.scm`.
 Still missing for the main compiler source: quoted symbols, strings, vectors,
 quasiquote, and runtime symbol interning.  Local defines and value-returning
 named lets are already handled by the host pass.
+
+## Static symbols and quasiquote
+
+Quoted symbols are assigned stable integer IDs by the host desugarer, and
+basic quasiquote expands to `cons`/quote forms before lowering.  A probe with
+`'(foo 1 bar)` and `` `(baz 2 quux) `` returns `1/1` for the two symbol
+comparisons.
+
+```sh
+make -C selfhost test-runtime-layers
+# runtime-layer quote-list-test -> 2
+# runtime-layer make-vector-test -> 9
+# runtime-layer symbol-quote-test2 -> 257
+```
+
+Still missing: dynamic `string->symbol`/`symbol->string` interning, quoted
+strings and vectors, and non-static quasiquote splicing.  The main compiler
+source needs the dynamic symbol table in addition to these static IDs.

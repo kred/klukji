@@ -54,6 +54,7 @@ def main():
     run_case("quote-list-test", ["native-runtime.scm"], 2)
     run_case("make-vector-test",
              ["native-runtime.scm", "make-vector-runtime.scm"], 9)
+    run_case("symbol-quote-test2", ["native-runtime.scm"], 0x0101)
     return 0
 
 

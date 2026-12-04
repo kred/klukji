@@ -1,0 +1,8 @@
+(define-abs-word (sq-test)
+  (let-word ((l '(foo 1 bar))
+             (q `(baz 2 quux)))
+    (poke 1536 (if (w= (car l) 'foo) 1 0))
+    (poke 1537 (if (w= (car q) 'baz) 1 0))
+    (return-word 0)))
+(call-word sq-test)
+(label DONE) (goto DONE)
