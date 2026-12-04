@@ -203,3 +203,35 @@ body, and label generation work, but tail-loop arguments still evaluate to
 zero, so it is not committed.  The next step is to fix the loop-call
 argument/local lookup (or move `stmt-lc` and its state into the overlay with
 an explicit ABI), then retry named let.
+
+## Host-side named-let desugaring
+
+The target named-let ABI remains broken, but the front-end can desugar named
+loops before the compact compiler sees them.  `desugar-named-let.scm` rewrites
+
+```scheme
+(let-word loop ((i init) (acc init)) ...)
+```
+
+into an explicit `let-word` + label/goto loop.  Loop calls evaluate all
+arguments into fresh word temporaries, assign the loop variables only after
+all arguments are evaluated, and jump back.  This preserves simultaneous
+assignment without target named-let support.
+
+```sh
+make -C selfhost test-named-let-desugar
+# named-let-desugar: host lowering compiled 0..4 sum = 10
+```
+
+The compact overlay self-host is unchanged:
+
+```text
+cold-overlay-selfhost: stage2 == stage3, 38113 bytes, overlay 3098 bytes
+cold-overlay-selfhost: sha1 22a1b34b38796db8f461978ba43eb2efc4d50b00
+cold-overlay-selfhost: stage2 compiled word-let -> 7
+cold-overlay-selfhost: stage2 compiled w</w> -> 1/0/1/0
+```
+
+The next step is to broaden this host lowering (expression-position named
+lets, list/vector/string forms, type annotations) and run it over the main
+compiler source before feeding the compact compiler.

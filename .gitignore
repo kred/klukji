@@ -161,3 +161,5 @@ selfhost/.stage4-*.xex
 selfhost/.cold-*
 selfhost/.ov-*
 selfhost/.cold2-*
+selfhost/.desugar-*
+selfhost/.named-desugared*

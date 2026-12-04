@@ -164,6 +164,8 @@ test-cold-overlay:
 	cd ../selfhost && $(PYTHON) test-cold-overlay.py
 test-cold-overlay-selfhost:
 	cd ../selfhost && $(PYTHON) test-cold-overlay-selfhost.py
+test-named-let-desugar:
+	cd ../selfhost && $(PYTHON) test-named-let-desugar.py
 test-word-let: stage1
 	cd ../selfhost && $(PYTHON) test-word-let.py
 test-filter-list-pass:
