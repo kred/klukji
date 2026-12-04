@@ -345,3 +345,21 @@ byte, rather than reaching the earlier `err 8`.  The remaining blocker is no
 longer quote/string/vector constants; it is a compiler-capacity or
 unsupported-main-source-form limit (tables, macros, include forms, or code
 generation).
+
+## Main-source $38F3 diagnosis
+
+Instrumenting the compact compiler on the desugared main source with runtime
+preludes shows:
+
+```text
+def-count 60, proc-count 170, glob-count 146
+compile-pass markers: 1 (start), 2 (after compile-defs), 3 (after glob-init)
+marker 4 (finished) not reached
+pc $3ADC after 300M steps, output 0, err 0
+```
+
+So the earlier `$38F3` is a stall/step-limit in **top-level code emission**,
+not a table overflow.  The host lowering expands quoted compiler data into
+large runtime `cons`/string/vector constructor expressions, making top-level
+initialization enormous.  The next step is a static data/quote representation
+or module-by-module loading, not more runtime constructors.
