@@ -5,6 +5,11 @@
 (import (scheme base) (scheme read) (scheme write) (scheme file)
         (scheme process-context))
 
+(define (filter pred lst)
+  (cond ((null? lst) '())
+        ((pred (car lst)) (cons (car lst) (filter pred (cdr lst))))
+        (else (filter pred (cdr lst)))))
+
 (define counter 0)
 (define (fresh prefix)
   (set! counter (+ counter 1))
@@ -17,6 +22,37 @@
        (symbol? (cadr form))
        (pair? (cddr form))
        (list? (caddr form))))
+
+(define (local-define? f)
+  (and (pair? f) (eq? (car f) 'define)
+       (pair? (cdr f)) (pair? (cadr f))
+       (symbol? (car (cadr f)))))
+
+(define (local-define-name f) (car (cadr f)))
+(define (local-define-params f) (cdr (cadr f)))
+(define (local-define-body f) (cddr f))
+
+(define (expand-local-calls form table)
+  (cond
+   ((not (pair? form)) form)
+   ((memv (car form) '(quote quasiquote)) form)
+   ((and (symbol? (car form))
+         (assoc (car form) table))
+    (let* ((entry (assoc (car form) table))
+           (params (local-define-params (cdr entry)))
+           (body (local-define-body (cdr entry)))
+           (args (cdr form)))
+      `(let-word ,(map list params args)
+         ,@(map (lambda (x) (expand-local-calls x table)) body))))
+   (else (map (lambda (x) (expand-local-calls x table)) form))))
+
+(define (desugar-body forms)
+  (let* ((defs (filter local-define? forms))
+         (rest (filter (lambda (f) (not (local-define? f))) forms))
+         (table (map (lambda (d) (cons (local-define-name d) d)) defs)))
+    (map (lambda (f)
+           (desugar (if (null? table) f (expand-local-calls f table))))
+         rest)))
 
 (define (desugar form)
   (cond
@@ -41,7 +77,7 @@
                           (cons (desugar (car fs)) out))))))))
    ((and (memv (car form) '(define define-word define-abs define-abs-word))
          (pair? (cdr form)))
-    `(,(car form) ,(cadr form) ,@(map desugar (cddr form))))
+    `(,(car form) ,(cadr form) ,@(desugar-body (cddr form))))
    ((eq? (car form) 'case)
     `(case ,(desugar (cadr form))
        ,@(map (lambda (clause)
@@ -51,7 +87,7 @@
               (cddr form))))
    ((eq? (car form) 'lambda)
     (if (pair? (cdr form))
-        `(lambda ,(cadr form) ,@(map desugar (cddr form)))
+        `(lambda ,(cadr form) ,@(desugar-body (cddr form)))
         form))
    ((and (memv (car form) '(let let-word let* letrec))
          (pair? (cdr form)) (list? (cadr form)))
@@ -61,7 +97,7 @@
                   (cons (car b) (cons (desugar (cadr b)) (cddr b)))
                   b))
             (cadr form))
-      ,@(map desugar (cddr form))))
+      ,@(desugar-body (cddr form))))
    (else (map desugar form))))
 
 (define (desugar-tail form name vars label)

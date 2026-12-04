@@ -24,10 +24,11 @@ def main():
         cwd=os.path.join(ROOT, "atari"), check=True,
         stdout=subprocess.DEVNULL)
     cases = [
-        ("named-let-host-test.scm", "explicit return"),
-        ("named-let-expr-test.scm", "value return"),
+        ("named-let-host-test.scm", "explicit return", 10),
+        ("named-let-expr-test.scm", "value return", 10),
+        ("local-define-test.scm", "local define", 7),
     ]
-    for name, label in cases:
+    for name, label, want in cases:
         src = os.path.join(SELF, name)
         desugared = os.path.join(SELF, ".named-desugared-" + name)
         out = os.path.join(SELF, ".named-desugared-" + name + ".xex")
@@ -42,11 +43,11 @@ def main():
         cpu.pc = run
         cpu.run(2000000)
         got = cpu.mem[0x600] | (cpu.mem[0x601] << 8)
-        if got != 10:
-            raise SystemExit("%s (%s) output %d, want 10"
-                             % (name, label, got))
-        print("named-let-desugar: %s -> 10" % label)
-    print("named-let-desugar: host lowering compiled 0..4 sum = 10")
+        if got != want:
+            raise SystemExit("%s (%s) output %d, want %d"
+                             % (name, label, got, want))
+        print("named-let-desugar: %s -> %d" % (label, want))
+    print("named-let-desugar: host lowering cases pass")
     return 0
 
 

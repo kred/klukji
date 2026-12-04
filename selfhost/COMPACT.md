@@ -259,3 +259,24 @@ named-let-desugar: value return -> 10
 
 The next browser blockers are therefore local-define lowering and `make-*`
 word construction/type inference, not named let.
+
+## Local-define lowering and main-source retry
+
+The host desugarer now inlines non-recursive local procedure defines: it
+collects `(define (f args) body)` inside a body, removes the definitions,
+and replaces calls with `let-word` bindings for the arguments.
+
+```sh
+make -C selfhost test-named-let-desugar
+# explicit return -> 10
+# value return -> 10
+# local define -> 7
+```
+
+Running the desugarer over `atari/compiler.scm` still lowers 73 named loops
+and now removes the three known local helper defines.  The compact build
+still reports `err 8` on a `define` token and `err 6` on a `make-*` token, so
+there is at least one additional nested define/generated form and the
+`make-vector`/word-construction gap remains.
+
+The overlay self-host and stage2/stage3 identity are unchanged.
