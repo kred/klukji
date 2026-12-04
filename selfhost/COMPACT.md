@@ -86,3 +86,30 @@ reversible:
 Do not add a feature whose code cannot fit the resident budget or a single
 bank-2 overlay.  If a feature needs more, first compact the representation
 (e.g. bytecode/table-driven lowering) rather than growing native code.
+
+## Resident ceiling and first overlay
+
+Stage2 currently ends at `$B6E7`; compiler globals begin at `$B7A7`.
+That leaves **192 bytes** of resident headroom.  A word-`<`/`>` prototype
+added 598 bytes and produced stage2 code ending at `$B93D`; it crashed at
+`$B7C5` when it overwrote compiler globals.  The budget gate now enforces the
+real code-end boundary, not just file size.
+
+The next feature must therefore move cold code to bank 2.  Measured
+procedure sizes from the bcomp map include:
+
+| Procedure | Bytes |
+| --- | ---: |
+| `stmt-cas` | 676 |
+| `sl-add` | 661 |
+| `c-wvar` | 602 |
+| `c-colp` | 549 |
+| `stmt-let` | 567 |
+| `c-colv` | 509 |
+| `word-bin` | 486 |
+| `word-lt` (prototype) | 541 |
+
+Moving `stmt-cas` and `stmt-let` would free roughly 1.2 KB before loader and
+trampoline costs, enough for word comparisons and the next named-let attempt.
+The existing `partition.py`/`bcomp-overlay.scm` tooling is the starting point;
+it must be ported to the current bcomp.
