@@ -1,0 +1,10 @@
+(define-abs-word mv-dummy 0)
+(define-word (make-vector n init)
+  (let-word ((v (call-word vector-alloc n)) (i 0))
+    (label mv-loop)
+    (if (w< i n)
+        (begin
+          (set-word! mv-dummy (call-word vector-set! v i init))
+          (set-word! i (w+ i 1))
+          (goto mv-loop))
+        (return-word v))))

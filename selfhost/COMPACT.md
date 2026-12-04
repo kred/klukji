@@ -280,3 +280,22 @@ there is at least one additional nested define/generated form and the
 `make-vector`/word-construction gap remains.
 
 The overlay self-host and stage2/stage3 identity are unchanged.
+
+## Quote/list and make-vector runtime layers
+
+The host desugarer now lowers proper quoted lists of integers, booleans, and
+characters into explicit `cons` chains, and lowers `(make-vector n init)` to
+a word runtime helper built on `vector-alloc`/`vector-set!`.
+
+```sh
+make -C selfhost test-runtime-layers
+# runtime-layer quote-list-test -> 2
+# runtime-layer make-vector-test -> 9
+```
+
+The Makefile test prepends `native-runtime.scm`; `make-vector` additionally
+uses `make-vector-runtime.scm`.
+
+Still missing for the main compiler source: quoted symbols, strings, vectors,
+quasiquote, and runtime symbol interning.  Local defines and value-returning
+named lets are already handled by the host pass.

@@ -163,3 +163,4 @@ selfhost/.ov-*
 selfhost/.cold2-*
 selfhost/.desugar-*
 selfhost/.named-desugared*
+selfhost/.layers-*

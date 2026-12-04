@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Compile quote/list and make-vector layers with the compact compiler."""
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "atari", "tests"))
+from emu6502 import load_xex, CPU  # noqa: E402
+
+SELF = os.path.dirname(os.path.abspath(__file__))
+PY = sys.executable
+BUILD_GAME = os.path.join(ROOT, "atari", "build-game")
+STAGE0 = os.path.join(SELF, ".layers-stage0.xex")
+
+
+def build_stage0():
+    subprocess.run(
+        [BUILD_GAME, "-l", "40960", "tests/empty.scm",
+         os.path.join(SELF, "bcomp-overlay2.scm"), STAGE0],
+        cwd=os.path.join(ROOT, "atari"), check=True,
+        stdout=subprocess.DEVNULL)
+
+
+def run_case(name, sources, want):
+    desugared = os.path.join(SELF, ".layers-" + name + ".scm")
+    full = os.path.join(SELF, ".layers-" + name + "-full.scm")
+    out = os.path.join(SELF, ".layers-" + name + ".xex")
+    subprocess.run(
+        ["csi", "-s", os.path.join(SELF, "desugar-named-let.scm"),
+         os.path.join(SELF, name + ".scm"), desugared],
+        check=True, stdout=subprocess.DEVNULL)
+    with open(full, "w") as dst:
+        for src in sources:
+            with open(os.path.join(SELF, src)) as inp:
+                dst.write(inp.read())
+        with open(desugared) as inp:
+            dst.write(inp.read())
+    subprocess.run(
+        [PY, os.path.join(SELF, "emu-bcomp.py"), STAGE0, full, out],
+        check=True, stdout=subprocess.DEVNULL)
+    mem, segs, run, raw = load_xex(out)
+    cpu = CPU(mem)
+    cpu.pc = run
+    cpu.run(2000000)
+    got = cpu.mem[0x600] | (cpu.mem[0x601] << 8)
+    if got != want:
+        raise SystemExit("%s output %d, want %d" % (name, got, want))
+    print("runtime-layer %s -> %d" % (name, want))
+
+
+def main():
+    build_stage0()
+    run_case("quote-list-test", ["native-runtime.scm"], 2)
+    run_case("make-vector-test",
+             ["native-runtime.scm", "make-vector-runtime.scm"], 9)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

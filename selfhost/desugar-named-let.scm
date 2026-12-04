@@ -35,7 +35,9 @@
 (define (expand-local-calls form table)
   (cond
    ((not (pair? form)) form)
-   ((memv (car form) '(quote quasiquote)) form)
+   ((eq? (car form) 'quote)
+    (or (lower-datum (cadr form)) form))
+   ((eq? (car form) 'quasiquote) form)
    ((and (symbol? (car form))
          (assoc (car form) table))
     (let* ((entry (assoc (car form) table))
@@ -54,10 +56,21 @@
            (desugar (if (null? table) f (expand-local-calls f table))))
          rest)))
 
+(define (lower-datum x)
+  (cond ((null? x) 0)
+        ((pair? x)
+         (let ((a (lower-datum (car x)))
+               (d (lower-datum (cdr x))))
+           (and a d `(cons ,a ,d))))
+        ((or (integer? x) (boolean? x) (char? x)) x)
+        (else #f)))
+
 (define (desugar form)
   (cond
    ((not (pair? form)) form)
-   ((memv (car form) '(quote quasiquote)) form)
+   ((eq? (car form) 'quote)
+    (or (lower-datum (cadr form)) form))
+   ((eq? (car form) 'quasiquote) form)
    ((eq? (car form) 'define-macro) form)
    ((named-let? form)
     (let* ((bindings (caddr form))
@@ -98,6 +111,14 @@
                   b))
             (cadr form))
       ,@(desugar-body (cddr form))))
+   ((and (eq? (car form) 'make-vector)
+         (pair? (cdr form)) (pair? (cddr form)))
+    `(call-word make-vector
+       ,(desugar (cadr form)) ,(desugar (caddr form))))
+   ((and (eq? (car form) 'make-vector)
+         (pair? (cdr form)) (pair? (cddr form)))
+    `(call-word make-vector
+       ,(desugar (cadr form)) ,(desugar (caddr form))))
    (else (map desugar form))))
 
 (define (desugar-tail form name vars label)
