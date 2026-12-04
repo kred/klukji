@@ -2,6 +2,7 @@
 """Self-host with stmt-cas/stmt-let in a fixed bank-2 overlay."""
 import hashlib
 import importlib.util
+import re
 import os
 import subprocess
 import sys
@@ -26,8 +27,16 @@ STAGE3_RAW = os.path.join(SELF, ".cold2-stage3-raw.xex")
 STAGE3 = os.path.join(SELF, ".cold2-stage3.xex")
 WORDLET = os.path.join(SELF, ".cold2-wordlet.xex")
 RC = 0xB770
-CAS_PLACEHOLDER = 16384
-LET_PLACEHOLDER = 17060
+SELECTED = [
+    ("stmt-case", "cas-ext", 16384, ""),
+    ("stmt-let", "let-ext", 17060, ""),
+    ("stmt-lw", "lw-ext", 18000, ""),
+    ("stmt-if", "if-ext", 20000, ""),
+    ("stmt-while", "wh-ext", 21000, ""),
+    ("stmt-begin", "bg-ext", 22000, ""),
+    ("stmt-when", "wn-ext", 23000, ""),
+    ("stmt-unless", "un-ext", 24000, ""),
+]
 
 
 def module(name, path):
@@ -38,7 +47,11 @@ def module(name, path):
 
 
 def extract_form(source, name):
-    start = source.index("(define-abs (" + name + ")")
+    match = re.search(r"\(define-abs \(" + re.escape(name) + r"(?=[\s)])",
+                      source)
+    if not match:
+        raise SystemExit("definition not found: " + name)
+    start = match.start()
     depth = 0
     comment = False
     string = False
@@ -70,12 +83,13 @@ def extract_form(source, name):
     raise SystemExit("unterminated " + name)
 
 
-def stub(name, entry):
+def stub(name, entry, params=""):
+    sig = name + ((" " + params) if params else "")
     return ("(define-abs (%s)\n"
             "  (poke 54017 (bor (band (peek 54017) 207) 8))\n"
             "  (jsr %d)\n"
             "  (poke 54017 (bor (band (peek 54017) 195) 48))\n"
-            "  (return 0))" % (name, entry))
+            "  (return 0))" % (sig, entry))
 
 
 def replace_form(source, name, replacement):
@@ -145,16 +159,18 @@ def main():
         stdout=subprocess.DEVNULL)
 
     source = open(OVERLAY_SRC).read()
-    tramp = replace_form(source, "stmt-case", stub("stmt-case", CAS_PLACEHOLDER))
-    tramp = replace_form(tramp, "stmt-let", stub("stmt-let", LET_PLACEHOLDER))
+    tramp = source
+    for name, ext, placeholder, params in SELECTED:
+        tramp = replace_form(tramp, name, stub(name, placeholder, params))
     open(TRAMP_SRC, "w").write(tramp)
 
-    cas_ext = extract_form(source, "stmt-case").replace(
-        "(define-abs (stmt-case)", "(define-abs (cas-ext)", 1)
-    let_ext = extract_form(source, "stmt-let").replace(
-        "(define-abs (stmt-let)", "(define-abs (let-ext)", 1)
+    ext_bodies = []
+    for name, ext, _, _ in SELECTED:
+        body = extract_form(source, name).replace(
+            "(define-abs (" + name, "(define-abs (" + ext, 1)
+        ext_bodies.append(body)
     ext = tramp.replace(" (label START)",
-                        cas_ext + "\n" + let_ext + "\n (label START)", 1)
+                        "\n".join(ext_bodies) + "\n (label START)", 1)
     open(EXT_SRC, "w").write(ext)
 
     for src, mini in ((TRAMP_SRC, TRAMP_MIN), (EXT_SRC, EXT_MIN)):
@@ -165,27 +181,30 @@ def main():
 
     procs, relocs = compile_map(emu, STAGE0, EXT_MIN, EXT_RAW, True)
     d = {n: (b, l) for n, b, l in procs}
-    if "cas-ext" not in d or "let-ext" not in d:
-        raise SystemExit("extended procedures missing from map")
-    cas_addr, cas_len = d["cas-ext"]
-    let_addr, let_len = d["let-ext"]
-    cas_entry = 0x4000
-    let_entry = cas_entry + cas_len
+    placement = {}
+    entry = 0x4000
+    for name, ext, _, _ in SELECTED:
+        if ext not in d:
+            raise SystemExit("extended procedure missing from map: " + ext)
+        body, length = d[ext]
+        placement[ext] = (body, length, entry)
+        entry += length
 
     raw = open(EXT_RAW, "rb").read()
     segs, run_addr = part.parse_xex(raw)
     mem = bytearray(0x10000)
     for a, data in segs:
         mem[a:a + len(data)] = data
-    overlay = bytearray(mem[cas_addr:cas_addr + cas_len])
-    let_off = len(overlay)
-    overlay += mem[let_addr:let_addr + let_len]
+    overlay = bytearray()
+    for name, ext, _, _ in SELECTED:
+        body, length, _ = placement[ext]
+        overlay += mem[body:body + length]
 
     def owner(addr):
-        if cas_addr <= addr < cas_addr + cas_len:
-            return ("cas", cas_addr, cas_entry)
-        if let_addr <= addr < let_addr + let_len:
-            return ("let", let_addr, let_entry)
+        for name, ext, _, _ in SELECTED:
+            body, length, base = placement[ext]
+            if body <= addr < body + length:
+                return (ext, body, base)
         return None
 
     thunks = {}
@@ -212,8 +231,9 @@ def main():
     ovl_path = STAGE2 + ".ovl"
     open(ovl_path, "wb").write(bytes(overlay) + b"\x00")
 
-    final = replace_form(tramp, "stmt-case", stub("stmt-case", cas_entry))
-    final = replace_form(final, "stmt-let", stub("stmt-let", let_entry))
+    final = tramp
+    for name, ext, _, params in SELECTED:
+        final = replace_form(final, name, stub(name, placement[ext][2], params))
     open(TRAMP_SRC, "w").write(final)
     subprocess.run([PY, os.path.join(SELF, "rename_long.py"),
                     TRAMP_SRC, TRAMP_SRC], check=True,
@@ -259,16 +279,19 @@ def main():
 
     lt_out = os.path.join(SELF, ".cold2-wordlt.xex")
     subprocess.run([PY, os.path.join(SELF, "emu-bcomp.py"), STAGE2,
-                    os.path.join(SELF, "word-lt-test.scm"), lt_out, ovl_path],
+                    os.path.join(SELF, "word-compare-test.scm"), lt_out, ovl_path],
                    check=True, stdout=subprocess.DEVNULL)
     mem, segs, run_addr, raw = load_xex(lt_out)
     cpu = CPU(mem)
     cpu.pc = run_addr
     cpu.run(1000000)
-    if cpu.mem[0x600] != 1 or cpu.mem[0x601] != 0:
-        raise SystemExit("stage2 word-lt output %d/%d, want 1/0"
-                         % (cpu.mem[0x600], cpu.mem[0x601]))
-    print("cold-overlay-selfhost: stage2 compiled w< -> 1/0")
+    want = [1, 0, 1, 0]
+    got = list(cpu.mem[0x600:0x604])
+    if got != want:
+        raise SystemExit("stage2 word-compare output %s, want %s"
+                         % (got, want))
+    print("cold-overlay-selfhost: stage2 compiled w</w> -> 1/0/1/0")
+
     return 0
 
 

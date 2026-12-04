@@ -170,28 +170,36 @@ The hardware build also compiled `word-let-test.scm` to a program that
 returned `7`.  This is the first verified bank-2 self-host identity for the
 compact core.
 
-## Word `<` layer in the overlay core
+## Word comparisons and expanded cold overlay
 
-The overlay core now also compiles unsigned word `<` conditions.  The first
-overlay feature consumes almost all remaining resident room:
+The overlay now contains eight parameterless statement builders:
 
 ```text
-cold-overlay-selfhost: stage2 == stage3, 38792 bytes, overlay 1411 bytes
-cold-overlay-selfhost: sha1 1144a15c5bd3332325360b59ca1ad5cd483c9b5d
-cold-overlay-selfhost: stage2 compiled word-let -> 7
-cold-overlay-selfhost: stage2 compiled w< -> 1/0
+stmt-case, stmt-let, stmt-lw, stmt-if,
+stmt-while, stmt-begin, stmt-when, stmt-unless
 ```
 
-Stage2 code ends at `$B755`; the shared RC segment starts at `$B770`, leaving
-27 bytes.  Hardware reproduced the same result:
+`compile-word` remains resident, but the overlay is 3,098 bytes and stage2
+still self-hosts with unsigned word `<` and `>`:
 
 ```text
-hardware w< result: 1 0
-stage2   38792 1144a15c5bd3332325360b59ca1ad5cd483c9b5d
-stage3hw 38792 1144a15c5bd3332325360b59ca1ad5cd483c9b5d
+cold-overlay-selfhost: stage2 == stage3, 38113 bytes, overlay 3098 bytes
+cold-overlay-selfhost: sha1 22a1b34b38796db8f461978ba43eb2efc4d50b00
+cold-overlay-selfhost: stage2 compiled word-let -> 7
+cold-overlay-selfhost: stage2 compiled w</w> -> 1/0/1/0
+```
+
+Hardware reproduced both the comparison results and identity:
+
+```text
+hardware w</w>: [1, 0, 1, 0]
+stage2   38113 22a1b34b38796db8f461978ba43eb2efc4d50b00
+stage3hw 38113 22a1b34b38796db8f461978ba43eb2efc4d50b00
 IDENTICAL
 ```
 
-The next layer cannot be added resident.  Move `stmt-lw` (728 bytes in the
-bcomp map) into the same bank-2 overlay first, which should free enough room
-for `w>` and a named-let attempt while keeping the `$B770` trampoline.
+Named word `let` was attempted in this overlay.  Its binding setup, one-shot
+body, and label generation work, but tail-loop arguments still evaluate to
+zero, so it is not committed.  The next step is to fix the loop-call
+argument/local lookup (or move `stmt-lc` and its state into the overlay with
+an explicit ABI), then retry named let.
