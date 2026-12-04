@@ -137,3 +137,35 @@ The raw stage2 still needs a fixed trampoline/runtime segment shared by
 stage2 and stage3 (the `test-cond-overlay.py` pattern).  Once that linkage is
 in place, stage2/stage3 byte identity can be checked again, and only then
 should `w<`/`w>` or named `let` be added to the compact core.
+
+## Overlay self-host and hardware identity
+
+`test-cold-overlay-selfhost.py` now closes the overlay loop:
+
+- builds stage0 from `bcomp-overlay2.scm`;
+- replaces `stmt-case`/`stmt-let` with bank-2 stubs in the self-source;
+- compiles the two real bodies as `cas-ext`/`let-ext`;
+- links them at `$4000` with trampolines to the shared `$B770` RC segment;
+- compiles stage2, runs it on the same source, appends the same RC segment,
+  and compares stage3.
+
+```sh
+make -C selfhost test-cold-overlay-selfhost
+# cold-overlay-selfhost: stage2 == stage3, 38194 bytes, overlay 1411 bytes
+# cold-overlay-selfhost: sha1 e888e4d895058e5507330af03df11b6e43ca856c
+# cold-overlay-selfhost: stage2 compiled word-let -> 7
+```
+
+The 130XE ran the same partitioned stage2 with `D:OVERLAY.BIN`; it wrote a
+stage3 raw image that, after the identical RC append, matches stage2
+byte-for-byte:
+
+```text
+stage2   38194 e888e4d895058e5507330af03df11b6e43ca856c
+stage3hw 38194 e888e4d895058e5507330af03df11b6e43ca856c
+IDENTICAL
+```
+
+The hardware build also compiled `word-let-test.scm` to a program that
+returned `7`.  This is the first verified bank-2 self-host identity for the
+compact core.

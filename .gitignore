@@ -160,3 +160,4 @@ selfhost/.stage3-*.xex
 selfhost/.stage4-*.xex
 selfhost/.cold-*
 selfhost/.ov-*
+selfhost/.cold2-*

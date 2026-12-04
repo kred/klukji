@@ -162,6 +162,8 @@ test-compact-budget:
 	cd ../selfhost && $(PYTHON) test-compact-budget.py
 test-cold-overlay:
 	cd ../selfhost && $(PYTHON) test-cold-overlay.py
+test-cold-overlay-selfhost:
+	cd ../selfhost && $(PYTHON) test-cold-overlay-selfhost.py
 test-word-let: stage1
 	cd ../selfhost && $(PYTHON) test-word-let.py
 test-filter-list-pass:
