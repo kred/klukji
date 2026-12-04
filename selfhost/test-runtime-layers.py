@@ -28,7 +28,7 @@ def run_case(name, sources, want):
     out = os.path.join(SELF, ".layers-" + name + ".xex")
     subprocess.run(
         ["csi", "-s", os.path.join(SELF, "desugar-named-let.scm"),
-         os.path.join(SELF, name + ".scm"), desugared],
+         os.path.join(SELF, name + ".scm"), desugared, "40960"],
         check=True, stdout=subprocess.DEVNULL)
     with open(full, "w") as dst:
         for src in sources:
@@ -40,6 +40,11 @@ def run_case(name, sources, want):
         [PY, os.path.join(SELF, "emu-bcomp.py"), STAGE0, full, out],
         check=True, stdout=subprocess.DEVNULL)
     mem, segs, run, raw = load_xex(out)
+    base = 40960
+    blob_path = desugared + ".const"
+    if os.path.exists(blob_path):
+        for i, b in enumerate(open(blob_path).read().split()):
+            mem[base + i] = int(b)
     cpu = CPU(mem)
     cpu.pc = run
     cpu.run(2000000)

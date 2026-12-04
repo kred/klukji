@@ -414,3 +414,30 @@ pc $7AD9 after 300M steps, output 0, err 0
 The constant table reduces per-occurrence constructors, but the compact
 compiler must still compile every initialization form.  A binary data segment
 or module loader is required to move the constant table out of source code.
+
+## Binary constant blob
+
+Quoted constants are now serialized into a native-layout blob instead of
+source initialization forms:
+
+- `kcv` points at a vector of constant pointers;
+- lists use the runtime cons layout, strings tag 1, vectors tag 2;
+- the test harness loads the blob into target memory at `$A000`.
+
+All runtime probes pass with the blob:
+
+```text
+quote-list [2, 0], make-vector [9, 0], symbol-quote [1, 1],
+string-vector [98, 9, 104], symbol-runtime [97, 98, 1, 1, 1, 1]
+```
+
+Main-source retry:
+
+```text
+desugared source 217974 bytes, constant blob 85174 bytes
+1B steps: pc $7ADF, output 0, err 0
+```
+
+So the source-level constructor explosion is gone, but the compact compiler
+still stalls during top-level emission.  The next requirement is module
+splitting/loading or larger compiler tables, not more constant lowering.
