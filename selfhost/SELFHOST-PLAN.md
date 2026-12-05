@@ -146,6 +146,12 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   (44), `return` (72), `return-t` (12), `band` (25; masks are
   15/63/255 so modulo lowering works), and the single word-op function
   `u0076` (`set-word!`/`w+`/`wshl`/`wbytes`/`wlow`/`whigh`).
-- Immediate next work: land those K0 primitives + the `u0076` special
-  lowering, reduce generated symbols to <=224, then compile the lowered
-  file with K0SELF and run the game probes.
+- Done: K0 primitives `mw/ret/rt`, 512-token arrays, and the full
+  mechanical lowering (including `u0076`, expression `if`s, band/arith
+  helpers).  Lowered Tetris is 225 forms/218 symbols/max 242 tokens;
+  K0SELF compiles it to an 11,943-byte TETRIS.XEX.
+- Current blocker: K0's 256-byte code buffer overflows while compiling
+  Tetris (`cp>250` guard trips at source offset 1095).  Next: enlarge
+  the code buffer/fixup arrays (paged or 16-bit cp) or split by emitted
+  bytes and compress the large data initializer; then run the game
+  probes.

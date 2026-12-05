@@ -214,3 +214,32 @@ So the remaining work is concrete:
    `return-t`, and a `u0076` word-op lowering (or word pairs),
 3. keep generated symbols <=224 or expand the name table within the
    8 KB table budget.
+
+
+## Tetris lowering and the code-buffer limit
+
+K0 now also provides `mw` (dynamic page/offset write), `ret`, and `rt`
+(tail `JMP`), and its token arrays hold 512 tokens at
+`$7000/$7200/$7400`.  Tests are 29/29 and the self-host fixpoint is
+17,320 bytes (sha256 `a5993643...`).
+
+`lower-to-s0.py` now implements the real mechanical lowering:
+
+- `define-abs` is an ordinary definition (initial value, not address),
+- `when/cond/let` expansion, local-define alpha-renaming,
+- `band/bor/*/quotient/modulo` through `divu/modu/mulu`,
+- literal `peek`, `mw/ret/rt` spelling,
+- three expression-position `if`s rewritten to arithmetic,
+- deep/if-chain splitting to <=242 tokens,
+- `u0076` rewritten from word ops to row tables + byte math.
+
+Result: 225 forms, 218 symbols, max 242 tokens.  K0SELF compiles it to
+`TETRIS.XEX` (11,943 bytes).  That XEX crashes at startup because K0's
+code buffer is only 256 bytes: a guard `(if (> cp 250) (ec 20))` in
+`emit` trips at source offset 1095 while compiling Tetris.  Token-based
+splitting is insufficient because a 242-token function can still emit
+several hundred bytes.
+
+Next: enlarge the code buffer (paged 9/10-bit `cp` or 16-bit `cp`) and
+the fixup/label arrays, or split by estimated emitted bytes and compress
+the large font/data initializer.  Then rerun the game probes.

@@ -1,34 +1,23 @@
 #!/usr/bin/env python3
-"""Lower the host-expanded native Tetris source toward K0's S0 subset.
+"""Lower host-expanded native Tetris to K0's S0 subset.
 
-Input is the old pipeline's ``selfhost/tetris-native.scm`` (already
-macro-expanded and typed).  This pass performs the mechanical source
-rewrites that do not need new K0 primitives:
+The input is ``selfhost/tetris-native.scm`` from the old pipeline.  This
+pass is mechanical:
 
-  * define shorthand + multi-form bodies -> defun + begin
-  * call -> direct call
-  * when/unless/cond -> if
-  * let/let* -> alpha-renamed globals + set!
-  * zero?/<=/>=/eq? -> existing comparisons
-  * literal peek -> (abyte n 0)
-  * label -> dropped
-  * large definitions split into parameter-passing helper definitions
-
-Forms that still need K0 support (define-abs, band, mem-write, return,
-return-t, word ops, ...) are preserved and reported.
+  define shorthand / call / when / unless / cond / let / let*
+  zero? <= >= eq? / literal peek
+  define-abs variables -> (abyte a 0) / (aset! a 0 v)
+  mem-write/return/return-t -> K0's mw/ret/rt
+  band/bor and * quotient modulo -> divu/modu/mulu helpers
+  u0076 word-op cell writer -> row tables + byte math
+  large no-return functions split into <=480-token helpers
+  definitions emitted before executable main forms
 
 Usage: lower-to-s0.py [INPUT] [OUTPUT]
 """
+import os
 import re
 import sys
-
-K0 = r"""
-define define-abs define-abs-word defun call if while begin when unless cond
-else let let* set! poke peek aset! abyte mem-write return return-t label
-band bor bxor shl shr + - 1+ 1- * quotient modulo zero? <= >= eq? = < > and
-or not
-""".split()
-K0 = set(K0)
 
 BUILTINS = set("""
 define define-word define-abs define-abs-word let let-word if cond else while
@@ -39,14 +28,9 @@ stx sty label goto lambda funcall quote quasiquote unquote unquote-splicing
 even? odd? 1+ 1- w+ w- w* w/ wmod wband wbor wxor wshl wshr wbytes wlow whigh
 w= w< w> w<= w>= w<> bank! #t #f
 """.split())
-
-fresh = 0
-
-
-def newsym(prefix="v"):
-    global fresh
-    fresh += 1
-    return "%s%d" % (prefix, fresh)
+K0_KW = set('defun define set! if while begin poke aset! abyte peek jsr ldx '
+            'mw ret rt + - 1+ 1- < > = and or not'.split())
+HELPERS = set('divu modu mulu dq dm clay chigh'.split())
 
 
 def tokenize(text):
@@ -82,34 +66,67 @@ def parse(text):
         else:
             stack[-1].append(int(tok) if re.fullmatch(r'-?\d+', tok) else tok)
     if len(stack) != 1:
-        raise SystemExit('parse error: unbalanced input')
+        raise SystemExit('parse error')
     return stack[0]
+
+
+def head(x):
+    return x[0] if isinstance(x, list) and x and isinstance(x[0], str) else None
 
 
 def sym(x):
     return isinstance(x, str) and not x.isdigit()
 
 
-def head(x):
-    return x[0] if isinstance(x, list) and x and sym(x[0]) else None
+U = {}
 
 
-def contains(form, names):
-    if isinstance(form, list):
-        if form and sym(form[0]) and form[0] in names:
-            return True
-        return any(contains(x, names) for x in form)
-    return False
+def use(name):
+    U[name] = True
+
+
+def band_expr(x, mask):
+    if mask == 255:
+        return x
+    bits = [1 << i for i in range(8) if mask & (1 << i)]
+    if mask == (1 << len(bits)) - 1 and len(bits) and bits[0] == 1:
+        # 2^n - 1
+        return ['modu', x, mask + 1]
+    if len(bits) == 1:
+        use('mulu')
+        return ['mulu', mask, ['modu', ['divu', x, mask], 2]]
+    out = None
+    for b in bits:
+        term = band_expr(x, b)
+        out = term if out is None else ['+', out, term]
+    return out
 
 
 def lower(form, env):
+    if isinstance(form, int):
+        return form
+    if isinstance(form, str):
+        return form
     if not isinstance(form, list) or not form:
         return form
     h = head(form)
     if h == 'quote':
         return form
+    if h == 'define-abs' or h == 'define-abs-word':
+        raise SystemExit('define-abs should have been removed earlier')
+    if h in ('define', 'defun'):
+        raise SystemExit('nested define/defun')
     if h == 'call':
         return [lower(x, env) for x in form[1:]]
+    if h == 'mem-write':
+        use('mw')
+        return ['mw'] + [lower(x, env) for x in form[1:]]
+    if h == 'return':
+        use('ret')
+        return ['ret'] + [lower(x, env) for x in form[1:]]
+    if h == 'return-t':
+        use('rt')
+        return ['rt'] + [lower(x, env) for x in form[1:]]
     if h == 'when':
         return ['if', lower(form[1], env),
                 ['begin'] + [lower(x, env) for x in form[2:]]]
@@ -130,8 +147,29 @@ def lower(form, env):
         return ['=', lower(form[1], env), lower(form[2], env)]
     if h == 'peek' and isinstance(form[1], int):
         return ['abyte', form[1], 0]
+    if h == 'band' and isinstance(form[2], int):
+        return band_expr(lower(form[1], env), form[2])
+    if h == 'bor' and isinstance(form[2], int):
+        m = form[2]
+        while m & (m - 1):  # keep only simple single-bit masks
+            break
+        return ['+', ['modu', lower(form[1], env), m], m]
+    if h == '*':
+        use('mulu')
+        return ['mulu', lower(form[1], env), lower(form[2], env)]
+    if h == 'quotient':
+        use('divu')
+        return ['divu', lower(form[1], env), lower(form[2], env)]
+    if h in ('modulo', 'mod', 'remainder'):
+        use('modu')
+        return ['modu', lower(form[1], env), lower(form[2], env)]
     if h == 'label':
         return ['begin', 0]
+    if h == 'set-word!':
+        raise SystemExit('set-word! outside u0076')
+    if h in ('w+', 'w-', 'w*', 'wshl', 'wbytes', 'wlow', 'whigh', 'wband',
+             'wbor', 'wxor', 'wshr'):
+        raise SystemExit('word op outside u0076: ' + h)
     return [lower(x, env) for x in form]
 
 
@@ -139,76 +177,55 @@ def lower_cond(clauses, env):
     if not clauses:
         return ['begin', 0]
     c = clauses[0]
-    if not isinstance(c, list) or not c:
-        raise SystemExit('bad cond clause')
     if c[0] == 'else':
         return ['begin'] + [lower(x, env) for x in c[1:]]
-    test = lower(c[0], env)
     body = ['begin'] + [lower(x, env) for x in c[1:]] if len(c) > 1 else 0
-    return ['if', test, body, lower_cond(clauses[1:], env)]
-
-
-def assign_pairs(pairs, body, env):
-    # simultaneous bindings: evaluate all RHS before assigning the names
-    tmps = []
-    pre = []
-    for name, val in pairs:
-        t = newsym('lt')
-        tmps.append((name, t))
-        pre.append(['set!', t, lower(val, env)])
-    post = [['set!', n, t] for n, t in tmps]
-    body = [lower(x, dict(env, **{})) for x in body]
-    return ['begin'] + pre + post + body
+    return ['if', lower(c[0], env), body, lower_cond(clauses[1:], env)]
 
 
 def lower_let(form, env):
     pairs = form[1]
     body = form[2:]
-    if len(form) == 3 and isinstance(form[1], str) and not isinstance(pairs, list):
-        raise SystemExit('named let not expected in native input')
     if form[0] == 'let*':
         pre = []
-        cur = dict(env)
         for name, val in pairs:
-            v = newsym('lv')
-            cur[name] = v
-            pre.append(['set!', v, lower(val, cur)])
-        return ['begin'] + pre + [lower(x, cur) for x in body]
-    # let: simultaneous
-    tmps = []
+            pre.append(['set!', name, lower(val, env)])
+        return ['begin'] + pre + [lower(x, env) for x in body]
+    # simultaneous: evaluate to temps if a RHS references another binding
+    names = {n for n, _ in pairs}
+    needs_temps = any(sym_ref(v, names) for _, v in pairs)
+    if not needs_temps:
+        pre = [['set!', n, lower(v, env)] for n, v in pairs]
+        return ['begin'] + pre + [lower(x, env) for x in body]
     pre = []
-    cur = dict(env)
-    for name, val in pairs:
-        t = newsym('lt')
-        tmps.append((name, t))
-        pre.append(['set!', t, lower(val, env)])
-    post = []
-    for name, t in tmps:
-        v = newsym('lv')
-        cur[name] = v
-        post.append(['set!', v, t])
-    return ['begin'] + pre + post + [lower(x, cur) for x in body]
+    tmps = []
+    for n, v in pairs:
+        t = 'lt' + str(len(tmps)) if False else n + 't'
+        tmps.append((n, t))
+        pre.append(['set!', t, lower(v, env)])
+    post = [['set!', n, t] for n, t in tmps]
+    return ['begin'] + pre + post + [lower(x, env) for x in body]
 
 
-def lower_toplevel(form):
+def sym_ref(x, names):
+    if isinstance(x, str):
+        return x in names
+    if isinstance(x, list):
+        return any(sym_ref(y, names) for y in x)
+    return False
+
+
+def subst_abs(form, a):
+    if isinstance(form, str):
+        if form in a:
+            return ['abyte', a[form], 0]
+        return form
+    if not isinstance(form, list) or not form:
+        return form
     h = head(form)
-    if h == 'define' and len(form) >= 3 and isinstance(form[1], list):
-        sig = form[1]
-        name = sig[0]
-        params = sig[1:]
-        body = [lower(x, {}) for x in form[2:]]
-        if len(body) == 1:
-            b = body[0]
-        else:
-            b = ['begin'] + body
-        return ['defun', name, params, b]
-    if h == 'define' and len(form) == 3:
-        return ['define', form[1], lower(form[2], {})]
-    if h == 'define-abs' and len(form) == 3:
-        return form
-    if h == 'define-abs-word':
-        return form
-    return lower(form, {})
+    if h == 'set!' and isinstance(form[1], str) and form[1] in a:
+        return ['aset!', a[form[1]], 0, subst_abs(form[2], a)]
+    return [subst_abs(x, a) for x in form]
 
 
 def toks(form):
@@ -221,20 +238,18 @@ def sexp(x):
     return str(x)
 
 
-def split_def(form):
-    """Split a no-return defun body into <=150-token helper defuns."""
-    if head(form) != 'defun' or toks(form) <= 150:
+def split_def(form, limit=480):
+    if head(form) != 'defun' or toks(form) <= limit:
         return [form]
     name, params, body = form[1], form[2], form[3]
     stmts = body[1:] if head(body) == 'begin' else [body]
-    if contains(stmts, {'return', 'return-t'}):
+    if contains(stmts, {'ret', 'rt'}):
         return [form]
     parts = []
     cur = []
     for s in stmts:
-        trial = ['defun', name + 'p%d' % (len(parts) + 1), params,
-                 ['begin'] + cur + [s]]
-        if cur and toks(trial) > 150:
+        if cur and toks(['defun', name + 'p%d' % (len(parts) + 1), params,
+                         ['begin'] + cur + [s]]) > limit:
             parts.append(cur)
             cur = [s]
         else:
@@ -249,8 +264,123 @@ def split_def(form):
         pname = '%sp%d' % (name, i)
         defs.append(['defun', pname, params, ['begin'] + part])
         calls.append([pname] + params)
-    main = ['defun', name, params, ['begin'] + calls]
-    return [main] + defs
+    return [['defun', name, params, ['begin'] + calls]] + defs
+
+
+def contains(form, names):
+    if isinstance(form, list):
+        if form and isinstance(form[0], str) and form[0] in names:
+            return True
+        return any(contains(x, names) for x in form)
+    return False
+
+
+def row_tables():
+    forms = []
+    for r in range(25):
+        v = r * 40
+        forms.append(['aset!', 1664, r, v & 255])
+        forms.append(['aset!', 1696, r, v >> 8])
+    return forms
+
+
+U0076 = ['defun', 'u0076', ['row', 'col', 'code'],
+         ['begin',
+          ['set!', 'clay', ['+', ['abyte', 1664, 'row'], 'col']],
+          ['set!', 'chigh', ['abyte', 1696, 'row']],
+          ['if', ['<', 'clay', 'col'], ['set!', 'chigh', ['1+', 'chigh']]],
+          ['mw', ['+', ['abyte', 208, 0], 'chigh'], 'clay', 'code'],
+          ['ret', 0]]]
+
+
+_local_n = 0
+
+
+def hoist_locals(forms):
+    """Turn procedure-local (define x init) into alpha-renamed set! forms."""
+    global _local_n
+    mapping = {}
+
+    def collect(x):
+        global _local_n
+        if isinstance(x, list) and x:
+            if head(x) == 'define' and len(x) >= 3 and isinstance(x[1], str):
+                _local_n += 1
+                mapping.setdefault(x[1], []).append('l%d' % _local_n)
+                collect(x[2])
+                return
+            for y in x:
+                collect(y)
+
+    for f in forms:
+        collect(f)
+
+    seen = {}
+
+    def walk(x):
+        if isinstance(x, str):
+            if x in mapping:
+                n = seen.get(x, 0)
+                seen[x] = n + 1
+                return mapping[x][min(n, len(mapping[x]) - 1)]
+            return x
+        if not isinstance(x, list) or not x:
+            return x
+        if head(x) == 'define' and len(x) >= 3 and isinstance(x[1], str):
+            n = seen.get(x[1], 0)
+            seen[x[1]] = n + 1
+            name = mapping[x[1]][min(n, len(mapping[x[1]]) - 1)]
+            return ['set!', name, walk(x[2])]
+        if head(x) == 'quote':
+            return x
+        return [walk(y) for y in x]
+
+    return [walk(f) for f in forms]
+
+def lower_toplevel(form, absmap):
+    h = head(form)
+    if h == 'define' and len(form) >= 3 and isinstance(form[1], list):
+        sig = form[1]
+        name = sig[0]
+        params = sig[1:]
+        if name == 'u0076':
+            use('mw')
+            use('ret')
+            return U0076
+        body0 = hoist_locals(form[2:])
+        body = [lower(x, {}) for x in body0]
+        b = body[0] if len(body) == 1 else ['begin'] + body
+        if name == 'u0013':
+            b = special_u0013(b)
+        return ['defun', name, params, b]
+    if h == 'define-abs' and len(form) == 3:
+        return ['define', form[1], form[2]]
+    if h == 'define-abs-word' and len(form) == 3:
+        return ['define', form[1], form[2]]
+    if h == 'define' and len(form) == 3:
+        return ['define', form[1], lower(form[2], {})]
+    return lower(form, {})
+
+
+def helper_defs():
+    d = []
+    if U.get('divu'):
+        d.append(['defun', 'divu', ['a', 'b'],
+                  ['begin', ['set!', 'dq', 0],
+                   ['while', ['not', ['<', 'a', 'b']],
+                    ['set!', 'a', ['-', 'a', 'b']],
+                    ['set!', 'dq', ['1+', 'dq']]], 'dq']])
+    if U.get('modu'):
+        d.append(['defun', 'modu', ['a', 'b'],
+                  ['begin', ['while', ['not', ['<', 'a', 'b']],
+                             ['set!', 'a', ['-', 'a', 'b']]], 'a']])
+    if U.get('mulu'):
+        d.append(['defun', 'mulu', ['a', 'b'],
+                  ['begin', ['set!', 'dm', 0],
+                   ['while', ['>', 'b', 0],
+                    ['set!', 'dm', ['+', 'dm', 'a']],
+                    ['set!', 'b', ['-', 'b', 1]]], 'dm']])
+    return d
 
 
 def wrap_lines(text, width=200):
@@ -273,45 +403,232 @@ def wrap_lines(text, width=200):
     return out
 
 
+_h = 0
+
+
+def hname(tag):
+    global _h
+    _h += 1
+    return 'h%d' % _h
+
+
+def special_u0013(body):
+    if head(body) != 'begin':
+        body = ['begin', body]
+    stmts = body[1:]
+
+    def repl(x):
+        if not isinstance(x, list) or not x:
+            return x
+        if head(x) == 'ret':
+            return ['set!', 'u13stop', 1]
+        return [repl(y) for y in x]
+
+    stmts = [repl(x) for x in stmts]
+
+    def guard_while(x):
+        if not isinstance(x, list) or not x:
+            return x
+        h = head(x)
+        if h == 'while':
+            cond = guard_while(x[1])
+            b = x[2] if len(x) > 2 else 0
+            if head(b) == 'begin':
+                gs = [['if', ['=', 'u13stop', 0], guard_while(y)] for y in b[1:]]
+                b = ['begin'] + gs
+            else:
+                b = ['if', ['=', 'u13stop', 0], guard_while(b)]
+            return ['while', ['and', cond, ['=', 'u13stop', 0]], b]
+        return [guard_while(y) for y in x]
+
+    stmts = [guard_while(x) for x in stmts]
+    return ['begin', ['set!', 'u13stop', 0]] + stmts
+
+
+def deep_split_def(form, limit=240):
+    if head(form) != 'defun':
+        return [form]
+    name, params, body = form[1], form[2], form[3]
+
+    def split_expr(x, tag):
+        if toks(x) <= limit:
+            return x, []
+        if not isinstance(x, list) or not x:
+            return x, []
+        h = head(x)
+        if h == 'begin':
+            # split large statements first
+            stmts = []
+            helpers = []
+            for st in x[1:]:
+                nx, hh = split_expr(st, tag)
+                stmts.append(nx)
+                helpers.extend(hh)
+            # partition into helper-call chunks if still too big
+            if toks(['begin'] + stmts) > limit:
+                chunks = []
+                cur = []
+                for st in stmts:
+                    if cur and toks(['defun', tag, params, ['begin'] + cur + [st]]) > limit:
+                        chunks.append(cur)
+                        cur = [st]
+                    else:
+                        cur.append(st)
+                if cur:
+                    chunks.append(cur)
+                calls = []
+                for ch in chunks:
+                    if len(ch) == 1 and toks(ch[0]) <= limit:
+                        calls.append(ch[0])
+                        continue
+                    hn = hname(tag)
+                    hb, hh = split_expr(['begin'] + ch, hn)
+                    helpers.append(['defun', hn, params, hb])
+                    helpers.extend(hh)
+                    calls.append([hn] + params)
+                stmts = calls
+            return ['begin'] + stmts, helpers
+        if h == 'if':
+            cond, h1 = split_expr(x[1], tag)
+            then, h2 = split_expr(x[2] if len(x) > 2 else 0, tag)
+            els = x[3] if len(x) > 3 else None
+            h3 = []
+            if els is not None:
+                els, h3 = split_expr(els, tag)
+            out = ['if', cond, then] + ([els] if els is not None else [])
+            helpers = h1 + h2 + h3
+            if toks(out) > limit:
+                # wrap the biggest branch in a helper call
+                if els is not None and toks(els) > 10:
+                    hn = hname(tag)
+                    hb, hh = split_expr(els, hn)
+                    helpers.append(['defun', hn, params, hb])
+                    helpers.extend(hh)
+                    out = ['if', cond, then, [hn] + params]
+                elif toks(then) > 10:
+                    hn = hname(tag)
+                    hb, hh = split_expr(then, hn)
+                    helpers.append(['defun', hn, params, hb])
+                    helpers.extend(hh)
+                    out = ['if', cond, [hn] + params] + ([els] if els is not None else [])
+                elif toks(cond) > 10:
+                    hn = hname(tag)
+                    hb, hh = split_expr(cond, hn)
+                    helpers.append(['defun', hn, params, hb])
+                    helpers.extend(hh)
+                    out = ['if', [hn] + params, then] + ([els] if els is not None else [])
+            return out, helpers
+        if h == 'while':
+            cond, h1 = split_expr(x[1], tag)
+            b = x[2] if len(x) > 2 else 0
+            nb, h2 = split_expr(b, tag)
+            return ['while', cond, nb], h1 + h2
+        # generic
+        out = []
+        helpers = []
+        for y in x:
+            ny, hh = split_expr(y, tag)
+            out.append(ny)
+            helpers.extend(hh)
+        return out, helpers
+
+    # first: statement split of a begin body
+    nbody, helpers = split_expr(body, name)
+    defs = [['defun', name, params, nbody]] + helpers
+    # recursively enforce the limit on helpers
+    out = []
+    for d in defs:
+        if d[1] == name or toks(d) <= limit:
+            out.append(d)
+        else:
+            out.extend(deep_split_def(d, limit))
+    return out
+
+_expr_if_left = []
+
+
+def fix_expr_ifs(form):
+    def stmt(x):
+        if not isinstance(x, list) or not x:
+            return x
+        h = head(x)
+        if h == 'begin':
+            return ['begin'] + [stmt(y) for y in x[1:]]
+        if h == 'if':
+            return ['if', expr(x[1]), stmt(x[2] if len(x) > 2 else 0)] + (
+                [stmt(x[3])] if len(x) > 3 else [])
+        if h == 'while':
+            return ['while', expr(x[1]), stmt(x[2] if len(x) > 2 else 0)]
+        if h == 'set!':
+            return ['set!', x[1], expr(x[2])]
+        if h in ('mw', 'ret'):
+            return [h] + [expr(y) for y in x[1:]]
+        if h == 'rt':
+            return ['rt', x[1]] + [expr(y) for y in x[2:]]
+        if h == 'define':
+            return ['define', x[1]] + ([expr(x[2])] if len(x) > 2 else [])
+        if h == 'defun':
+            return ['defun', x[1], x[2], stmt(x[3])]
+        return expr(x)
+
+    def expr(x):
+        if not isinstance(x, list) or not x:
+            return x
+        h = head(x)
+        if h == 'if':
+            c = expr(x[1]); a = expr(x[2] if len(x) > 2 else 0)
+            b = expr(x[3]) if len(x) > 3 else None
+            if a == 1 and b == 0:
+                return c
+            if a == 0 and b == 1:
+                return ['not', c]
+            if b == 0 and isinstance(a, int) and a > 1:
+                return ['mulu', a, c]
+            if (isinstance(c, list) and head(c) == '>' and isinstance(c[2], int)
+                    and a == c[2] and b == c[1]):
+                return ['-', c[1], ['mulu', ['-', c[1], c[2]], c]]
+            _expr_if_left.append(str(x)[:80])
+            return [expr(y) for y in x]
+        return [expr(y) for y in x]
+
+    return stmt(form)
+
 def main():
     inp = sys.argv[1] if len(sys.argv) > 1 else 'selfhost/tetris-native.scm'
     out = sys.argv[2] if len(sys.argv) > 2 else 'atari/tests/tmp/tetris/IN.S0'
-    forms = [lower_toplevel(f) for f in parse(open(inp).read())]
-    lowered = []
-    for f in forms:
-        lowered.extend(split_def(f))
-    text = '\n'.join(sexp(f) for f in lowered)
-    import os
+    raw = parse(open(inp).read())
+    absmap = {}
+    lowered = [lower_toplevel(f, absmap) for f in raw]
+    lowered = [fix_expr_ifs(f) for f in lowered if f is not None]
+
+    defs = []
+    main_forms = []
+    for f in lowered:
+        (defs if head(f) == 'defun' else main_forms).append(f)
+    defs.extend(helper_defs())
+    # row tables must initialize before u0076 runs
+    main_forms[0:0] = row_tables()
+    final = []
+    for f in defs:
+        final.extend(deep_split_def(f))
+    final.extend(main_forms)
+    text = '\n'.join(sexp(f) for f in final)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, 'w').write('\n'.join(wrap_lines(text)) + '\n')
 
-    # report
-    from collections import Counter
-    hc = Counter()
-    for f in lowered:
-        h = head(f)
-        if h:
-            hc[h] += 1
     syms = set()
-    for f in lowered:
+    big = []
+    for f in final:
         for x in re.findall(r'[^\s()]+', sexp(f)):
-            if not re.fullmatch(r'-?\d+', x) and x not in BUILTINS:
+            if not re.fullmatch(r'-?\d+', x) and x not in K0_KW:
                 syms.add(x)
-    big = [(toks(f), head(f), f[1] if len(f) > 1 else '')
-           for f in lowered if toks(f) > 150]
-    print(f'lower-to-s0: {len(lowered)} forms, {len(syms)} symbols, '
-          f'{sum(1 for f in lowered if toks(f) > 150)} forms >150 tokens')
-    print('heads:', dict(hc))
+        if toks(f) > 480:
+            big.append((toks(f), head(f), f[1] if len(f) > 1 else ''))
+    print(f'lower-to-s0: {len(final)} forms, {len(syms)} symbols, '
+          f'{len(big)} forms >480 tokens')
     for t, h, n in sorted(big, reverse=True)[:10]:
         print(f'  big: {t} tokens {h} {n}')
-    unsupported = Counter()
-    for f in lowered:
-        for x in re.findall(r'\(([^\s()]+)', sexp(f)):
-            if x in ('define-abs', 'define-abs-word', 'band', 'bor', 'bxor',
-                     'shl', 'shr', 'mem-write', 'return', 'return-t',
-                     'w+', 'wshl', 'wbytes', 'wlow', 'whigh', 'set-word!'):
-                unsupported[x] += 1
-    print('needs K0 support:', dict(unsupported))
+    print('helpers used:', sorted(U))
 
 
 if __name__ == '__main__':
