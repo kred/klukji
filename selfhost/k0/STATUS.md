@@ -42,3 +42,18 @@ Open items, in order:
 3. Bootstrap K0 with the BASIC compiler and verify K0-compiles-K0
    byte identity.
 4. Add the DOS/hardware run.
+
+
+## K0 minimal milestone
+
+K0 now has its own CIO reader, integer parser, poke emitter and XEX writer.
+Built by the BASIC compiler, it compiles `hello.s0`:
+
+```text
+python3 selfhost/k0/build-k0.py
+K0BASIC.XEX: 2376 bytes
+k0: hello XEX sets $0600 = 7 (expect 7)
+```
+
+The next step is the full S0 front end in K0 (keywords, symbols, two passes,
+procedures, control flow), then K0 compiling `k0.s0` itself.
