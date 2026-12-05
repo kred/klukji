@@ -81,3 +81,16 @@ m2-core.s0 -> pokes $0900..$0909 = [8,6,9,7,1,0,1,1,1,1]
 
 Next: `if`/`while`/`begin`, then `defun`/parameters/calls with the
 two-pass procedure layout.
+
+
+## M3a: control flow
+
+K0M2 now tokenizes and compiles `if`, `while`, `begin`, with relative
+branches plus 16-bit `JMP` fixups. Stage 0 is at 192 symbols; S0 8/8.
+
+```text
+K0M3.XEX: 11921 bytes
+m3-test.s0 -> $0900 = 12   (if 7, while to 10, begin +2)
+```
+
+Next: `defun`/parameters/calls and the two-pass procedure layout.
