@@ -75,3 +75,21 @@ last bank select: return address $3403 (reloc-add region)
 So stage2/stage3 identity is still not reached.  The remaining issue is a
 bank-1 window crossing/left-on select during the write pass, not the original
 thunk return.  Stage2/stage3 and hardware parity remain unverified.
+
+## Stage2/stage3 identity reached
+
+The final bank-window offender was `slabel-addr`: it was at `$4382` and
+called after bank 1 was selected.  Moving it below `$4000`, removing the
+unused `tab-getw`, and compacting `reloc-add` (scratch-buffer loop, no
+3072-record branch) brought the entire bank-sensitive set below the window.
+
+Verified:
+
+```text
+cold-overlay-selfhost: stage2 == stage3, 36529 bytes, overlay 9847 bytes
+cold-overlay-selfhost: sha1 ca2303e30b69f2cf6adc2355ec5ae5296ef45091
+cold-overlay-selfhost: stage2 compiled word-let -> 7
+cold-overlay-selfhost: stage2 compiled w</w> -> 1/0/1/0
+```
+
+This is emulator identity, not hardware identity yet.

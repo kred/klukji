@@ -245,13 +245,7 @@
    (if (= tab-bank 3) (call bank3-off) (call bank-off))
    (return 0))
 
-(define-abs (tab-getw page i off)
-   (call-word tab-addr (wbytes page 0) (wbytes i 0) (wbytes off 0))
-   (if (= tab-bank 3) (call bank3-on) (call bank-on))
-   (set! stat (mem-read (whigh (w+ tab-adr 1))
-                        (wlow (w+ tab-adr 1))))
-   (if (= tab-bank 3) (call bank3-off) (call bank-off))
-   (return stat))
+
 
 (define-abs (name-store page i)
    (call-word tab-addr (wbytes page 0) (wbytes i 0) 0)
@@ -316,6 +310,13 @@
      (set! j (+ j 1)))
    (if (= tab-bank 3) (call bank3-off) (call bank-off))
    (return-word (wbytes tmp 0)))
+
+(define-abs (slabel-addr i)
+   (set-word! taddr
+              (w+ 29184
+                  (w+ (wshl (wbytes i 0) 3)
+                      (wshl (wbytes i 0) 2))))
+   (return 0))
 
 (define-abs (slabel-find)
    (call bank-on)
@@ -430,31 +431,22 @@
 
 (define-abs-word (reloc-add pos target)
    (call bank3-on)
-   (set-word! lab-adr 16384)
-   (set-word! laddr
-              (wbytes (mem-read (whigh lab-adr) (wlow lab-adr))
-                      (mem-read (whigh (w+ lab-adr 1))
-                                (wlow (w+ lab-adr 1)))))
-   (if (< (whigh laddr) 12)
-       (begin
-         (set-word! lab-adr (w+ 16386 (wshl laddr 2)))
-         (mem-write (whigh lab-adr) (wlow lab-adr) (wlow pos))
-         (mem-write (whigh (w+ lab-adr 1)) (wlow (w+ lab-adr 1)) (whigh pos))
-         (mem-write (whigh (w+ lab-adr 2)) (wlow (w+ lab-adr 2)) (wlow target))
-         (mem-write (whigh (w+ lab-adr 3)) (wlow (w+ lab-adr 3)) (whigh target))
-         (set-word! laddr (w+ laddr 1))
-         (set-word! lab-adr 16384)
-         (mem-write (whigh lab-adr) (wlow lab-adr) (wlow laddr))
-         (mem-write (whigh (w+ lab-adr 1)) (wlow (w+ lab-adr 1)) (whigh laddr))))
+   (set-word! laddr (wbytes (mem-read 64 0) (mem-read 64 1)))
+   (aset! 48900 0 (wlow pos))
+   (aset! 48900 1 (whigh pos))
+   (aset! 48900 2 (wlow target))
+   (aset! 48900 3 (whigh target))
+   (set-word! lab-adr (w+ 16386 (wshl laddr 2)))
+   (set! j 0)
+   (while (< j 4)
+     (mem-write (whigh (w+ lab-adr j)) (wlow (w+ lab-adr j))
+                (abyte 48900 j))
+     (set! j (+ j 1)))
+   (set-word! laddr (w+ laddr 1))
+   (aset! 16384 0 (wlow laddr))
+   (aset! 16384 1 (whigh laddr))
    (call bank3-off)
    (return-word 0))
-
-(define-abs (slabel-addr i)
-   (set-word! taddr
-              (w+ 29184
-                  (w+ (wshl (wbytes i 0) 3)
-                      (wshl (wbytes i 0) 2))))
-   (return 0))
 
 ;; A small byte stack protects label ids across nested compilation.
  (define-abs (lpush v)
