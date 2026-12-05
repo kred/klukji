@@ -182,3 +182,35 @@ Key fixes found on the way to the self-compile:
 
 Next: finish the self-built compiler (store after `if` in `begin`, then
 byte-identical second generation), then Tetris lowering and DOS 2.5.
+
+
+## Tetris lowering, first pass
+
+`selfhost/k0/lower-to-s0.py` consumes the host-expanded
+`selfhost/tetris-native.scm` and performs the source-level rewrites that
+need no new K0 primitives: `define` shorthand/multi-body -> `defun` +
+`begin`, `call` -> direct call, `when/unless/cond` -> `if`,
+`let/let*` -> `set!` globals, `zero?/<=/>=/eq?`, literal `peek` ->
+`abyte`, `label`, and large no-return functions split into helpers.
+
+Measured on the current game:
+
+```text
+native input: 154 top-level forms, 183 unique symbols,
+              6 definitions >160 tokens
+first lowering: 181 forms, 230 generated symbols,
+                9 forms still >150 tokens
+needs K0 support: define-abs 51, band 25, mem-write 44,
+                  return 72, return-t 12, bor 1,
+                  only u0076 uses word ops (set-word!/w+/wshl/wbytes/wlow/whigh)
+```
+
+So the remaining work is concrete:
+
+1. return-aware splitting for `u0073`/`u0013` (and a few 150-250 token
+   functions); the no-return splitter already handles five of the six
+   original large definitions,
+2. K0 primitives `define-abs`, `band/bor`, `mem-write`, `return`,
+   `return-t`, and a `u0076` word-op lowering (or word pairs),
+3. keep generated symbols <=224 or expand the name table within the
+   8 KB table budget.
