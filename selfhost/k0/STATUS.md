@@ -14,6 +14,12 @@ in `S0.md`:
 Evidence:
 
 ```text
+python3 selfhost/k0/run-cio-probe.py
+cio-probe: first source byte = $3B (expect $3B)
+```
+
+
+```text
 python3 selfhost/k0/run-s0-tests.py
 ok   beginproc
 ok   core
@@ -35,4 +41,4 @@ Open items, in order:
    XEX writer, driver. K0 must stay under 24 KB of generated code.
 3. Bootstrap K0 with the BASIC compiler and verify K0-compiles-K0
    byte identity.
-4. Add the `jsr` end-to-end probe (CIO vector) and the DOS/hardware run.
+4. Add the DOS/hardware run.

@@ -16,6 +16,7 @@ Failure markers (POKE from the error handler):
 - `53760` = S0 error code (200 = unexpected BASIC error)
 - `53761/53762` = BASIC error line, low/high
 - `53763` = input line counter
+- `53764/53765` = free BASIC memory at startup, low/high
 
 The current listing leaves about 8.6 KB free without DOS after its arrays
 are dimensioned. DOS 2.5 memory is the next gate; this listing is not yet
