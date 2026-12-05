@@ -109,8 +109,8 @@ Next: `defun`/parameters/calls and the two-pass procedure layout.
 - nested `if/else` dispatch for `genop1/genop2/st1/st2/misc` so nested
   compiles cannot retrigger an outer keyword branch.
 
-Stage 0 is at 224 symbols.  K0M4 built by Stage 0 is 16,455 bytes and
-221 symbols.
+Stage 0 is at 224 symbols.  K0M4 built by Stage 0 is 16,517 bytes and
+222 symbols.
 
 Evidence:
 
@@ -122,7 +122,7 @@ python3 selfhost/k0/run-m4-tests.py atari/tests/tmp/k4/K0M4.XEX
 m4-tests: 23/23 passed
 
 python3 selfhost/k0/self-compile.py ...
-OK: atari/tests/tmp/self/OUT.XEX 16487 bytes, steps 74000000
+OK: atari/tests/tmp/self/OUT.XEX 16550 bytes, steps 74000000
 ```
 
 The self-compiled image (`K0SELF.XEX`, 15,682 bytes) now reads source
@@ -143,13 +143,25 @@ nested `statf` calls clear it, so the outer `statf` fell through to
 expression-vs-statement from `sop` before dispatching and no longer uses
 `st3`.  `m4-elsebegin.s0` now returns 9 and the suite is 26/26.
 
-The self-built `K0SELF` (16,487 bytes) now reads the whole source,
-compiles `m4-test.s0` to a working 55-byte XEX, and passes 14/23 K0
-tests.  All failures are `if`/`while` programs: K0SELF emits branch/JMP
-labels that target `cll+0` (label id 0) instead of the placed labels.
-`newlab`, `place`, `if1a` and `if1b` in K0SELF all look correct
-individually, so the next step is to trace the label id/`ip` used by
-`br`/`jmp` while K0SELF compiles `m4-if.s0`.
+### Self-host fixpoint reached
+
+`K0SELF` (the compiler built by K0M4) now passes the same 26/26 suite.
+Self-compiling with K0SELF produces a byte-identical compiler:
+
+```text
+-rw-r--r--  16550  atari/tests/tmp/self/K0SELF.XEX
+-rw-r--r--  16550  atari/tests/tmp/self2/OUT.XEX
+042d585f2dff692d49843289bbe1e6146d41e59c8b69b63a99285599723e5da7  both
+cmp ... IDENTICAL
+```
+
+The last bug was nested `abyte`: `fin3` uses
+`(abyte 6640 (abyte 6544 j))`; the inner `genab` clobbered the outer
+base scratch, so the lookup read FT (`$1990`) instead of LP (`$19F0`).
+`genab` now saves bases on a depth stack (`gbd`, `$1BC0`/`$1BD0`).
+
+Next stages: Tetris lowering through K0, DOS 2.5 verification, and the
+Stage 2b generality overlays.
 
 
 Key fixes found on the way to the self-compile:
