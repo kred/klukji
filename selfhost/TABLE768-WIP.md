@@ -127,3 +127,20 @@ stage0 reports:
 
 A longer run is in progress to determine the completion step count and the
 emitted image size.  The compile remains emulator-only for now.
+
+## Code-label table enlargement and entry-linked driver
+
+The compact compiler's code-label table was still 2048 entries.  The
+source-label table moved from bank 1 `$7200` to `$7800`, expanding code
+labels to `$6000-$7800` (3072 entries) while keeping up to 128 source labels
+per procedure.  Stage2/stage3 identity was re-verified:
+
+```text
+stage2 == stage3, 36529 bytes, overlay 9847 bytes
+sha1 dcfda7770a67b82e853b6470ffaa34d6486a2feb
+```
+
+The main compiler's own analyzer was also run with an entry-point driver
+(`compile-program` over an embedded tiny program).  The live typed dump has
+869 definitions and includes the driver.  A compact compile of that
+entry-linked source is running.

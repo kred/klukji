@@ -313,7 +313,7 @@
 
 (define-abs (slabel-addr i)
    (set-word! taddr
-              (w+ 29184
+              (w+ 30720
                   (w+ (wshl (wbytes i 0) 3)
                       (wshl (wbytes i 0) 2))))
    (return 0))
