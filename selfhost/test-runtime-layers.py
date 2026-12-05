@@ -19,6 +19,7 @@ def build_stage0():
         [BUILD_GAME, "-l", "45056", "tests/empty.scm",
          os.path.join(SELF, "bcomp-overlay2.scm"), STAGE0],
         cwd=os.path.join(ROOT, "atari"), check=True,
+        env=dict(os.environ, KLUKJI_ABS_BASE="43008"),
         stdout=subprocess.DEVNULL)
 
 

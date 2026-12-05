@@ -24,3 +24,30 @@ KLUKJI_ABS_BASE=43008 ./build-game -l 45056 tests/empty.scm \
 
 Known failure: `.cold2-ext.min.scm` reaches `$80E3` and executes data after
 the table enlargement.  Small programs and the `case` probe compile.
+
+## Progress after the first WIP commit
+
+Fixed the `$80E3` failure: relocate records were placed at bank 3 `$7000`
+and could grow past `$7FFF` into base memory.  The layout is now:
+
+```text
+bank 3 $4000  relocation count/records (up to ~$7002)
+bank 3 $7000  procedure lengths
+bank 3 $7700  lbase table
+```
+
+The full `.cold2-ext.min.scm` compiles successfully (47,120-byte image,
+40,981-byte output) and a larger cold batch brings stage2 under the RC
+trampoline:
+
+```text
+.cold2-stage2.xex  38,757 bytes
+overlay            9,848 bytes
+```
+
+Stage2 now runs, but crashes at `$60FE` with a one-byte return-address
+misalignment after an overlay thunk returns to resident code.  The thunk at
+`$65AB` targets resident `$585A`; the caller's JSR return should be `$60FC`
+but execution resumes at `$60FB`.  This is the remaining overlay ABI bug.
+
+Build stage0 with `KLUKJI_ABS_BASE=43008`; tests now set it automatically.

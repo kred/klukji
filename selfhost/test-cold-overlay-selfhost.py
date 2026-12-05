@@ -36,6 +36,33 @@ SELECTED = [
     ("stmt-begin", "bg-ext", 22000, ""),
     ("stmt-when", "wn-ext", 23000, ""),
     ("stmt-unless", "un-ext", 24000, ""),
+    ("stmt-cond", "cond-ext", 0, ""),
+    ("compile-word-var", "cvar-ext", 0, ""),
+    ("word-lt", "wlt-ext", 0, ""),
+    ("word-gt", "wgt-ext", 0, ""),
+    ("word-add", "wadd-ext", 0, ""),
+    ("word-sub", "wsub-ext", 0, ""),
+    ("word-shl", "wshl-ext", 0, ""),
+    ("word-shr", "wshr-ext", 0, ""),
+    ("expr-if", "eif-ext", 0, ""),
+    ("stmt-poke", "spok-ext", 0, ""),
+    ("stmt-aset", "sase-ext", 0, ""),
+    ("stmt-memwrite", "smem-ext", 0, ""),
+    ("stmt-label", "slab-ext", 0, ""),
+    ("stmt-goto", "sgto-ext", 0, ""),
+    ("stmt-returnw", "srtw-ext", 0, ""),
+    ("stmt-return-t", "srtt-ext", 0, ""),
+    ("stmt-ldx", "sldx-ext", 0, ""),
+    ("stmt-sty", "ssty-ext", 0, ""),
+    ("stmt-jsr", "sjsr-ext", 0, ""),
+    ("stmt-set", "sset-ext", 0, ""),
+    ("stmt-setw", "ssw-ext", 0, ""),
+    ("expr-abyte", "xab-ext", 0, ""),
+    ("expr-memread", "xmr-ext", 0, ""),
+    ("word-bytes", "wbyt-ext", 0, ""),
+    ("word-low", "wlow-ext", 0, ""),
+    ("word-high", "whi-ext", 0, ""),
+    ("expr-not", "enot-ext", 0, ""),
 ]
 
 
@@ -128,12 +155,12 @@ def compile_map(emu, compiler, source, out, need_map):
         if not name:
             break
         body = tables[base - 0x4000 + 13] | (tables[base - 0x4000 + 14] << 8)
-        length = mapbank[0x2000 + i * 2] | (mapbank[0x2000 + i * 2 + 1] << 8)
+        length = mapbank[0x3000 + i * 2] | (mapbank[0x3000 + i * 2 + 1] << 8)
         procs.append((name.decode("latin-1"), body, length))
-    count = mapbank[0x3000] | (mapbank[0x3001] << 8)
+    count = mapbank[0x0000] | (mapbank[0x0001] << 8)
     relocs = []
     for i in range(count):
-        off = 0x3002 + i * 4
+        off = 0x0002 + i * 4
         pos = mapbank[off] | (mapbank[off + 1] << 8)
         target = mapbank[off + 2] | (mapbank[off + 3] << 8)
         relocs.append((pos, target))
@@ -156,6 +183,7 @@ def main():
     subprocess.run(
         [BUILD_GAME, "-l", "45056", "tests/empty.scm", OVERLAY_SRC, STAGE0],
         cwd=os.path.join(ROOT, "atari"), check=True,
+        env=dict(os.environ, KLUKJI_ABS_BASE="43008"),
         stdout=subprocess.DEVNULL)
 
     source = open(OVERLAY_SRC).read()
