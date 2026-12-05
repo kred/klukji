@@ -17,7 +17,7 @@ Failure markers (POKE from the error handler):
 - `53761/53762` = BASIC error line, low/high
 - `53763` = input line counter
 
-The current listing leaves about 1 KB free without DOS after its arrays
+The current listing leaves about 8.6 KB free without DOS after its arrays
 are dimensioned. DOS 2.5 memory is the next gate; this listing is not yet
 DOS-safe. The regression suite runs on the emulator without DOS:
 

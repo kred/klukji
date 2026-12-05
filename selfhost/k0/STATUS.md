@@ -27,10 +27,10 @@ s0-tests: 7/7 passed
 
 Open items, in order:
 
-1. Fit Stage 0 under DOS 2.5. The listing has ~1 KB free without DOS;
-   the code buffer and symbol tables need roughly 8-9 KB of reduction.
-   Options measured in `atari/basic/README.md`: string code buffer,
-   packed symbol metadata, smaller hash tables, fewer symbols.
+1. Confirm Stage 0 under DOS 2.5. The code buffer and hash tables are
+   now BASIC strings; free memory is 8,620 bytes without DOS, which
+   should leave roughly 3 KB after DOS. Remaining ideas if needed:
+   fewer symbols, name pools, compact listing lines.
 2. Write K0 in S0 (`selfhost/k0/k0.s0`): reader, symbol table, codegen,
    XEX writer, driver. K0 must stay under 24 KB of generated code.
 3. Bootstrap K0 with the BASIC compiler and verify K0-compiles-K0
