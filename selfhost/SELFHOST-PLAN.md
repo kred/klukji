@@ -125,14 +125,22 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 
 ## Status on k0-boot (evidence)
 
-- Stage 0: `atari/basic/S0BAS.LST`, 7/7 cases
-  (`python3 selfhost/k0/run-s0-tests.py`). After the string-table
-  conversion it leaves 8,620 bytes free without DOS; DOS 2.5 fit is
-  estimated at ~3 KB free and still needs a boot test.
-- K0: `selfhost/k0/k0.s0` builds to a 2,376-byte XEX with Stage 0
-  (`python3 selfhost/k0/build-k0.py`) and compiles `hello.s0`; the
-  resulting XEX sets `$0600=7`. K0 currently handles one `(poke A V)`
-  line only.
-- Immediate next work: replace K0's fixed poke parser with the full S0
-  front end (tokenizer, symbol table, two passes, procedures, control
-  flow), then make K0 compile `k0.s0` itself.
+- Stage 0: `atari/basic/S0BAS.LST`, 224 symbols, 8/8 S0 cases
+  (`python3 selfhost/k0/run-s0-tests.py`). DOS 2.5 fit is not yet
+  boot-tested.
+- K0M4: `selfhost/k0/k0m4.s0`, 16,517 bytes, 222 symbols, built by
+  Stage 0.  Supports procedures/two-pass, if/else, while/begin,
+  multi-line forms, aset!/abyte/jsr/ldx.  26/26 tests
+  (`python3 selfhost/k0/run-m4-tests.py`).
+- Self-host: K0M4 compiles `k0m4.s0` to a 16,550-byte K0SELF; K0SELF
+  passes the same 26/26 suite.  K0SELF recompiling `k0m4.s0` is
+  byte-identical (`sha256 042d585f…`, `cmp` IDENTICAL).
+- Tetris: `atari/hw-lib.scm` + `atari/tetris-atari.scm` use a larger
+  surface (`define-macro`, `call/return`, `mem-read/write`, word ops,
+  `cond/when/let`, `peek/band`, internal defines).
+  `selfhost/tetris-native.scm` is only the old typed-lowering
+  intermediate; a mechanical `lower-to-s0` pass is still required.
+- Immediate next work: implement `selfhost/k0/lower-to-s0` (macro
+  expansion + cond/when/let/internal-define/word lowering) and use
+  K0SELF to compile the lowered hw-lib + Tetris, then run the existing
+  game probes.
