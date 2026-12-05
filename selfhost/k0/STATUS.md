@@ -109,8 +109,8 @@ Next: `defun`/parameters/calls and the two-pass procedure layout.
 - nested `if/else` dispatch for `genop1/genop2/st1/st2/misc` so nested
   compiles cannot retrigger an outer keyword branch.
 
-Stage 0 is at 224 symbols.  K0M4 built by Stage 0 is 16,396 bytes and
-223 symbols.
+Stage 0 is at 224 symbols.  K0M4 built by Stage 0 is 16,388 bytes and
+222 symbols.
 
 Evidence:
 
@@ -122,15 +122,16 @@ python3 selfhost/k0/run-m4-tests.py atari/tests/tmp/k4/K0M4.XEX
 m4-tests: 23/23 passed
 
 python3 selfhost/k0/self-compile.py ...
-OK: atari/tests/tmp/self/OUT.XEX 15671 bytes, steps 74000000
+OK: atari/tests/tmp/self/OUT.XEX 15668 bytes, steps 74000000
 ```
 
-The self-compiled image (`K0SELF.XEX`, 15,671 bytes) runs both passes but
+The self-compiled image (`K0SELF.XEX`, 15,668 bytes) runs both passes but
 then fails its own pass-1/pass-2 height check (`fail-code 10`, bodyh
-mismatch), and its XEX output is not yet valid.  The known residual is a
-code-generation interaction in the self-built compiler around `flush` /
-`set!` tails; `cp`/`cll` bookkeeping in that image loses stores after an
-`if` whose branch ends the enclosing `begin`.
+mismatch).  `flush` now saves `cp` in `fcp` and zeroes it before the
+`cll`/`clh` update, which moved the self-built failure from the body-low
+check (code 13) to the body-high check (code 10).  The remaining drift is
+a one-carry difference in pass-1 vs pass-2 code size, and the self-built
+XEX output is not yet valid.
 
 Key fixes found on the way to the self-compile:
 
