@@ -1,0 +1,3 @@
+(defun f (x y) (rt g x y))
+(defun g (a b) (+ a b))
+(poke 2304 (f 2 3))
