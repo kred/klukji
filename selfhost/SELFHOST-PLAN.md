@@ -135,12 +135,17 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 - Self-host: K0M4 compiles `k0m4.s0` to a 16,550-byte K0SELF; K0SELF
   passes the same 26/26 suite.  K0SELF recompiling `k0m4.s0` is
   byte-identical (`sha256 042d585f…`, `cmp` IDENTICAL).
-- Tetris: `atari/hw-lib.scm` + `atari/tetris-atari.scm` use a larger
-  surface (`define-macro`, `call/return`, `mem-read/write`, word ops,
-  `cond/when/let`, `peek/band`, internal defines).
-  `selfhost/tetris-native.scm` is only the old typed-lowering
-  intermediate; a mechanical `lower-to-s0` pass is still required.
-- Immediate next work: implement `selfhost/k0/lower-to-s0` (macro
-  expansion + cond/when/let/internal-define/word lowering) and use
-  K0SELF to compile the lowered hw-lib + Tetris, then run the existing
-  game probes.
+- Tetris: the host-expanded `selfhost/tetris-native.scm` has 154
+  top-level forms and 183 unique symbols, so K0's 224-symbol table is
+  sufficient.  `selfhost/k0/lower-to-s0.py` now does define-shorthand /
+  call / when / cond / let / comparison / literal-peek / label lowering
+  and splits no-return functions.  First pass: 181 forms, 230 generated
+  symbols, 9 forms still >150 tokens.
+- Remaining Tetris blockers, measured: return-aware splitting for
+  `u0073`/`u0013`, K0 primitives `define-abs` (51 uses), `mem-write`
+  (44), `return` (72), `return-t` (12), `band` (25; masks are
+  15/63/255 so modulo lowering works), and the single word-op function
+  `u0076` (`set-word!`/`w+`/`wshl`/`wbytes`/`wlow`/`whigh`).
+- Immediate next work: land those K0 primitives + the `u0076` special
+  lowering, reduce generated symbols to <=224, then compile the lowered
+  file with K0SELF and run the game probes.
