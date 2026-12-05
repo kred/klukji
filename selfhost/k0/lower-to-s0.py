@@ -91,9 +91,12 @@ def band_expr(x, mask):
     bits = [1 << i for i in range(8) if mask & (1 << i)]
     if mask == (1 << len(bits)) - 1 and len(bits) and bits[0] == 1:
         # 2^n - 1
+        use('modu')
         return ['modu', x, mask + 1]
     if len(bits) == 1:
         use('mulu')
+        use('modu')
+        use('divu')
         return ['mulu', mask, ['modu', ['divu', x, mask], 2]]
     out = None
     for b in bits:
@@ -145,6 +148,8 @@ def lower(form, env):
         return ['not', ['<', lower(form[1], env), lower(form[2], env)]]
     if h == 'eq?':
         return ['=', lower(form[1], env), lower(form[2], env)]
+    if h == 'neq?':
+        return ['not', ['=', lower(form[1], env), lower(form[2], env)]]
     if h == 'while':
         cond = lower(form[1], env)
         body = [lower(x, env) for x in form[2:]]
@@ -158,6 +163,7 @@ def lower(form, env):
         m = form[2]
         while m & (m - 1):  # keep only simple single-bit masks
             break
+        use('modu')
         return ['+', ['modu', lower(form[1], env), m], m]
     if h == '*':
         use('mulu')
@@ -348,11 +354,25 @@ def lower_toplevel(form, absmap):
         sig = form[1]
         name = sig[0]
         params = sig[1:]
-        if name == 'u0076':
+        body0 = hoist_locals(form[2:])
+        if name == 'u0076' or (
+                len(params) == 3
+                and contains(body0, {'set-word!', 'w+', 'wshl', 'wbytes'})):
             use('mw')
             use('ret')
-            return U0076
-        body0 = hoist_locals(form[2:])
+            # The rewritten body uses row/col/code; keep the caller's
+            # parameter spelling if a host rename changed it.
+            body = U0076[3]
+            if params != ['row', 'col', 'code']:
+                sub = dict(zip(['row', 'col', 'code'], params))
+                def rename(x):
+                    if isinstance(x, str):
+                        return sub.get(x, x)
+                    if isinstance(x, list):
+                        return [rename(y) for y in x]
+                    return x
+                body = rename(body)
+            return ['defun', name, params, body]
         body = [lower(x, {}) for x in body0]
         b = body[0] if len(body) == 1 else ['begin'] + body
         if name == 'u0013':
@@ -596,9 +616,11 @@ def fix_expr_ifs(form):
             if a == 0 and b == 1:
                 return ['not', c]
             if b == 0 and isinstance(a, int) and a > 1:
+                use('mulu')
                 return ['mulu', a, c]
             if (isinstance(c, list) and head(c) == '>' and isinstance(c[2], int)
                     and a == c[2] and b == c[1]):
+                use('mulu')
                 return ['-', c[1], ['mulu', ['-', c[1], c[2]], c]]
             use('eif')
             return ['eif', c, a, b]

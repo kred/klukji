@@ -7,7 +7,7 @@
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-K0SELF=${1:-"$ROOT/atari/tests/tmp/selfmw1/OUT.XEX"}
+K0SELF=${1:-"$ROOT/atari/tests/tmp/selfreal1/OUT.XEX"}
 OUT=${2:-"$ROOT/atari/tests/tmp/tetris/TETRIS.XEX"}
 WORK=${3:-"$ROOT/atari/tests/tmp/tetris/build"}
 

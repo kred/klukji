@@ -271,12 +271,12 @@ K0 fixes found by the Tetris compile and startup:
 Evidence (current images):
 
 ```text
-python3 selfhost/k0/run-m4-tests.py atari/tests/tmp/k4/K0M4_MW.XEX
+python3 selfhost/k0/run-m4-tests.py atari/tests/tmp/k4/K0M4_REAL.XEX
 m4-tests: 32/32 passed
 
-K0M4_MW.XEX (Stage 0 build): 18,671 bytes
-K0SELF.XEX (K0-built):       18,016 bytes
-sha256 283bd200a241e6199368cd2f0f91f5174d32ce69fe6b08c7132f68509bedcb16
+K0M4_REAL.XEX (Stage 0 build): 18,671 bytes
+K0SELF.XEX (K0-built):       18,016 bytes (real-CIO X offsets)
+sha256 9ecd465983d4c0e4228b3b58a9a0e425e303a2d1795e247d68ce8cb074587206
 K0SELF recompiles k0m4.s0 byte-identically (cmp IDENTICAL)
 ```
 
@@ -301,3 +301,76 @@ The full `TETRIS.XEX` renders the title screen in the CPU emulator:
 `$8000` contains the frame and TETRIS wordmark block codes.  The next
 work is the remaining `make test-emulator` probes against the K0 image,
 DOS 2.5 boot verification, and the Stage 2b generality layers.
+
+
+## Real Atari OS CIO (DOS prerequisite)
+
+K0 used `ldx 1`/`ldx 2` before CIOV.  Real CIOV wants X to be the IOCB
+**byte offset** (16 for IOCB1, 32 for IOCB2), not the channel number.
+The Python harness had hidden this by computing `$0340 + 16*X`.  K0 now
+uses `ldx 16`/`ldx 32`, and both `runk0lib.py` and `run-k0.py` compute
+`$0340 + X` like the OS.
+
+Evidence under atari800's real OS (no Python CIO hook):
+
+```text
+Stage-0 CIO probe, H1:IN.S0:
+  OPEN status 1, GET status 1, first byte 40
+
+K0SELF with H1: filenames, atari800 -xl -nobasic -H1 ... -hreadwrite:
+  TMP.S0 22 bytes, OUT.XEX 34 bytes, marker 42
+  target: LDA #7; STA $0900; RTS, so $0900 = 7
+```
+
+This is the DOS 2.5 prerequisite: K0 now talks to the real OS CIO
+handler table.  The remaining DOS step is putting the files on a DOS 2.5
+ATR and booting it.
+
+## General lowering and probe harness
+
+`lower-to-s0.py` now:
+
+- preserves all `while` body forms (the old splitter kept only the first,
+  dropping loop increments),
+- lowers expression `if`s through one shared `eif(c,a,b)` helper,
+- lowers `neq?`,
+- detects the word-op writer by its body instead of the hard-coded name
+  `u0076` (host renaming can change that name),
+- registers helper dependencies for `band`/`bor` and the arithmetic
+  expression-if rewrites, so pruned probes still emit `divu/modu/mulu`.
+
+`run-k0-game-probes.py` builds each `run_game_tests.py` case through the
+host expander, `make-native.py` (which prunes to the probe's reachable
+procedures), the K0 lowering, K0SELF, and atari800 POKEY capture.
+Music probes are skipped because `make-native.py` deliberately NOPs the
+native music engine; `title-prompts` is covered by `title-layout` and
+`hud-labels` for its non-music checks.
+
+## Full K0 game-probe parity
+
+`run-k0-game-probes.py` (host expander -> make-native pruning -> K0
+lowering -> K0SELF -> atari800 POKEY) passes all 27 non-music probes:
+
+```text
+bounds clear-two gravity-curve gravity-frames level-up soft-drop-hold
+hard-drop hard-drop-after-move keyboard-map ghost-state hold-state
+well-mask next-preview pause-state bag-permutation rotation-kicks
+edge-reach shape-sanity hud-labels board-layout block-bevel ghost-landing
+lock-bevel counter-saturate title-layout hard-drop-clean lock-slide
+k0-game-probes: 27/27 passed
+```
+
+Music probes (`music-state`, `tone-sfx`, and the music-state assertions
+in `title-prompts`) are outside the native image because
+`make-native.py` deliberately NOPs the music engine; title layout and
+HUD text are covered by `title-layout`, `hud-labels`, and `board-layout`.
+
+## DOS 2.5 blocker
+
+Booting `selfhost/dos25.atr` with K0SELF as `AUTORUN.SYS` runs to marker
+42 but creates no `TMP.S0`/`OUT.XEX`.  DOS 2.5 owns `$0800-$1FFF`;
+K0's filenames, line buffer, symbol table, fixup/label tables, and
+stacks still live at `$0800-$1BE0`, so they overwrite the DOS file
+manager.  Raw CIO tests under DOS work (IOCB2 write created a file), so
+the next step is to relocate all resident K0 tables above `$2000`
+(e.g. `$8000+`) and re-verify the fixpoint, Tetris, and probes.

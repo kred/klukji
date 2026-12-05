@@ -156,12 +156,15 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   `aset!`/`abyte` absolute addressing.  `misw`'s hidden BRK and the
   lowerer's `while`-body truncation are fixed.  K0: 32/32 tests; Stage-0
   image 18,671 bytes; self-host fixpoint 18,016 bytes (sha256
-  `283bd200...`, `cmp` identical).
+  `9ecd4659...`, `cmp` identical).
 - Tetris is built end-to-end: 229 forms, 222 symbols, max 242 tokens;
   `TETRIS.XEX` 22,587 bytes, segment `$2000-$782E`, below the `$8000`
   screen.  `build-tetris.sh` reproduces it.
 - K0-built native game probes pass: `bounds` POKEY
-  `[0,1,0,1,1,0]`, `clear-two` `[30,2,0,0,0]`; the title screen
-  renders its block-code wordmark.  Next: remaining
-  `make test-emulator` probes against the K0 image, DOS 2.5 boot, and
+  `[0,1,0,1,1,0]`, `clear-two` `[30,2,0,0,0]`, and all 27 non-music
+  probes; the title screen
+  renders its block-code wordmark.  Real CIOV now uses the correct
+  `X=IOCB byte offset` (16/32); K0SELF compiles under atari800's real OS
+  via `H1:` and sets the target `$0900=7`.  Next: DOS 2.5 (K0's tables
+  at `$0800-$1BE0` overwrite DOS; relocate them above `$2000`), then
   Stage 2b layers.

@@ -36,7 +36,7 @@ class CioFiles:
 
     def handle(self, cpu):
         x = cpu.x
-        base = 0x0340 + 16 * x
+        base = 0x0340 + x
         cmd = cpu.mem[base + 2]
         buf = cpu.mem[base + 4] | (cpu.mem[base + 5] << 8)
         length = cpu.mem[base + 8] | (cpu.mem[base + 9] << 8)
