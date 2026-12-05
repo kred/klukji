@@ -109,7 +109,7 @@ Next: `defun`/parameters/calls and the two-pass procedure layout.
 - nested `if/else` dispatch for `genop1/genop2/st1/st2/misc` so nested
   compiles cannot retrigger an outer keyword branch.
 
-Stage 0 is at 224 symbols.  K0M4 built by Stage 0 is 16,388 bytes and
+Stage 0 is at 224 symbols.  K0M4 built by Stage 0 is 16,400 bytes and
 222 symbols.
 
 Evidence:
@@ -122,16 +122,34 @@ python3 selfhost/k0/run-m4-tests.py atari/tests/tmp/k4/K0M4.XEX
 m4-tests: 23/23 passed
 
 python3 selfhost/k0/self-compile.py ...
-OK: atari/tests/tmp/self/OUT.XEX 15668 bytes, steps 74000000
+OK: atari/tests/tmp/self/OUT.XEX 15682 bytes, steps 72000000
 ```
 
-The self-compiled image (`K0SELF.XEX`, 15,668 bytes) runs both passes but
-then fails its own pass-1/pass-2 height check (`fail-code 10`, bodyh
-mismatch).  `flush` now saves `cp` in `fcp` and zeroes it before the
-`cll`/`clh` update, which moved the self-built failure from the body-low
-check (code 13) to the body-high check (code 10).  The remaining drift is
-a one-carry difference in pass-1 vs pass-2 code size, and the self-built
-XEX output is not yet valid.
+The self-compiled image (`K0SELF.XEX`, 15,682 bytes) now reads source
+input, but still fails.  Instrumenting each form (windowed to 255 forms
+because `lg` is a byte) showed that pass-1 and pass-2 form sizes match;
+the earlier "drift" was the window wrapping and overwriting the first
+entries.  Two real bugs were fixed while chasing it:
+
+- `genab` used `tal/tah`, the same scratch as `setf`/`pokef` targets, so
+  `(set! ch (abyte 2048 0))` stored into `$0800` (the CIO byte buffer)
+  instead of `ch`.  `genab` now uses `ml/mh`.
+- `if1b`/`if2b` consulted the global `he`, which nested `if`s overwrite;
+  they now read the saved `HE[ip]`.
+
+The remaining reproducible bug is label placement for an `if` whose else
+is a multi-statement `begin`:
+
+```text
+m4-elsebegin.s0: (if (= x 1) (begin ...) (begin (g x) (h x) (set! x 9)))
+K0 -> $0900 = 0 (expect 9)
+```
+
+Disassembly shows the false path reaches the else, but the join JMP lands
+after the **first** else statement, so `(set! x 9)` is skipped.  This is
+the next fix; it also explains why the self-built compiler's `tclass`
+adds a number token and then a symbol token for the same literal.
+
 
 Key fixes found on the way to the self-compile:
 

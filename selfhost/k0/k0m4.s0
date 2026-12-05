@@ -95,8 +95,8 @@ gbl (1+ gbl)) (if (= gbl 0) (set! gbh (1+ gbh))) (set! sn (1+ sn)) 0))
 (defun genop1b () (begin (if (= gop 8) (genlt) (if (= gop 9) (gengt) (if (= gop 10) (begin (geq1) (geq2)) 0))) 0))
 (defun genop2 () (begin (if (= gop 11) (begin (gan1) (gan2)) (if (= gop 12) (begin (gor1) (gor2)) (if (= gop 13) (begin (gno1) (gno2)) (if (= gop 16)
 (genab) 0)))) 0))
-(defun genab () (begin (set! tal (abyte 2720 tp)) (set! tah (abyte 2880 tp)) (set! tp (1+ tp)) (genexp) (set! eb 170) (emit) (set! eb 189) (emit)
-(set! eb tal) (emit) (set! eb tah) (emit) (gclose) 0))
+(defun genab () (begin (set! ml (abyte 2720 tp)) (set! mh (abyte 2880 tp)) (set! tp (1+ tp)) (genexp) (set! eb 170) (emit) (set! eb 189) (emit) (set!
+eb ml) (emit) (set! eb mh) (emit) (gclose) 0))
 (defun genadd () (begin (genexp) (set! eb 72) (emit) (genexp) (set! sq 0) (set! sl 8) (emseq) (gclose) 0))
 (defun gensub () (begin (genexp) (set! eb 72) (emit) (genexp) (set! sq 8) (set! sl 8) (emseq) (gclose) 0))
 (defun gen1p () (begin (genexp) (set! sq 16) (set! sl 3) (emseq) (gclose) 0))
@@ -164,12 +164,13 @@ gbl (1+ gbl)) (if (= gbl 0) (set! gbh (1+ gbh))) (set! sn (1+ sn)) 0))
 (defun beginf () (begin (while (and (< tp nt) (not (= (abyte 2560 tp) 2))) (stat)) (if (< tp nt) (if (= (abyte 2560 tp) 2) (set! tp (1+ tp)))) 0))
 (defun if1a () (begin (set! cs tp) (skipf) (set! ts tp) (skipf) (set! he 0) (if (< tp nt) (if (not (= (abyte 2560 tp) 2)) (set! he 1))) (set! ip (1+
 ip)) (aset! 6784 ip he) (newlab) (aset! 6832 ip nlab) (newlab) (aset! 6880 ip nlab) (newlab) (aset! 6928 ip nlab) 0))
-(defun if1b () (begin (set! tp cs) (genexp) (set! bn (abyte 6832 ip)) (set! bo 208) (br) (if (= he 1) (begin (set! bn (abyte 6880 ip)) (jmp))) (if (=
-he 0) (begin (set! eb 169) (emit) (set! eb 0) (emit) (set! bn (abyte 6928 ip)) (jmp))) (set! pl (abyte 6832 ip)) (place) 0))
+(defun if1b () (begin (set! tp cs) (genexp) (set! bn (abyte 6832 ip)) (set! bo 208) (br) (if (= (abyte 6784 ip) 1) (begin (set! bn (abyte 6880 ip))
+(jmp))) (if (= (abyte 6784 ip) 0) (begin (set! eb 169) (emit) (set! eb 0) (emit) (set! bn (abyte 6928 ip)) (jmp))) (set! pl (abyte 6832 ip)) (place)
+0))
 (defun if1 () (begin (if1a) (if1b) 0))
 (defun if2a () (begin (set! tp ts) (stat) (set! bn (abyte 6928 ip)) (jmp) 0))
-(defun if2b () (begin (if (= he 1) (begin (set! pl (abyte 6880 ip)) (place) (stat))) (set! pl (abyte 6928 ip)) (place) (set! he (abyte 6784 ip)) (set!
-ip (- ip 1)) (if (= (abyte 2560 tp) 2) (set! tp (1+ tp))) 0))
+(defun if2b () (begin (if (= (abyte 6784 ip) 1) (begin (set! pl (abyte 6880 ip)) (place) (stat))) (set! pl (abyte 6928 ip)) (place) (set! he (abyte
+6784 ip)) (set! ip (- ip 1)) (if (= (abyte 2560 tp) 2) (set! tp (1+ tp))) 0))
 (defun if2 () (begin (if2a) (if2b) 0))
 (defun wh1 () (begin (set! ip (1+ ip)) (aset! 6784 ip he) (newlab) (aset! 6832 ip nlab) (newlab) (aset! 6880 ip nlab) (newlab) (aset! 6928 ip nlab)
 (set! pl (abyte 6832 ip)) (place) (genexp) (set! bn (abyte 6880 ip)) (set! bo 208) (br) (set! bn (abyte 6928 ip)) (jmp) (set! pl (abyte 6880 ip))

@@ -1,0 +1,4 @@
+(defun g (x) x)
+(defun h (x) x)
+(defun f (x) (if (= x 1) (begin (set! x 2) (g x)) (begin (g x) (h x) (set! x 9))))
+(poke 2304 (f 0))

@@ -15,6 +15,7 @@ class CioFiles:
         self.workdir = workdir
         self.files = {}
         self.named = {}
+        self.total_read = 0
 
     def _name(self, cpu, addr):
         out = bytearray()
@@ -58,6 +59,7 @@ class CioFiles:
         elif cmd == 7:  # GET
             kind, f = self.files[x][0], self.files[x][1]
             data = f.read(length)
+            self.total_read += len(data)
             for i, b in enumerate(data):
                 cpu.mem[buf + i] = b
             cpu.mem[base + 8] = len(data) & 0xFF
