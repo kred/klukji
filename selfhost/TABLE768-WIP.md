@@ -144,3 +144,32 @@ The main compiler's own analyzer was also run with an entry-point driver
 (`compile-program` over an embedded tiny program).  The live typed dump has
 869 definitions and includes the driver.  A compact compile of that
 entry-linked source is running.
+
+## Main-source label capacity wall
+
+The entry-linked typed main source was profiled with markers.  At the crash:
+
+```text
+definition 561 of 869
+procedure  416
+code       19,601 bytes
+lbase      3,166
+SP low     0
+```
+
+The code-label table holds 2048 entries, and the earlier enlargement only
+reached 3072.  `lbase` exceeds 3072, so label entries overwrite the source
+label table and the stack/return path collapses.
+
+Moving source labels to bank 3 `$5000` or bank 2 `$7000` does not work:
+bank 3 is occupied by relocation records and procedure entries, while the
+bank-2 overlay loader writes up to `$7FFF`.  The verified 3072-label layout
+is therefore the current maximum:
+
+```text
+stage2 == stage3, 36529 bytes, overlay 9847 bytes
+sha1 dcfda7770a67b82e853b6470ffaa34d6486a2feb
+```
+
+The full main compiler needs pruning below 3072 labels or a module split;
+the current single-image compact build cannot finish.
