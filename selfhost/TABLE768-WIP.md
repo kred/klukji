@@ -114,3 +114,16 @@ SP low-water $76 (122 bytes free)
 but it does not finish within 600M steps (no output, no error byte).  The
 remaining blocker for the full main compiler is compile time/step budget, not
 stack depth or procedure-table capacity.
+
+## Typed main-source profiling
+
+The 600M-step failure is a throughput limit, not a stall.  Instrumented
+stage0 reports:
+
+```text
+100M steps: collect complete, definition 160, no procedure compiled yet
+150M steps: definition 180, procedure 69, 57,571 emitted bytes
+```
+
+A longer run is in progress to determine the completion step count and the
+emitted image size.  The compile remains emulator-only for now.
