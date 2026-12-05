@@ -173,3 +173,15 @@ sha1 dcfda7770a67b82e853b6470ffaa34d6486a2feb
 
 The full main compiler needs pruning below 3072 labels or a module split;
 the current single-image compact build cannot finish.
+
+## Core-compiler pruning attempt
+
+To get under the 3072-label wall, the target source's validator, macro
+expander, and optimizer definitions were replaced with tiny stubs before the
+main compiler analyzed it.  Dead-code elimination reduced the live
+entry-linked dump from 869 to 773 definitions; after constant folding,
+if-flattening, and desugaring it is 262 KB with a 68 KB blob.
+
+A compact build of this pruned core compiler is running.  It is a reduced
+compiler (no target validation, macro expansion, or optimizer), not yet the
+full feature set.
