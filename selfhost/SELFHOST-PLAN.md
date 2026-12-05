@@ -1,8 +1,10 @@
 # Self-hosting plan, v2 (restart)
 
-Goal: a small Scheme compiler that compiles `hw-lib` + `tetris-atari` on a
-130XE with DOS 2.5, and also runs on a host under CHICKEN/R7RS. Not a shrunk
-`atari/compiler.scm`.
+Goal: a general, extensible Scheme compiler that runs on a 130XE with
+DOS 2.5 and on a host under CHICKEN/R7RS. Compiling `hw-lib` +
+`tetris-atari` is the minimum acceptance, not the ceiling: after Tetris
+works, grow the language layer by layer toward the maximum Scheme coverage
+that fits the machine. Not a shrunk `atari/compiler.scm`.
 
 ## Why restart
 
@@ -16,7 +18,8 @@ Goal: a small Scheme compiler that compiles `hw-lib` + `tetris-atari` on a
   desugarer. Not the goal.
 - Tetris needs little: `define`, `if/cond/begin/when/while`, `let/let*`,
   `set!`, 8-bit `+ - 1+ 1- < > =`, `peek/poke/aset!/abyte/screen!`,
-  ~238 defines, no macros/closures/floats/optimizer. Build exactly that.
+  ~238 defines, no macros/closures/floats/optimizer. That is the core
+  floor. Everything in Stage 2b builds on top without breaking it.
 
 ## The 3 stages
 
@@ -37,11 +40,11 @@ Acceptance:
    resulting XEX sets `0x600=7` (probe via `emu-bcomp.py`/Cio).
 3. Source lives in repo, no `/tmp`, edited only under `atari/basic/`.
 
-### Stage 1 — K0 compiler (`selfhost/k0/k0.s0`)
+### Stage 1 — K0 core (`selfhost/k0/k0.s0`)
 
-Minimal compiler written in the S0 subset itself, ≤ 1500 lines, ≤ 64 KB
-source, CHICKEN-clean (R7RS base only, no `import` beyond
-`(scheme base/read/file/write/process-context)` on host shim).
+Minimal but extension-ready compiler written in the S0 subset itself,
+≤ 1500 lines, ≤ 64 KB source, CHICKEN-clean (R7RS base only). Codegen must
+be table-driven so new forms are data, not redesign.
 Modules in order, each landed with size report:
 1. `read.s0` — S-expr reader from DOS file (ints 0-255, symbols, lists).
 2. `gen.s0` — single-pass emitter for the Stage-0 form list above.
@@ -57,7 +60,7 @@ Acceptance:
 3. Resident size ≤ 32 KB code + ≤ 8 KB tables; no banks, no overlay.
 4. `cd atari && make test` stays green on host.
 
-### Stage 2 — Tetris on hardware (`selfhost/k0/build-tetris.sh`)
+### Stage 2a — Tetris on hardware (`selfhost/k0/build-tetris.sh`)
 
 Use `K0SELF.XEX` on a 130XE (or atari800 with 128 KB + DOS 2.5 ATR) to
 compile `atari/hw-lib.scm` + `atari/tetris-atari.scm` after a mechanical
@@ -72,6 +75,36 @@ Acceptance:
    must not).
 3. Real-hardware note: boots on 130XE + DOS 2.5 (photo/monitor dump in PR).
 
+### Stage 2b — generality layers (K1..Kn, the actual goal)
+
+Tetris passing unlocks expansion, not completion. Each layer is a banked
+overlay module (≤ 8 KB each, resident stays ≤ 32 KB + 8 KB tables), landed
+in order, each with emulator test + self-host re-verify + size report.
+Tetris must still compile after every layer (regression gate).
+Order by value/cost (stop only when the overlay budget is exhausted):
+
+1. `cond/case/when/unless`, full `begin`, `and/or`.
+2. `let*/letrec`, named-`let`, internal `define` (lowered in K0, zero
+   runtime cost).
+3. `lambda` + closures: 256-entry table at `$0B00-$1AFF`, ≤ 12
+   params/captures, `funcall` dispatch (proven design, copy it).
+4. Words: `define-word`, word arith/compare, `return-word`
+   (explicit; no inference).
+5. Data: strings, vectors, symbols, quoted constants via blob
+   (copy `native-runtime`/`symbol-runtime` preludes, do not reinvent).
+6. `quasiquote`, `map/for-each` lowering, `append/list-ref/length/assoc`.
+7. `define-macro` (hygiene-free, host-expanded first, then self-hosted).
+8. Whatever fits next: `do`, `case-lambda`/`varargs`, chars, floats
+   (software), `eval` excluded.
+
+Explicit non-goals (host-only): CHICKEN `import/include`, `platform-eval`,
+exceptions, full optimizer, 1.1 MB image features. Everything else is
+in scope if it fits an 8 KB overlay module.
+
+Acceptance per layer: new-feature probe passes on emulator AND on
+`K0SELF.XEX` self-compiled output; `build-tetris.sh` still passes;
+`docs/` language reference updated for the newly supported forms.
+
 ## Execution rules (for the implementer)
 
 1. One stage at a time; do not touch the next stage until acceptance passes.
@@ -79,8 +112,10 @@ Acceptance:
    `make test-emulator`. No new XEX expectation files.
 3. Work under the tree (`atari/basic/`, `selfhost/k0/`); never `/tmp`;
    delete scratch files. Never `pkill atari800`; own PID/files only.
-4. Budgets are hard: S0 listing < 8 KB, K0 source ≤ 64 KB, K0 binary
-   ≤ 32 KB + 8 KB tables. If over, cut a form, never enlarge a table.
+4. Budgets are hard: S0 listing < 8 KB, K0 source ≤ 64 KB, K0 resident
+   ≤ 32 KB + 8 KB tables, each generality layer ≤ 8 KB overlay. If the
+   resident overflows, move code to overlays — never enlarge resident
+   tables, and never regress Tetris or self-host identity.
 5. Keep `main` green; do experiments on `k0-boot` branch.
 6. Order of first 10 tasks: (1) branch + dirs, (2) `hello.s0` fixture,
    (3) S0 form spec (1 page), (4-6) BASIC reader/gen/XEX writer,
