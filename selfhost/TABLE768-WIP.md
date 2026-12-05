@@ -93,3 +93,24 @@ cold-overlay-selfhost: stage2 compiled w</w> -> 1/0/1/0
 ```
 
 This is emulator identity, not hardware identity yet.
+
+## Full typed main source: stack progress
+
+Two host passes prepare the typed main source for the compact compiler:
+
+- `fold-typed-constants.scm` folds pure deep `cons`/symbol tables into
+  quoted data, so the existing constant blob absorbs `opcode-table` and the
+  runtime helper tables.
+- `flatten-if-chains.scm` turns right-nested body `if` chains into `cond`,
+  which bcomp compiles iteratively.
+
+The folded/flattened/desugared source is 322 KB with a 78 KB blob.  Running
+it through the 768-procedure stage0 no longer overflows the 6502 stack:
+
+```text
+SP low-water $76 (122 bytes free)
+```
+
+but it does not finish within 600M steps (no output, no error byte).  The
+remaining blocker for the full main compiler is compile time/step budget, not
+stack depth or procedure-table capacity.

@@ -1,0 +1,52 @@
+;;; flatten-if-chains.scm -- turn deep else-if chains into cond.
+;;; Usage: csi -s flatten-if-chains.scm IN OUT
+(import (scheme base) (scheme file) (scheme read) (scheme write)
+        (scheme process-context))
+
+(define (if-chain? x)
+  (and (pair? x) (eq? (car x) 'if)
+       (pair? (cddr x)) (pair? (cdddr x))
+       (pair? (cadddr x)) (eq? (car (cadddr x)) 'if)))
+
+(define (clauses x)
+  (if (if-chain? x)
+      (cons (list (cadr x) (flatten-stmt (caddr x)))
+            (clauses (cadddr x)))
+      (list (list 'else (flatten-stmt (cadddr x))))))
+
+(define (flatten-stmt x)
+  (cond
+   ((if-chain? x) (cons 'cond (clauses x)))
+   ((and (pair? x) (eq? (car x) 'begin))
+    (cons 'begin (map flatten-stmt (cdr x))))
+   ((and (pair? x) (memv (car x) '(let let* let-word letrec))
+         (pair? (cdr x)) (list? (cadr x)))
+    (append (list (car x) (cadr x))
+            (map flatten-stmt (cddr x))))
+   ((and (pair? x) (eq? (car x) 'if))
+    (list 'if (cadr x)
+          (flatten-stmt (caddr x))
+          (if (pair? (cdddr x)) (flatten-stmt (cadddr x)) 0)))
+   (else x)))
+
+(define (flatten-def x)
+  (if (and (pair? x) (memv (car x) '(define define-word))
+           (pair? (cdr x)))
+      (append (list (car x) (cadr x))
+              (map flatten-stmt (cddr x)))
+      x))
+
+(define (main)
+  (let ((in (open-input-file (cadr (command-line))))
+        (out (open-output-file (caddr (command-line)))))
+    (let loop ()
+      (let ((x (read in)))
+        (unless (eof-object? x)
+          (write (flatten-def x) out)
+          (newline out)
+          (loop))))
+    (close-input-port in)
+    (close-output-port out)
+    (display "flattened if chains") (newline)))
+
+(main)
