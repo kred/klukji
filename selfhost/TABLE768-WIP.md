@@ -51,3 +51,27 @@ misalignment after an overlay thunk returns to resident code.  The thunk at
 but execution resumes at `$60FB`.  This is the remaining overlay ABI bug.
 
 Build stage0 with `KLUKJI_ABS_BASE=43008`; tests now set it automatically.
+
+## High-memory cold-stub trampoline
+
+Source-level cold stubs were the overlay return bug: a stub above `$4000`
+switches bank 2 on before its JSR, so the JSR operand itself is fetched from
+the overlay.  The test now routes resident -> overlay calls through a fixed
+`$C000` trampoline (outside the bank window), with the entry in `$04/$05`.
+The loader, stubs, RC trampoline, and trampoline now all select bank 2 with
+mask `$C3`/bit 3.
+
+The source-label functions were also moved below `$4000`.
+
+Current status:
+
+```text
+full extension compiles: 40,981 bytes
+stage2: 37,605 bytes, overlay 9,848 bytes
+stage2 runs, but stops at $4383 with bank 1 selected
+last bank select: return address $3403 (reloc-add region)
+```
+
+So stage2/stage3 identity is still not reached.  The remaining issue is a
+bank-1 window crossing/left-on select during the write pass, not the original
+thunk return.  Stage2/stage3 and hardware parity remain unverified.

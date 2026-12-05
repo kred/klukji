@@ -27,6 +27,7 @@ STAGE3_RAW = os.path.join(SELF, ".cold2-stage3-raw.xex")
 STAGE3 = os.path.join(SELF, ".cold2-stage3.xex")
 WORDLET = os.path.join(SELF, ".cold2-wordlet.xex")
 RC = 0xB770
+TRAMP = 0xC000
 SELECTED = [
     ("stmt-case", "cas-ext", 16384, ""),
     ("stmt-let", "let-ext", 17060, ""),
@@ -113,10 +114,22 @@ def extract_form(source, name):
 def stub(name, entry, params=""):
     sig = name + ((" " + params) if params else "")
     return ("(define-abs (%s)\n"
-            "  (poke 54017 (bor (band (peek 54017) 207) 8))\n"
+            "  (poke 4 %d)\n"
+            "  (poke 5 %d)\n"
             "  (jsr %d)\n"
-            "  (poke 54017 (bor (band (peek 54017) 195) 48))\n"
-            "  (return 0))" % (sig, entry))
+            "  (return 0))" %
+            (sig, entry & 0xFF, entry >> 8, TRAMP))
+
+
+def tramp_bytes():
+    code = bytearray([0x48])
+    code += bytes([0xAD, 0x01, 0xD3, 0x29, 0xC3, 0x09, 0x08, 0x8D, 0x01, 0xD3])
+    ret = TRAMP + len(code) + 9
+    code += bytes([0xA9, ret >> 8, 0x48, 0xA9, (ret - 1) & 0xFF, 0x48])
+    code += bytes([0x6C, 0x04, 0x00])
+    code += bytes([0xAD, 0x01, 0xD3, 0x29, 0xC3, 0x09, 0x30, 0x8D, 0x01, 0xD3])
+    code += bytes([0x68, 0x60])
+    return bytes(code)
 
 
 def replace_form(source, name, replacement):
@@ -172,6 +185,7 @@ def append_rc(part, raw_path, out_path):
     if max(a + len(d) for a, d in segs) >= RC:
         raise SystemExit("code overlaps the rc trampoline")
     segs = list(segs)
+    segs.append((TRAMP, bytearray(tramp_bytes())))
     segs.append((RC, bytearray(rc_bytes())))
     part.write_xex(segs, run_addr, out_path)
 

@@ -17,79 +17,150 @@
  ;; Globals (static arena, allocated by the host compiler)
  ;; ------------------------------------------------------------------
  (define-abs eof 0)
- (define-abs have-ch 0)
- (define-abs ch 0)
- (define-abs have-tok 0)
- (define-abs buf-pos 0)
- (define-abs buf-len 0)
- (define-abs buf-eof 0)
- (define-abs tok-type 0)
- (define-abs tok-len 0)
- (define-abs tok-num 0)
- (define-abs word? 0)
- (define-abs op-word 0)
- (define-abs-word def-count 0)
- (define-abs-word proc-count 0)
- (define-abs glob-count 0)
- (define-abs local-count 0)
- (define-abs local-next 0)
- (define-abs-word cur-proc 0)
- (define-abs-word this-proc 0)
- (define-abs cs-skip 0)
- (define-abs-word cur-base 0)
- (define-abs cur-len 0)
- (define-abs cur-params 0)
- (define-abs label-seq 0)
- (define-abs write? 0)
- (define-abs mode 0)
- (define-abs named? 0)
- (define-abs err 0)
- (define-abs bind-count 0)
- (define-abs-word scope 255)
- (define-abs depth 0)
- (define-abs slabel-count 0)
- (define-abs lsp 0)
- (define-abs ln 0)
- (define-abs lj 0)
- (define-abs gkind 0)
- (define-abs tab-page 0)
- (define-abs tab-bank 1)
- (define-abs-word callee 0)
- (define-abs argn 0)
- (define-abs-word pidx 0)
- (define-abs wsp 0)
- (define-abs width 1)
- (define-abs idx 0)
- (define-abs j 0)
- (define-abs n 0)
- (define-abs tmp 0)
- (define-abs stat 0)
- (define-abs-word init-addr 0)
- (define-abs-word total-size 0)
- (define-abs-word mul-adr 0)
- (define-abs-word div-adr 0)
- (define-abs-word tok-val 0)
- (define-abs-word clen 0)
- (define-abs-word taddr 0)
- (define-abs-word tab-adr 0)
- (define-abs-word lab-adr 0)
- (define-abs-word parm-adr 0)
- (define-abs-word lbase 0)
- (define-abs-word lcount 0)
- (define-abs-word topbase 0)
- (define-abs-word laddr 0)
- (define-abs-word saddr 0)
- (define-abs-word dummy 0)
- (define-abs-word sid 0)
- (define-abs-word frame-next 0)
- (define-abs-word gnext 0)
- (define-abs-word self-frame-next 0)
- (define-abs-word self-gnext 0)
- (define-abs-word co-off 0)
- (define-abs co-ch 0)
- (define-abs-word co-dst 0)
 
- ;; ------------------------------------------------------------------
+(define-abs have-ch 0)
+
+(define-abs ch 0)
+
+(define-abs have-tok 0)
+
+(define-abs buf-pos 0)
+
+(define-abs buf-len 0)
+
+(define-abs buf-eof 0)
+
+(define-abs tok-type 0)
+
+(define-abs tok-len 0)
+
+(define-abs tok-num 0)
+
+(define-abs word? 0)
+
+(define-abs op-word 0)
+
+(define-abs-word def-count 0)
+
+(define-abs-word proc-count 0)
+
+(define-abs glob-count 0)
+
+(define-abs local-count 0)
+
+(define-abs local-next 0)
+
+(define-abs-word cur-proc 0)
+
+(define-abs-word this-proc 0)
+
+(define-abs cs-skip 0)
+
+(define-abs-word cur-base 0)
+
+(define-abs cur-len 0)
+
+(define-abs cur-params 0)
+
+(define-abs label-seq 0)
+
+(define-abs write? 0)
+
+(define-abs mode 0)
+
+(define-abs named? 0)
+
+(define-abs err 0)
+
+(define-abs bind-count 0)
+
+(define-abs-word scope 255)
+
+(define-abs depth 0)
+
+(define-abs slabel-count 0)
+
+(define-abs lsp 0)
+
+(define-abs ln 0)
+
+(define-abs lj 0)
+
+(define-abs gkind 0)
+
+(define-abs tab-page 0)
+
+(define-abs tab-bank 1)
+
+(define-abs-word callee 0)
+
+(define-abs argn 0)
+
+(define-abs-word pidx 0)
+
+(define-abs wsp 0)
+
+(define-abs width 1)
+
+(define-abs idx 0)
+
+(define-abs j 0)
+
+(define-abs n 0)
+
+(define-abs tmp 0)
+
+(define-abs stat 0)
+
+(define-abs-word init-addr 0)
+
+(define-abs-word total-size 0)
+
+(define-abs-word mul-adr 0)
+
+(define-abs-word div-adr 0)
+
+(define-abs-word tok-val 0)
+
+(define-abs-word clen 0)
+
+(define-abs-word taddr 0)
+
+(define-abs-word tab-adr 0)
+
+(define-abs-word lab-adr 0)
+
+(define-abs-word parm-adr 0)
+
+(define-abs-word lbase 0)
+
+(define-abs-word lcount 0)
+
+(define-abs-word topbase 0)
+
+(define-abs-word laddr 0)
+
+(define-abs-word saddr 0)
+
+(define-abs-word dummy 0)
+
+(define-abs-word sid 0)
+
+(define-abs-word frame-next 0)
+
+(define-abs-word gnext 0)
+
+(define-abs-word self-frame-next 0)
+
+(define-abs-word self-gnext 0)
+
+(define-abs-word co-off 0)
+
+(define-abs co-ch 0)
+
+(define-abs-word co-dst 0)
+
+;; ------------------------------------------------------------------
  ;; Banked compiler tables.  The four 16K banks of a 130XE live at
  ;; $4000-$7FFF.  Tables and labels move there so generated code can grow
  ;; past $A000.  Table helpers are deliberately early in the file so their
@@ -98,22 +169,28 @@
  (define-abs (bank-on)
    (poke 54017 (bor (band (peek 54017) 207) 4))
    (return 0))
- (define-abs (bank-off)
+
+(define-abs (bank-off)
    (poke 54017 (bor (band (peek 54017) 195) 48))
    (return 0))
- (define-abs (bank2-on)
-   (poke 54017 (bor (band (peek 54017) 207) 8))
+
+(define-abs (bank2-on)
+   (poke 54017 (bor (band (peek 54017) 195) 8))
    (return 0))
- (define-abs (bank2-off)
+
+(define-abs (bank2-off)
    (poke 54017 (bor (band (peek 54017) 195) 48))
    (return 0))
- (define-abs (bank3-on)
+
+(define-abs (bank3-on)
    (poke 54017 (bor (band (peek 54017) 207) 12))
    (return 0))
- (define-abs (bank3-off)
+
+(define-abs (bank3-off)
    (poke 54017 (bor (band (peek 54017) 195) 48))
    (return 0))
- (define-abs (clear-bank)
+
+(define-abs (clear-bank)
    (set! j 64)
    (while (< j 128)
      (set! n 0)
@@ -123,7 +200,8 @@
      (mem-write j 255 0)
      (set! j (+ j 1)))
    (return 0))
- (define-abs (clear-tables)
+
+(define-abs (clear-tables)
    ;; Clear bank 1 (symbols/labels) and bank 3 (map metadata).  Bank 2 is
    ;; reserved for executable overlays and must not be touched at startup.
    (call bank3-on)
@@ -133,7 +211,8 @@
    (call clear-bank)
    (call bank-off)
    (return 0))
- (define-abs-word (tab-addr page i off)
+
+(define-abs-word (tab-addr page i off)
    ;; bank 1: procs 0-255 at $4000, globals $5000-$5A00, locals $5A00-$6000.
    ;; bank 3: procs 256-511 at $4000, procs 512-767 at $6000.
    (set! tab-page 64)
@@ -151,26 +230,30 @@
               (w+ (wbytes 0 tab-page)
                   (w+ (wshl (wbytes (wlow i) 0) 4) off)))
    (return-word 0))
- (define-abs (tab-get page i off)
+
+(define-abs (tab-get page i off)
    (call-word tab-addr (wbytes page 0) (wbytes i 0) (wbytes off 0))
    (if (= tab-bank 3) (call bank3-on) (call bank-on))
    (set! stat (mem-read (whigh tab-adr) (wlow tab-adr)))
    (if (= tab-bank 3) (call bank3-off) (call bank-off))
    (return stat))
- (define-abs (tab-set page i off v)
+
+(define-abs (tab-set page i off v)
    (call-word tab-addr (wbytes page 0) (wbytes i 0) (wbytes off 0))
    (if (= tab-bank 3) (call bank3-on) (call bank-on))
    (mem-write (whigh tab-adr) (wlow tab-adr) v)
    (if (= tab-bank 3) (call bank3-off) (call bank-off))
    (return 0))
- (define-abs (tab-getw page i off)
+
+(define-abs (tab-getw page i off)
    (call-word tab-addr (wbytes page 0) (wbytes i 0) (wbytes off 0))
    (if (= tab-bank 3) (call bank3-on) (call bank-on))
    (set! stat (mem-read (whigh (w+ tab-adr 1))
                         (wlow (w+ tab-adr 1))))
    (if (= tab-bank 3) (call bank3-off) (call bank-off))
    (return stat))
- (define-abs (name-store page i)
+
+(define-abs (name-store page i)
    (call-word tab-addr (wbytes page 0) (wbytes i 0) 0)
    (if (= tab-bank 3) (call bank3-on) (call bank-on))
    (set! j 0)
@@ -180,7 +263,8 @@
      (set! j (+ j 1)))
    (if (= tab-bank 3) (call bank3-off) (call bank-off))
    (return 0))
- (define-abs (name-eq page i)
+
+(define-abs (name-eq page i)
    (call-word tab-addr (wbytes page 0) (wbytes i 0) 0)
    (if (= tab-bank 3) (call bank3-on) (call bank-on))
    (set! j 0)
@@ -193,20 +277,22 @@
    (if (= tab-bank 3) (call bank3-off) (call bank-off))
    (return 1))
 
- ;; Word-indexed procedure table accessors (bank 1: 0-255, bank 3: 256-767).
+;; Word-indexed procedure table accessors (bank 1: 0-255, bank 3: 256-767).
  (define-abs-word (pget i off)
    (call-word tab-addr (wbytes 160 0) i (wbytes (wlow off) 0))
    (if (= tab-bank 3) (call bank3-on) (call bank-on))
    (set! stat (mem-read (whigh tab-adr) (wlow tab-adr)))
    (if (= tab-bank 3) (call bank3-off) (call bank-off))
    (return-word (wbytes stat 0)))
- (define-abs-word (pset i off v)
+
+(define-abs-word (pset i off v)
    (call-word tab-addr (wbytes 160 0) i (wbytes (wlow off) 0))
    (if (= tab-bank 3) (call bank3-on) (call bank-on))
    (mem-write (whigh tab-adr) (wlow tab-adr) (wlow v))
    (if (= tab-bank 3) (call bank3-off) (call bank-off))
    (return-word 0))
- (define-abs-word (pstore i)
+
+(define-abs-word (pstore i)
    (call-word tab-addr (wbytes 160 0) i 0)
    (if (= tab-bank 3) (call bank3-on) (call bank-on))
    (set! j 0)
@@ -216,7 +302,8 @@
      (set! j (+ j 1)))
    (if (= tab-bank 3) (call bank3-off) (call bank-off))
    (return-word 0))
- (define-abs-word (peq i)
+
+(define-abs-word (peq i)
    (call-word tab-addr (wbytes 160 0) i 0)
    (if (= tab-bank 3) (call bank3-on) (call bank-on))
    (set! j 0)
@@ -230,92 +317,7 @@
    (if (= tab-bank 3) (call bank3-off) (call bank-off))
    (return-word (wbytes tmp 0)))
 
- ;; Label addresses live in one global table.  Each procedure (and the
- ;; top level) gets a contiguous slice; local label ids stay small.
- (define-abs (lab-addr id)
-   (set-word! lab-adr
-              (w+ 24576
-                  (wshl (w+ lbase (wbytes id 0)) 1)))
-   (return 0))
- (define-abs (lab-get id)
-   (call bank-on)
-   (call lab-addr id)
-   (set! stat (mem-read (whigh lab-adr) (wlow lab-adr)))
-   (call bank-off)
-   (return stat))
- (define-abs (lab-geth id)
-   (call bank-on)
-   (call lab-addr id)
-   (set! stat (mem-read (whigh (w+ lab-adr 1))
-                        (wlow (w+ lab-adr 1))))
-   (call bank-off)
-   (return stat))
- (define-abs (lab-set id)
-   (call bank-on)
-   (set-word! laddr (w+ 8192 clen))
-   (call lab-addr id)
-   (mem-write (whigh lab-adr) (wlow lab-adr) (wlow laddr))
-   (mem-write (whigh (w+ lab-adr 1)) (wlow (w+ lab-adr 1))
-              (whigh laddr))
-   (call bank-off)
-   (return 0))
- (define-abs (lbase-addr p)
-   (set-word! lab-adr (w+ 30720 (wshl (wbytes (wlow p) 0) 1)))
-   (return 0))
- (define-abs (lbase-save p)
-   (call bank3-on)
-   (call lbase-addr p)
-   (mem-write (whigh lab-adr) (wlow lab-adr) (wlow lbase))
-   (mem-write (whigh (w+ lab-adr 1)) (wlow (w+ lab-adr 1))
-              (whigh lbase))
-   (call bank3-off)
-   (return 0))
- (define-abs (lbase-load p)
-   (call bank3-on)
-   (call lbase-addr p)
-   (set-word! lbase
-              (wbytes (mem-read (whigh lab-adr) (wlow lab-adr))
-                      (mem-read (whigh (w+ lab-adr 1))
-                                (wlow (w+ lab-adr 1)))))
-   (call bank3-off)
-   (return 0))
-
- (define-abs-word (proc-len-set p len)
-   (call bank3-on)
-   (set-word! lab-adr
-              (w+ 28672 (wshl p 1)))
-   (mem-write (whigh lab-adr) (wlow lab-adr) (wlow len))
-   (mem-write (whigh (w+ lab-adr 1)) (wlow (w+ lab-adr 1)) (whigh len))
-   (call bank3-off)
-   (return-word 0))
- (define-abs-word (reloc-add pos target)
-   (call bank3-on)
-   (set-word! lab-adr 16384)
-   (set-word! laddr
-              (wbytes (mem-read (whigh lab-adr) (wlow lab-adr))
-                      (mem-read (whigh (w+ lab-adr 1))
-                                (wlow (w+ lab-adr 1)))))
-   (if (< (whigh laddr) 12)
-       (begin
-         (set-word! lab-adr (w+ 16386 (wshl laddr 2)))
-         (mem-write (whigh lab-adr) (wlow lab-adr) (wlow pos))
-         (mem-write (whigh (w+ lab-adr 1)) (wlow (w+ lab-adr 1)) (whigh pos))
-         (mem-write (whigh (w+ lab-adr 2)) (wlow (w+ lab-adr 2)) (wlow target))
-         (mem-write (whigh (w+ lab-adr 3)) (wlow (w+ lab-adr 3)) (whigh target))
-         (set-word! laddr (w+ laddr 1))
-         (set-word! lab-adr 16384)
-         (mem-write (whigh lab-adr) (wlow lab-adr) (wlow laddr))
-         (mem-write (whigh (w+ lab-adr 1)) (wlow (w+ lab-adr 1)) (whigh laddr))))
-   (call bank3-off)
-   (return-word 0))
-
- (define-abs (slabel-addr i)
-   (set-word! taddr
-              (w+ 29184
-                  (w+ (wshl (wbytes i 0) 3)
-                      (wshl (wbytes i 0) 2))))
-   (return 0))
- (define-abs (slabel-find)
+(define-abs (slabel-find)
    (call bank-on)
    (set! idx 0)
    (while (< idx slabel-count)
@@ -343,7 +345,8 @@
      (set! idx (+ idx 1)))
    (call bank-off)
    (return 255))
- (define-abs (slabel-add id)
+
+(define-abs (slabel-add id)
    (call bank-on)
    (call slabel-addr slabel-count)
    (set! j 0)
@@ -359,25 +362,122 @@
    (set! slabel-count (+ slabel-count 1))
    (call bank-off)
    (return 0))
- ;; A small byte stack protects label ids across nested compilation.
+
+;; Label addresses live in one global table.  Each procedure (and the
+ ;; top level) gets a contiguous slice; local label ids stay small.
+ (define-abs (lab-addr id)
+   (set-word! lab-adr
+              (w+ 24576
+                  (wshl (w+ lbase (wbytes id 0)) 1)))
+   (return 0))
+
+(define-abs (lab-get id)
+   (call bank-on)
+   (call lab-addr id)
+   (set! stat (mem-read (whigh lab-adr) (wlow lab-adr)))
+   (call bank-off)
+   (return stat))
+
+(define-abs (lab-geth id)
+   (call bank-on)
+   (call lab-addr id)
+   (set! stat (mem-read (whigh (w+ lab-adr 1))
+                        (wlow (w+ lab-adr 1))))
+   (call bank-off)
+   (return stat))
+
+(define-abs (lab-set id)
+   (call bank-on)
+   (set-word! laddr (w+ 8192 clen))
+   (call lab-addr id)
+   (mem-write (whigh lab-adr) (wlow lab-adr) (wlow laddr))
+   (mem-write (whigh (w+ lab-adr 1)) (wlow (w+ lab-adr 1))
+              (whigh laddr))
+   (call bank-off)
+   (return 0))
+
+(define-abs (lbase-addr p)
+   (set-word! lab-adr (w+ 30720 (wshl (wbytes (wlow p) 0) 1)))
+   (return 0))
+
+(define-abs (lbase-save p)
+   (call bank3-on)
+   (call lbase-addr p)
+   (mem-write (whigh lab-adr) (wlow lab-adr) (wlow lbase))
+   (mem-write (whigh (w+ lab-adr 1)) (wlow (w+ lab-adr 1))
+              (whigh lbase))
+   (call bank3-off)
+   (return 0))
+
+(define-abs (lbase-load p)
+   (call bank3-on)
+   (call lbase-addr p)
+   (set-word! lbase
+              (wbytes (mem-read (whigh lab-adr) (wlow lab-adr))
+                      (mem-read (whigh (w+ lab-adr 1))
+                                (wlow (w+ lab-adr 1)))))
+   (call bank3-off)
+   (return 0))
+
+(define-abs-word (proc-len-set p len)
+   (call bank3-on)
+   (set-word! lab-adr
+              (w+ 28672 (wshl p 1)))
+   (mem-write (whigh lab-adr) (wlow lab-adr) (wlow len))
+   (mem-write (whigh (w+ lab-adr 1)) (wlow (w+ lab-adr 1)) (whigh len))
+   (call bank3-off)
+   (return-word 0))
+
+(define-abs-word (reloc-add pos target)
+   (call bank3-on)
+   (set-word! lab-adr 16384)
+   (set-word! laddr
+              (wbytes (mem-read (whigh lab-adr) (wlow lab-adr))
+                      (mem-read (whigh (w+ lab-adr 1))
+                                (wlow (w+ lab-adr 1)))))
+   (if (< (whigh laddr) 12)
+       (begin
+         (set-word! lab-adr (w+ 16386 (wshl laddr 2)))
+         (mem-write (whigh lab-adr) (wlow lab-adr) (wlow pos))
+         (mem-write (whigh (w+ lab-adr 1)) (wlow (w+ lab-adr 1)) (whigh pos))
+         (mem-write (whigh (w+ lab-adr 2)) (wlow (w+ lab-adr 2)) (wlow target))
+         (mem-write (whigh (w+ lab-adr 3)) (wlow (w+ lab-adr 3)) (whigh target))
+         (set-word! laddr (w+ laddr 1))
+         (set-word! lab-adr 16384)
+         (mem-write (whigh lab-adr) (wlow lab-adr) (wlow laddr))
+         (mem-write (whigh (w+ lab-adr 1)) (wlow (w+ lab-adr 1)) (whigh laddr))))
+   (call bank3-off)
+   (return-word 0))
+
+(define-abs (slabel-addr i)
+   (set-word! taddr
+              (w+ 29184
+                  (w+ (wshl (wbytes i 0) 3)
+                      (wshl (wbytes i 0) 2))))
+   (return 0))
+
+;; A small byte stack protects label ids across nested compilation.
  (define-abs (lpush v)
    (aset! 48640 lsp v)
    (set! lsp (+ lsp 1))
    (return 0))
- (define-abs (lpop)
+
+(define-abs (lpop)
    (set! lsp (- lsp 1))
    (return (abyte 48640 lsp)))
- (define-abs-word (wpush w)
+
+(define-abs-word (wpush w)
    (aset! 48768 (* wsp 2) (wlow w))
    (aset! 48769 (* wsp 2) (whigh w))
    (set! wsp (+ wsp 1))
    (return-word 0))
- (define-abs-word (wpop)
+
+(define-abs-word (wpop)
    (set! wsp (- wsp 1))
    (return-word (wbytes (abyte 48768 (* wsp 2))
                         (abyte 48769 (* wsp 2)))))
 
- ;; ------------------------------------------------------------------
+;; ------------------------------------------------------------------
  ;; DOS CIO
  ;; ------------------------------------------------------------------
  (define-abs (make-names)
@@ -391,7 +491,8 @@
    (aset! 48992 9 46) (aset! 48992 10 88) (aset! 48992 11 69)
    (aset! 48992 12 88) (aset! 48992 13 155)
    (return 0))
- (define-abs (open-in)
+
+(define-abs (open-in)
    (poke 850 3)
    (poke 852 64) (poke 853 191)
    (poke 856 0) (poke 857 0)
@@ -399,11 +500,13 @@
    (poke 1538 16) (ldx 1538) (jsr 58454)
    (sty 1537)
    (return 0))
- (define-abs (close-in)
+
+(define-abs (close-in)
    (poke 850 12)
    (poke 1538 16) (ldx 1538) (jsr 58454)
    (return 0))
- (define-abs (open-out)
+
+(define-abs (open-out)
    (poke 866 3)
    (poke 868 96) (poke 869 191)
    (poke 872 0) (poke 873 0)
@@ -411,11 +514,13 @@
    (poke 1538 32) (ldx 1538) (jsr 58454)
    (sty 1537)
    (return 0))
- (define-abs (close-out)
+
+(define-abs (close-out)
    (poke 866 12)
    (poke 1538 32) (ldx 1538) (jsr 58454)
    (return 0))
- (define-abs (get-ch)
+
+(define-abs (get-ch)
    (poke 852 32) (poke 853 191)
    (poke 856 1) (poke 857 0)
    (poke 850 7)
@@ -424,7 +529,8 @@
    (if (= (peek 1537) 1) (return (abyte 48928 0)))
    (set! eof 1)
    (return 0))
- (define-abs (put-ch v)
+
+(define-abs (put-ch v)
    (aset! 48928 0 v)
    (poke 868 32) (poke 869 191)
    (poke 872 1) (poke 873 0)
@@ -433,36 +539,41 @@
    (sty 1537)
    (return 0))
 
- ;; ------------------------------------------------------------------
+;; ------------------------------------------------------------------
  ;; Token reader
  ;; ------------------------------------------------------------------
  (define-abs (reset-tok)
    (set! eof 0) (set! have-ch 0) (set! have-tok 0)
    (set! buf-pos 0) (set! buf-len 0) (set! buf-eof 0)
    (return 0))
- (define-abs (peek-ch)
+
+(define-abs (peek-ch)
    (if (zero? have-ch)
        (begin
          (set! ch (call get-ch))
          (set! have-ch 1)))
    (return ch))
- (define-abs (take-ch)
+
+(define-abs (take-ch)
    (call peek-ch)
    (set! have-ch 0)
    (return ch))
- (define-abs (space? c)
+
+(define-abs (space? c)
    (if (= c 32) (return 1))
    (if (= c 10) (return 1))
    (if (= c 13) (return 1))
    (if (= c 9) (return 1))
    (return 0))
- (define-abs (delim? c)
+
+(define-abs (delim? c)
    (if (call space? c) (return 1))
    (if (= c 40) (return 1))
    (if (= c 41) (return 1))
    (if (= c 59) (return 1))
    (return 0))
- (define-abs (skip-ws)
+
+(define-abs (skip-ws)
    (label SKIP)
    (if (zero? eof)
        (begin
@@ -477,10 +588,12 @@
                (call take-ch)
                (goto SKIP)))))
    (return 0))
- (define-abs (digit? c)
+
+(define-abs (digit? c)
    (if (and (>= c 48) (<= c 57)) (return 1))
    (return 0))
- (define-abs (next-token)
+
+(define-abs (next-token)
    (call skip-ws)
    (set! tok-len 0)
    (set! tok-num 1)
@@ -517,22 +630,26 @@
            (set! j (+ j 1)))))
    (if (= tok-type 0) (set! eof 1))
    (return 0))
- (define-abs (peek-tok)
+
+(define-abs (peek-tok)
    (if (zero? have-tok)
        (begin (call next-token) (set! have-tok 1)))
    (return 0))
- (define-abs (take-tok)
+
+(define-abs (take-tok)
    (call peek-tok)
    (set! have-tok 0)
    (return 0))
- (define-abs (tok-does n a b c d)
+
+(define-abs (tok-does n a b c d)
    (if (neq? tok-len n) (return 0))
    (if (neq? (abyte 49024 0) a) (return 0))
    (if (neq? (abyte 49024 1) b) (return 0))
    (if (neq? (abyte 49024 2) c) (return 0))
    (if (neq? (abyte 49024 3) d) (return 0))
    (return 1))
- (define-abs (skip-bal)
+
+(define-abs (skip-bal)
    (set! n 1)
    (while (and (> n 0) (zero? eof))
      (call take-tok)
@@ -541,7 +658,7 @@
      (if (= tok-type 2) (set! n (- n 1))))
    (return 0))
 
- ;; ------------------------------------------------------------------
+;; ------------------------------------------------------------------
  ;; Pass 0: collect definitions
  ;; ------------------------------------------------------------------
  (define-abs (is-def)
@@ -550,11 +667,13 @@
    (if (call tok-does 6 100 101 102 105) (return 1))  ; define
    (if (call tok-does 11 100 101 102 105) (return 1)) ; define-word
    (return 0))
- (define-abs (def-word?)
+
+(define-abs (def-word?)
    (if (call tok-does 15 100 101 102 105) (return 1))
    (if (call tok-does 11 100 101 102 105) (return 1))
    (return 0))
- (define-abs (collect-proc)
+
+(define-abs (collect-proc)
    (call take-tok)                 ; (
    (call peek-tok)
    (call-word pstore proc-count)
@@ -582,7 +701,8 @@
    (set-word! proc-count (w+ proc-count 1))
    (call skip-bal)
    (return 0))
- (define-abs (collect-var)
+
+(define-abs (collect-var)
    (call peek-tok)
    (call name-store 169 glob-count)
    (call take-tok)
@@ -603,7 +723,8 @@
    (call skip-bal)
    (set! glob-count (+ glob-count 1))
    (return 0))
- (define-abs (collect)
+
+(define-abs (collect)
    (call open-in)
    (set-word! def-count 0) (set-word! proc-count 0) (set! glob-count 0)
    (set-word! frame-next 47104)
@@ -632,30 +753,37 @@
          (goto TOP)))
    (call skip-bal)
    (goto TOP))
- ;; ------------------------------------------------------------------
+
+;; ------------------------------------------------------------------
  ;; Code emission and labels
  ;; ------------------------------------------------------------------
  (define-abs (emit b)
    (if write? (call put-ch b))
    (set-word! clen (w+ clen 1))
    (return 0))
- (define-abs-word (emit2 w)
+
+(define-abs-word (emit2 w)
    (call emit (wlow w))
    (call emit (whigh w))
    (return-word 0))
- (define-abs (label-lo id)
+
+(define-abs (label-lo id)
    (return (call lab-get id)))
- (define-abs (label-hi id)
+
+(define-abs (label-hi id)
    (return (call lab-geth id)))
- (define-abs (label-new)
+
+(define-abs (label-new)
    (set! label-seq (+ label-seq 1))
    (if (zero? write?)
        (set-word! lcount (w+ lbase (wbytes label-seq 0))))
    (return label-seq))
- (define-abs (label-def id)
+
+(define-abs (label-def id)
    (if (zero? write?) (call lab-set id))
    (return 0))
- (define-abs (emit-jmp id)
+
+(define-abs (emit-jmp id)
    (call emit 76)
    (call emit (call label-lo id))
    (call emit (call label-hi id))
@@ -666,7 +794,8 @@
                              (wbytes (call label-lo id)
                                      (call label-hi id)))))
    (return 0))
- (define-abs (emit-branch inv id)
+
+(define-abs (emit-branch inv id)
    (call emit inv)
    (call emit 3)
    (call emit 76)
@@ -679,12 +808,16 @@
                              (wbytes (call label-lo id)
                                      (call label-hi id)))))
    (return 0))
- (define-abs (emit-beq id) (call emit-branch 208 id) (return 0))
- (define-abs (emit-bne id) (call emit-branch 240 id) (return 0))
- (define-abs (emit-bcc id) (call emit-branch 176 id) (return 0))
- (define-abs (emit-bcs id) (call emit-branch 144 id) (return 0))
 
- ;; ------------------------------------------------------------------
+(define-abs (emit-beq id) (call emit-branch 208 id) (return 0))
+
+(define-abs (emit-bne id) (call emit-branch 240 id) (return 0))
+
+(define-abs (emit-bcc id) (call emit-branch 176 id) (return 0))
+
+(define-abs (emit-bcs id) (call emit-branch 144 id) (return 0))
+
+;; ------------------------------------------------------------------
  ;; Name lookup
  ;; ------------------------------------------------------------------
  (define-abs (local-find)
@@ -693,19 +826,22 @@
      (if (call name-eq 173 idx) (return idx))
      (set! idx (+ idx 1)))
    (return 255))
- (define-abs (glob-find)
+
+(define-abs (glob-find)
    (set! idx 0)
    (while (< idx glob-count)
      (if (call name-eq 169 idx) (return idx))
      (set! idx (+ idx 1)))
    (return 255))
- (define-abs-word (proc-find)
+
+(define-abs-word (proc-find)
    (set-word! pidx 0)
    (while (w< pidx proc-count)
      (if (neq? (wlow (call-word peq pidx)) 0) (return-word pidx))
      (set-word! pidx (w+ pidx 1)))
    (return-word 65535))
- (define-abs (local-add kind)
+
+(define-abs (local-add kind)
    (set-word! laddr taddr)
    (call name-store 173 local-count)
    (call tab-set 173 local-count 8 (wlow laddr))
@@ -714,7 +850,7 @@
    (set! local-count (+ local-count 1))
    (return 0))
 
- ;; ------------------------------------------------------------------
+;; ------------------------------------------------------------------
  ;; Variable access
  ;; ------------------------------------------------------------------
  (define-abs (find-byte-var)
@@ -725,7 +861,8 @@
    (if (neq? tmp 255)
        (begin (set! n 169) (set! idx tmp) (return 1)))
    (return 0))
- (define-abs (compile-var)
+
+(define-abs (compile-var)
    (call take-tok)
    (if (zero? (call find-byte-var))
        (begin (set! err 1) (call emit 169) (call emit 0) (return 0)))
@@ -735,7 +872,8 @@
    (call emit (call tab-get n idx 8))
    (call emit (call tab-get n idx 9))
    (return 0))
- (define-abs (compile-word-var)
+
+(define-abs (compile-word-var)
    (call take-tok)
    (if (zero? (call find-byte-var))
        (begin (set! err 1) (call emit 169) (call emit 0)
@@ -756,14 +894,16 @@
        (begin (call emit 169) (call emit 0)
               (call emit 141) (call emit 1) (call emit 27)))
    (return 0))
- (define-abs (store-var)
+
+(define-abs (store-var)
    ;; A holds the value; variable name already consumed.
    (if (zero? (call find-byte-var)) (return 0))
    (call emit 141)
    (call emit (call tab-get n idx 8))
    (call emit (call tab-get n idx 9))
    (return 0))
- (define-abs (store-word-var)
+
+(define-abs (store-word-var)
    (if (zero? (call find-byte-var)) (return 0))
    (call emit 173) (call emit 0) (call emit 27)
    (call emit 141)
@@ -775,7 +915,7 @@
    (call emit (call tab-get n idx 9))
    (return 0))
 
- ;; ------------------------------------------------------------------
+;; ------------------------------------------------------------------
  ;; Byte expressions
  ;; ------------------------------------------------------------------
  (define-abs (expr-add)
@@ -785,47 +925,54 @@
    (call emit 101) (call emit 129)
    (call take-tok)
    (return 0))
- (define-abs (expr-sub)
+
+(define-abs (expr-sub)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 133) (call emit 129)
    (call emit 104) (call emit 56)
    (call emit 229) (call emit 129)
    (call take-tok)
    (return 0))
- (define-abs (expr-mul)
+
+(define-abs (expr-mul)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 133) (call emit 129)
    (call emit 104) (call emit 133) (call emit 128)
    (call emit 32) (set-word! dummy (call-word emit2 mul-adr))
    (call take-tok)
    (return 0))
- (define-abs (expr-div)
+
+(define-abs (expr-div)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 133) (call emit 129)
    (call emit 104) (call emit 133) (call emit 128)
    (call emit 32) (set-word! dummy (call-word emit2 div-adr))
    (call take-tok)
    (return 0))
- (define-abs (expr-mod)
+
+(define-abs (expr-mod)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 133) (call emit 129)
    (call emit 104) (call emit 133) (call emit 128)
    (call emit 32) (set-word! dummy (call-word emit2 div-adr))
    (call take-tok)
    (return 0))
- (define-abs (expr-band)
+
+(define-abs (expr-band)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 133) (call emit 129)
    (call emit 104) (call emit 37) (call emit 129)
    (call take-tok)
    (return 0))
- (define-abs (expr-bor)
+
+(define-abs (expr-bor)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 133) (call emit 129)
    (call emit 104) (call emit 5) (call emit 129)
    (call take-tok)
    (return 0))
- (define-abs (bool-beq)
+
+(define-abs (bool-beq)
    (set! ln (call label-new))
    (set! lj (call label-new))
    (call emit-beq ln)
@@ -835,7 +982,8 @@
    (call emit 169) (call emit 1)
    (call label-def lj)
    (return 0))
- (define-abs (bool-bcc)
+
+(define-abs (bool-bcc)
    (set! ln (call label-new))
    (set! lj (call label-new))
    (call emit-bcc ln)
@@ -845,21 +993,24 @@
    (call emit 169) (call emit 1)
    (call label-def lj)
    (return 0))
- (define-abs (expr-eq)
+
+(define-abs (expr-eq)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 133) (call emit 129)
    (call emit 104) (call emit 197) (call emit 129)
    (call bool-beq)
    (call take-tok)
    (return 0))
- (define-abs (expr-lt)
+
+(define-abs (expr-lt)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 133) (call emit 129)
    (call emit 104) (call emit 197) (call emit 129)
    (call bool-bcc)
    (call take-tok)
    (return 0))
- (define-abs (expr-gt)
+
+(define-abs (expr-gt)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 133) (call emit 129)
    (call emit 104) (call emit 197) (call emit 129)
@@ -874,7 +1025,8 @@
    (call label-def lj)
    (call take-tok)
    (return 0))
- (define-abs (expr-le)
+
+(define-abs (expr-le)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 133) (call emit 129)
    (call emit 104) (call emit 197) (call emit 129)
@@ -889,7 +1041,8 @@
    (call label-def lj)
    (call take-tok)
    (return 0))
- (define-abs (expr-ge)
+
+(define-abs (expr-ge)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 133) (call emit 129)
    (call emit 104) (call emit 197) (call emit 129)
@@ -903,7 +1056,8 @@
    (call label-def lj)
    (call take-tok)
    (return 0))
- (define-abs (expr-neq)
+
+(define-abs (expr-neq)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 133) (call emit 129)
    (call emit 104) (call emit 197) (call emit 129)
@@ -917,25 +1071,30 @@
    (call label-def lj)
    (call take-tok)
    (return 0))
- (define-abs (expr-zero)
+
+(define-abs (expr-zero)
    (call compile-expr)
    (call emit 201) (call emit 0)
    (call bool-beq)
    (call take-tok)
    (return 0))
- (define-abs (expr-not)
+
+(define-abs (expr-not)
    (call compile-expr)
    (call emit 201) (call emit 0)
    (call bool-beq)
    (call take-tok)
    (return 0))
- (define-abs (expr-inc)
+
+(define-abs (expr-inc)
    (call compile-expr) (call emit 24) (call emit 105) (call emit 1)
    (call take-tok) (return 0))
- (define-abs (expr-dec)
+
+(define-abs (expr-dec)
    (call compile-expr) (call emit 56) (call emit 233) (call emit 1)
    (call take-tok) (return 0))
- (define-abs (expr-peek)
+
+(define-abs (expr-peek)
    (call peek-tok)
    (call emit 173)
    (call emit (wlow tok-val))
@@ -943,7 +1102,8 @@
    (call take-tok)
    (call take-tok)
    (return 0))
- (define-abs (expr-abyte)
+
+(define-abs (expr-abyte)
    (call peek-tok)
    (set-word! dummy (call-word wpush tok-val))
    (call take-tok)
@@ -955,7 +1115,8 @@
    (call emit (whigh taddr))
    (call take-tok)
    (return 0))
- (define-abs (expr-memread)
+
+(define-abs (expr-memread)
    (call compile-expr)
    (call emit 133) (call emit 143)
    (call compile-expr)
@@ -965,18 +1126,20 @@
    (call take-tok)
    (return 0))
 
- ;; ------------------------------------------------------------------
+;; ------------------------------------------------------------------
  ;; Word expressions
  ;; ------------------------------------------------------------------
  (define-abs (push-word)
    (call emit 173) (call emit 0) (call emit 27) (call emit 72)
    (call emit 173) (call emit 1) (call emit 27) (call emit 72)
    (return 0))
- (define-abs (pop-word)
+
+(define-abs (pop-word)
    (call emit 104) (call emit 141) (call emit 1) (call emit 27)
    (call emit 104) (call emit 141) (call emit 0) (call emit 27)
    (return 0))
- (define-abs (word-add)
+
+(define-abs (word-add)
    (call compile-word) (call push-word)
    (call compile-word)
    (call emit 173) (call emit 0) (call emit 27)
@@ -993,7 +1156,8 @@
    (call emit 141) (call emit 1) (call emit 27)
    (call take-tok)
    (return 0))
- (define-abs (word-sub)
+
+(define-abs (word-sub)
    (call compile-word) (call push-word)
    (call compile-word)
    (call emit 173) (call emit 0) (call emit 27)
@@ -1010,7 +1174,8 @@
    (call emit 141) (call emit 1) (call emit 27)
    (call take-tok)
    (return 0))
- (define-abs (word-bin op)
+
+(define-abs (word-bin op)
    (call lpush op)
    (call compile-word) (call push-word)
    (call compile-word)
@@ -1028,7 +1193,8 @@
    (call emit 141) (call emit 1) (call emit 27)
    (call take-tok)
    (return 0))
- (define-abs (word-shl)
+
+(define-abs (word-shl)
    (call compile-word)
    (call compile-expr) (call emit 170)
    (set! ln (call label-new))
@@ -1042,7 +1208,8 @@
    (call label-def lj)
    (call take-tok)
    (return 0))
- (define-abs (word-shr)
+
+(define-abs (word-shr)
    (call compile-word)
    (call compile-expr) (call emit 170)
    (set! ln (call label-new))
@@ -1056,13 +1223,15 @@
    (call label-def lj)
    (call take-tok)
    (return 0))
- (define-abs (word-bytes)
+
+(define-abs (word-bytes)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 141) (call emit 1) (call emit 27)
    (call emit 104) (call emit 141) (call emit 0) (call emit 27)
    (call take-tok)
    (return 0))
- (define-abs (word-low)
+
+(define-abs (word-low)
    (call compile-word)
    (call emit 173) (call emit 0) (call emit 27)
    (call emit 141) (call emit 0) (call emit 27)
@@ -1070,7 +1239,8 @@
    (call emit 141) (call emit 1) (call emit 27)
    (call take-tok)
    (return 0))
- (define-abs (word-high)
+
+(define-abs (word-high)
    (call compile-word)
    (call emit 173) (call emit 1) (call emit 27)
    (call emit 141) (call emit 0) (call emit 27)
@@ -1078,7 +1248,8 @@
    (call emit 141) (call emit 1) (call emit 27)
    (call take-tok)
    (return 0))
- (define-abs (word-lt)
+
+(define-abs (word-lt)
    (call compile-word) (call push-word)
    (call compile-word)
    (call emit 173) (call emit 0) (call emit 27)
@@ -1104,6 +1275,7 @@
    (call label-def tmp)
    (call take-tok)
    (return 0))
+
 (define-abs (word-gt)
    (call compile-word) (call push-word)
    (call compile-word)
@@ -1132,6 +1304,7 @@
    (call label-def tmp)
    (call take-tok)
    (return 0))
+
 (define-abs (word-compare)
    (call compile-word) (call push-word)
    (call compile-word)
@@ -1159,7 +1332,7 @@
    (call take-tok)
    (return 0))
 
- ;; ------------------------------------------------------------------
+;; ------------------------------------------------------------------
  ;; Procedure frames and calls
  ;; ------------------------------------------------------------------
  (define-abs-word (proc-param-addr p i)
@@ -1171,7 +1344,8 @@
                           (wlow (call-word pget p 11)))
                   (wbytes tmp 0)))
    (return-word 0))
- (define-abs (do-call w tail)
+
+(define-abs (do-call w tail)
    (if (zero? named?) (call take-tok))
    ;; A nested explicit call inside a direct form must consume its own name.
    (set! named? 0)
@@ -1260,7 +1434,7 @@
    (call take-tok)
    (return 0))
 
- ;; ------------------------------------------------------------------
+;; ------------------------------------------------------------------
  ;; Word dispatcher
  ;; ------------------------------------------------------------------
  (define-abs (named-call w)
@@ -1268,7 +1442,8 @@
    (call do-call w 0)
    (set! named? 0)
    (return 0))
- (define-abs (compile-word)
+
+(define-abs (compile-word)
    (call peek-tok)
    (if (= tok-type 4)
        (begin
@@ -1309,7 +1484,7 @@
          (call skip-bal))))
    (return 0))
 
- ;; ------------------------------------------------------------------
+;; ------------------------------------------------------------------
  ;; Byte expression dispatcher
  ;; ------------------------------------------------------------------
  (define-abs (expr-if)
@@ -1337,7 +1512,7 @@
    (call take-tok)
    (return 0))
 
- (define-abs (expr-and)
+(define-abs (expr-and)
    (set! ln (call label-new))
    (label AND)
    (call lpush ln)
@@ -1352,7 +1527,7 @@
    (call take-tok)
    (return 0))
 
- (define-abs (expr-or)
+(define-abs (expr-or)
    (set! ln (call label-new))
    (label OR)
    (call lpush ln)
@@ -1367,17 +1542,19 @@
    (call take-tok)
    (return 0))
 
- (define-abs (expr-wlow)
+(define-abs (expr-wlow)
    (call compile-word)
    (call emit 173) (call emit 0) (call emit 27)
    (call take-tok)
    (return 0))
- (define-abs (expr-whigh)
+
+(define-abs (expr-whigh)
    (call compile-word)
    (call emit 173) (call emit 1) (call emit 27)
    (call take-tok)
    (return 0))
- (define-abs (compile-expr)
+
+(define-abs (compile-expr)
    (call peek-tok)
    (if (= tok-type 0)
        (begin (call emit 169) (call emit 0) (return 0)))
@@ -1423,7 +1600,7 @@
      (else (set! err 6) (call skip-bal)))
    (return 0))
 
- ;; ------------------------------------------------------------------
+;; ------------------------------------------------------------------
  ;; Statements
  ;; ------------------------------------------------------------------
  (define-abs (save-target)
@@ -1433,7 +1610,8 @@
               (wbytes (call tab-get n idx 8)
                       (call tab-get n idx 9)))
    (return (call tab-get n idx 10)))
- (define-abs (stmt-label)
+
+(define-abs (stmt-label)
    (call take-tok)
    (set! idx (call slabel-find))
    (if (= idx 255)
@@ -1444,7 +1622,8 @@
        (call label-def (wlow sid)))
    (call take-tok)
    (return 0))
- (define-abs (stmt-goto)
+
+(define-abs (stmt-goto)
    (call take-tok)
    (set! idx (call slabel-find))
    (if (= idx 255)
@@ -1455,7 +1634,8 @@
        (call emit-jmp (wlow sid)))
    (call take-tok)
    (return 0))
- (define-abs (stmt-let)
+
+(define-abs (stmt-let)
    (aset! 48896 (* depth 2) local-count)
    (aset! 48897 (* depth 2) local-next)
    (set! depth (+ depth 1))
@@ -1490,7 +1670,8 @@
    (set! local-count (abyte 48896 (* depth 2)))
    (set! local-next (abyte 48897 (* depth 2)))
    (return 0))
- (define-abs (stmt-lw)
+
+(define-abs (stmt-lw)
    (aset! 48896 (* depth 2) local-count)
    (aset! 48897 (* depth 2) local-next)
    (set! depth (+ depth 1))
@@ -1530,7 +1711,8 @@
    (set! local-count (abyte 48896 (* depth 2)))
    (set! local-next (abyte 48897 (* depth 2)))
    (return 0))
- (define-abs (stmt-set)
+
+(define-abs (stmt-set)
    (call take-tok)
    (call save-target)
    (call compile-expr)
@@ -1539,7 +1721,8 @@
    (call emit (whigh saddr))
    (call take-tok)
    (return 0))
- (define-abs (stmt-setw)
+
+(define-abs (stmt-setw)
    (call take-tok)
    (call save-target)
    (call compile-word)
@@ -1549,7 +1732,8 @@
    (call emit 141) (call emit (+ (wlow saddr) 1)) (call emit (whigh saddr))
    (call take-tok)
    (return 0))
- (define-abs (stmt-if)
+
+(define-abs (stmt-if)
    (set! ln (call label-new))
    (set! lj (call label-new))
    (call lpush lj) (call lpush ln)
@@ -1574,7 +1758,7 @@
    (call take-tok)
    (return 0))
 
- (define-abs (stmt-while)
+(define-abs (stmt-while)
    (set! ln (call label-new))
    (set! lj (call label-new))
    (call label-def ln)
@@ -1595,14 +1779,15 @@
    (call label-def lj)
    (return 0))
 
- (define-abs (stmt-begin)
+(define-abs (stmt-begin)
    (label BBODY)
    (call peek-tok)
    (if (neq? tok-type 2)
        (begin (call compile-stmt) (goto BBODY)))
    (call take-tok)
    (return 0))
- (define-abs (stmt-when)
+
+(define-abs (stmt-when)
    (set! ln (call label-new))
    (call lpush ln)
    (call compile-expr)
@@ -1620,7 +1805,7 @@
    (call label-def ln)
    (return 0))
 
- (define-abs (stmt-unless)
+(define-abs (stmt-unless)
    (set! ln (call label-new))
    (call lpush ln)
    (call compile-expr)
@@ -1638,20 +1823,23 @@
    (call label-def ln)
    (return 0))
 
- (define-abs (stmt-return-t)
+(define-abs (stmt-return-t)
    (call do-call 0 1)
    (return 0))
- (define-abs (stmt-return)
+
+(define-abs (stmt-return)
    (call compile-expr)
    (call emit 96)
    (call take-tok)
    (return 0))
- (define-abs (stmt-returnw)
+
+(define-abs (stmt-returnw)
    (call compile-word)
    (call emit 96)
    (call take-tok)
    (return 0))
- (define-abs (stmt-poke)
+
+(define-abs (stmt-poke)
    (call peek-tok)
    (set-word! dummy (call-word wpush tok-val))
    (call take-tok)
@@ -1662,7 +1850,8 @@
    (call emit (whigh taddr))
    (call take-tok)
    (return 0))
- (define-abs (stmt-aset)
+
+(define-abs (stmt-aset)
    (call peek-tok)
    (set-word! dummy (call-word wpush tok-val))
    (call take-tok)
@@ -1679,7 +1868,8 @@
    (call emit (whigh taddr))
    (call take-tok)
    (return 0))
- (define-abs (stmt-memwrite)
+
+(define-abs (stmt-memwrite)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 72)
    (call compile-expr) (call emit 72)
@@ -1691,7 +1881,8 @@
    (call emit 145) (call emit 129)
    (call take-tok)
    (return 0))
- (define-abs (stmt-ldx)
+
+(define-abs (stmt-ldx)
    (call peek-tok)
    (set-word! laddr tok-val)
    (call take-tok)
@@ -1700,7 +1891,8 @@
    (call emit (whigh laddr))
    (call take-tok)
    (return 0))
- (define-abs (stmt-sty)
+
+(define-abs (stmt-sty)
    (call peek-tok)
    (set-word! laddr tok-val)
    (call take-tok)
@@ -1709,7 +1901,8 @@
    (call emit (whigh laddr))
    (call take-tok)
    (return 0))
- (define-abs (stmt-jsr)
+
+(define-abs (stmt-jsr)
    (call peek-tok)
    (set-word! laddr tok-val)
    (call take-tok)
@@ -1718,7 +1911,8 @@
    (call emit (whigh laddr))
    (call take-tok)
    (return 0))
- (define-abs (stmt-case)
+
+(define-abs (stmt-case)
    ;; Key expression stays in A while each datum is compared.
    (set! ln (call label-new))          ; whole-case end label
    (call lpush ln)
@@ -1788,7 +1982,7 @@
    (set! cs-skip (call label-new))
    (goto KC-DATUM))
 
- (define-abs (stmt-cond)
+(define-abs (stmt-cond)
    (set! lj (call label-new))
    (label CCLAUSE)
    (call peek-tok)
@@ -1829,7 +2023,7 @@
    (call label-def ln)
    (goto CCLAUSE))
 
- (define-abs (compile-stmt)
+(define-abs (compile-stmt)
    (call peek-tok)
    (if (= tok-type 0) (return 0))
    (if (= tok-type 2) (return 0))
@@ -1869,7 +2063,7 @@
      (else (set! err 8) (call skip-bal)))
    (return 0))
 
- ;; ------------------------------------------------------------------
+;; ------------------------------------------------------------------
  ;; Definitions and whole pass
  ;; ------------------------------------------------------------------
  (define-abs (compile-proc)
@@ -1928,7 +2122,8 @@
                              (wbytes (wlow (call-word pget this-proc 13))
                                      (wlow (call-word pget this-proc 14))))))
    (return 0))
- (define-abs (compile-defs)
+
+(define-abs (compile-defs)
    (let-word ((i 0))
      (while (w< i def-count)
        (call take-tok)
@@ -1947,7 +2142,8 @@
            (call skip-bal))
        (set-word! i (w+ i 1))))
    (return 0))
- (define-abs (glob-init)
+
+(define-abs (glob-init)
    ;; compile-pass already has the source open and compile-defs has consumed
    ;; the leading definitions.  Rewind by closing and reopening the file.
    (call close-in)
@@ -2014,7 +2210,8 @@
                            (call emit (whigh taddr))))))
                (goto GI-TOP))))
        (begin (call skip-bal) (goto GI-TOP))))
- (define-abs (emit-mul)
+
+(define-abs (emit-mul)
    (if (zero? write?) (set-word! mul-adr (w+ 8192 clen)))
    (call emit 169) (call emit 0)
    (call emit 133) (call emit 130)
@@ -2035,7 +2232,8 @@
    (call emit 165) (call emit 130)
    (call emit 96)
    (return 0))
- (define-abs (emit-div)
+
+(define-abs (emit-div)
    (if (zero? write?) (set-word! div-adr (w+ 8192 clen)))
    (call emit 169) (call emit 0)
    (call emit 133) (call emit 130)
@@ -2054,23 +2252,27 @@
    (call emit-bne ln)
    (call emit 96)
    (return 0))
- (define-abs (emit-runtime)
+
+(define-abs (emit-runtime)
    (call emit-mul)
    (call emit-div)
    (return 0))
- (define-abs (write-hdr)
+
+(define-abs (write-hdr)
    (call put-ch 255) (call put-ch 255)
    (call put-ch 0) (call put-ch 32)
    (set-word! taddr (w- (w+ 8192 total-size) 1))
    (call put-ch (wlow taddr))
    (call put-ch (whigh taddr))
    (return 0))
- (define-abs (write-runad)
+
+(define-abs (write-runad)
    (call put-ch 224) (call put-ch 2)
    (call put-ch 225) (call put-ch 2)
    (call put-ch 0) (call put-ch 32)
    (return 0))
- (define-abs (compile-pass)
+
+(define-abs (compile-pass)
    (call reset-tok)
    (set! lsp 0)
    (set! wsp 0)
@@ -2112,7 +2314,7 @@
    (call close-in)
    (return 0))
 
- ;; ------------------------------------------------------------------
+;; ------------------------------------------------------------------
  ;; Bank-2 overlay loader
  ;; ------------------------------------------------------------------
  (define-abs (make-co-name)
@@ -2123,7 +2325,7 @@
    (aset! 48960 12 78) (aset! 48960 13 155)
    (return 0))
 
- (define-abs (load-compiler-overlay)
+(define-abs (load-compiler-overlay)
    (call make-co-name)
    (call open-in)
    (call bank2-on)
@@ -2148,22 +2350,39 @@
    (set! eof 0)
    (return 0))
 
- ;; ------------------------------------------------------------------
+;; ------------------------------------------------------------------
  ;; Entry
  ;; ------------------------------------------------------------------
  (label START)
- (poke 54017 243)
- (poke 559 0)
- (poke 623 0)
- (call make-names)
- (call clear-tables)
- (call load-compiler-overlay)
- (set! err 0)
- (call collect)
- (set! write? 0)
- (call compile-pass)
- (set! write? 1)
- (call compile-pass)
- (poke 53760 err)
- (poke 53761 168)
- (label HALT) (goto HALT)
+
+(poke 54017 243)
+
+(poke 559 0)
+
+(poke 623 0)
+
+(call make-names)
+
+(call clear-tables)
+
+(call load-compiler-overlay)
+
+(set! err 0)
+
+(call collect)
+
+(set! write? 0)
+
+(call compile-pass)
+
+(set! write? 1)
+
+(call compile-pass)
+
+(poke 53760 err)
+
+(poke 53761 168)
+
+(label HALT)
+
+(goto HALT)
