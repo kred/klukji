@@ -117,6 +117,8 @@
 (define SAVED-CLO-HI #x0AEF)
 (define MAX-CLOSURE-ARGS 12)
 
+(define last-lowered-forms '())
+(define last-live-forms '())
 (define macro-defs '())
 (define macro-expansions 0)
 (define lambda-defs '())
@@ -7691,6 +7693,7 @@
           (else
            (fail "malformed source form rejected by validator")))
     (validate-forms! forms))
+  (set! last-lowered-forms forms)
   (if (pair? errors)
       (begin
         (for-each (lambda (e) (platform-print "VALIDATION ERROR: " e))
@@ -7708,6 +7711,7 @@
                  " unused definition(s) removed"))
         (analyze-program! forms)
         (preallocate-globals! forms)
+        (set! last-live-forms forms)
         ;; Entry trampoline: run initialization, not a procedure body.
         (let ((init (fresh-label "init")))
           (jmp! init)

@@ -170,6 +170,8 @@ test-runtime-layers:
 	cd ../selfhost && $(PYTHON) test-runtime-layers.py
 test-scoped-atari: test-runtime-layers test-cold-overlay-selfhost
 	@echo "scoped-atari: core subset and overlay self-host verified"
+test-lowered-main:
+	cd ../selfhost && $(PYTHON) test-lowered-main.py
 test-word-let: stage1
 	cd ../selfhost && $(PYTHON) test-word-let.py
 test-filter-list-pass:

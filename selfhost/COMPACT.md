@@ -518,3 +518,53 @@ cold-overlay-selfhost: stage2 == stage3, 38113 bytes, overlay 3098 bytes
 cold-overlay-selfhost: sha1 4b9c856010c32c837459b15a632df8b3b9aa5a73
 scoped-atari: core subset and overlay self-host verified
 ```
+
+## Typed lowered-source dump
+
+The host compiler already infers word procedures, word globals, and return
+conventions.  `selfhost/dump-lowered.scm` exposes those lowered forms so the
+compact pipeline does not have to guess byte/word types:
+
+```sh
+make -C selfhost test-lowered-main
+# lowered-main: 868 definitions, 652 define-word, 5423 call-word,
+#               1492 return-word, ...
+# lowered-main: compile-stmt/compile-expr are word procedures
+```
+
+The dump prints two sections:
+
+- `LOWERED-BEGIN`: the full typed/lowered source (869 definitions).
+- `LIVE-BEGIN`: the forms left after whole-program dead-code elimination.
+
+Without a target entry point the live section is only constants and runtime
+helpers (138 definitions), because `compile-program` itself is not called by
+the input program.  A self-hosting image therefore needs an Atari driver that
+calls the compiler; otherwise dead-code elimination removes the compiler
+pipeline.  The full lowered source still contains closures (`make-closure`/
+`funcall`) and exceeds bcomp's 256-procedure table, so an entry-point driver,
+closure lowering, and a larger or modular procedure table are the remaining
+full-compiler prerequisites.
+
+## Full compiler capacity measurement
+
+The typed lowered source has 869 definitions.  A 768-procedure table is
+large enough, but the **reachable** compiler is 671 procedures (from
+`compile-program` plus top-level calls), still far above the current
+256-entry table:
+
+```text
+total-defs 869
+reachable 671
+top-calls 1
+```
+
+A 768-entry prototype was built by splitting procedure entries across bank 1
+(0-255) and bank 3 (256-767).  It validates and compiles small programs after
+reverting the lbase helper to the byte ABI, but the full overlay extension
+still jumps into data at `$80E3`.  The prototype is not committed to `main`;
+the remaining work is the enlarged table's label/lbase/branch ABI or a
+module split that keeps each image under 256 procedures.
+
+The reusable type/return dump is committed: `dump-lowered.scm`,
+`reach-lowered.scm`, and `test-lowered-main.py`.
