@@ -168,6 +168,8 @@ test-named-let-desugar:
 	cd ../selfhost && $(PYTHON) test-named-let-desugar.py
 test-runtime-layers:
 	cd ../selfhost && $(PYTHON) test-runtime-layers.py
+test-scoped-atari: test-runtime-layers test-cold-overlay-selfhost
+	@echo "scoped-atari: core subset and overlay self-host verified"
 test-word-let: stage1
 	cd ../selfhost && $(PYTHON) test-word-let.py
 test-filter-list-pass:

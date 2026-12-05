@@ -38,6 +38,16 @@
    (wbytes (mem-read (whigh (w+ p 3)) (wlow (w+ p 3)))
            (mem-read (whigh (w+ p 4)) (wlow (w+ p 4))))))
 
+(define-word (assoc key lst)
+  (label assoc-loop)
+  (if (w= lst 0)
+      (return-word 0)
+      (if (w= (car (car lst)) key)
+          (return-word (car lst))
+          (begin
+            (set-word! lst (cdr lst))
+            (goto assoc-loop)))))
+
 (define-word (reverse lst)
   (let-word ((out 0))
     (label rev-loop)

@@ -501,3 +501,20 @@ The next real step is to feed that inferred type/return information into the
 host lowering so it emits `define-word`/`call-word`/`return-word` and
 word-`let` where required, rather than treating the main source as an
 untyped bcomp program.
+
+## Scoped Atari subset decision
+
+The full main compiler is not built for the 130XE.  The Atari side is the
+documented core subset in `ATARI-SCOPE.md`: byte/word procedures, statement
+lets, conditionals, loops, lists/strings/vectors, quoted data, host-lowered
+`map`/`for-each`, and bank-2 cold procedures.  The full compiler remains the
+host build in `atari/compiler.scm`.
+
+`make -C selfhost test-scoped-atari` verifies:
+
+```text
+runtime-layer scoped-atari-test -> [63, 0, 222, 0, 3, 0]
+cold-overlay-selfhost: stage2 == stage3, 38113 bytes, overlay 3098 bytes
+cold-overlay-selfhost: sha1 4b9c856010c32c837459b15a632df8b3b9aa5a73
+scoped-atari: core subset and overlay self-host verified
+```

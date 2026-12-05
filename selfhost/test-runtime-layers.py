@@ -70,6 +70,10 @@ def main():
              ["native-runtime.scm", "symbol-runtime.scm",
               "make-vector-runtime.scm"],
              [7, 0, 6, 0])
+    run_case("scoped-atari-test",
+             ["native-runtime.scm", "symbol-runtime.scm",
+              "make-vector-runtime.scm"],
+             [63, 0, 222, 0, 3, 0])
     return 0
 
 

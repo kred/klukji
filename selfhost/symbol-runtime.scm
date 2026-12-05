@@ -13,6 +13,9 @@
           (set-word! p (cdr p))
           (goto llen-loop)))))
 
+(define-word (length lst)
+  (return-word (call-word llen lst)))
+
 (define-word (seq a b)
   (if (w= (string-length a) (string-length b))
       (let-word ((n (string-length a)) (i 0))

@@ -1,5 +1,9 @@
 # Native self-hosting compiler core
 
+The Atari side is a **scoped** compiler for the core language, not a build of
+the full 1.1 MB host compiler.  See `ATARI-SCOPE.md` for the supported forms,
+runtime preludes, limitations, and verification targets.
+
 `bcomp.scm` is the portable, self-hosting core of the Klukji compiler.  It is a
 general compiler for the core Klukji language, not a Tetris-specific code
 generator: it handles top-level definitions, byte and word procedures,
