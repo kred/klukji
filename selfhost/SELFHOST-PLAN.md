@@ -122,3 +122,17 @@ Acceptance per layer: new-feature probe passes on emulator AND on
    (7) BASIC hello probe, (8) K0 `read.s0`, (9) K0 `gen.s0`,
    (10) K0 self-host script. Stop after each and show evidence
    (command output / dump / hash).
+
+## Status on k0-boot (evidence)
+
+- Stage 0: `atari/basic/S0BAS.LST`, 7/7 cases
+  (`python3 selfhost/k0/run-s0-tests.py`). After the string-table
+  conversion it leaves 8,620 bytes free without DOS; DOS 2.5 fit is
+  estimated at ~3 KB free and still needs a boot test.
+- K0: `selfhost/k0/k0.s0` builds to a 2,376-byte XEX with Stage 0
+  (`python3 selfhost/k0/build-k0.py`) and compiles `hello.s0`; the
+  resulting XEX sets `$0600=7`. K0 currently handles one `(poke A V)`
+  line only.
+- Immediate next work: replace K0's fixed poke parser with the full S0
+  front end (tokenizer, symbol table, two passes, procedures, control
+  flow), then make K0 compile `k0.s0` itself.
