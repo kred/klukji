@@ -1,0 +1,4 @@
+(defun wr (v) (aset! 2304 1 v))
+(defun rd () (abyte 2304 1))
+(wr 42)
+(poke 2305 (rd))

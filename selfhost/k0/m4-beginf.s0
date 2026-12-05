@@ -1,0 +1,5 @@
+(defun stat () 0)
+(defun beginf () (begin (while (and (< tp nt) (not (= (abyte 2560 tp) 2))) (stat)) (if (< tp nt) (if (= (abyte 2560 tp) 2) (set! tp (1+ tp)))) 0))
+(define tp 0)
+(define nt 0)
+(poke 2304 (beginf))

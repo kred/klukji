@@ -1,0 +1,2 @@
+(defun f (a b c) (+ a (+ b c)))
+(poke 2304 (f 1 2 3))

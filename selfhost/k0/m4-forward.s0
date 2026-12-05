@@ -1,0 +1,3 @@
+(defun a (x) (b x))
+(defun b (x) (+ x 1))
+(poke 2304 (a 5))

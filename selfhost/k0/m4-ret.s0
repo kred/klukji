@@ -1,0 +1,2 @@
+(defun f (x) x)
+(poke 2304 (f 5))

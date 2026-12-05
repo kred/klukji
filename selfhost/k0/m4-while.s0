@@ -1,0 +1,2 @@
+(defun f (x) (begin (while (< x 10) (set! x (1+ x))) x))
+(poke 2304 (f 7))

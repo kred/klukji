@@ -1,0 +1,2 @@
+(defun add (x y) (+ x y))
+(poke 2304 (add 3 4))

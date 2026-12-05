@@ -94,3 +94,59 @@ m3-test.s0 -> $0900 = 12   (if 7, while to 10, begin +2)
 ```
 
 Next: `defun`/parameters/calls and the two-pass procedure layout.
+
+
+## M3b: procedures, two-pass layout, self-compile
+
+`selfhost/k0/k0m4.s0` is the current K0.  It adds:
+
+- `defun`, parameters (static per-procedure slots), calls, forward calls,
+  entry JMP + zero loop + `RTS`,
+- two passes with pass-1 procedure addresses checked in pass 2,
+- multi-line forms (paren-balanced accumulation across input lines),
+- `aset!`, `abyte`, `jsr`, `ldx`,
+- keyword matchers for `aset! abyte jsr ldx`,
+- nested `if/else` dispatch for `genop1/genop2/st1/st2/misc` so nested
+  compiles cannot retrigger an outer keyword branch.
+
+Stage 0 is at 224 symbols.  K0M4 built by Stage 0 is 16,396 bytes and
+223 symbols.
+
+Evidence:
+
+```text
+python3 selfhost/k0/run-s0-tests.py
+s0-tests: 8/8 passed
+
+python3 selfhost/k0/run-m4-tests.py atari/tests/tmp/k4/K0M4.XEX
+m4-tests: 23/23 passed
+
+python3 selfhost/k0/self-compile.py ...
+OK: atari/tests/tmp/self/OUT.XEX 15671 bytes, steps 74000000
+```
+
+The self-compiled image (`K0SELF.XEX`, 15,671 bytes) runs both passes but
+then fails its own pass-1/pass-2 height check (`fail-code 10`, bodyh
+mismatch), and its XEX output is not yet valid.  The known residual is a
+code-generation interaction in the self-built compiler around `flush` /
+`set!` tails; `cp`/`cll` bookkeeping in that image loses stores after an
+`if` whose branch ends the enclosing `begin`.
+
+Key fixes found on the way to the self-compile:
+
+- `symadd2` stored name columns 4-7 at the wrong offsets (>4-char names),
+- keyword dispatch checked only token values, so symbols with ids 2/3/etc.
+  were compiled as `set!`/`poke`,
+- `beginf`/`wh2` shared the `go` flag, so nested control stopped the outer
+  loop,
+- `defun` code was flushed before fixups were applied,
+- `genexp` chained independent `if`s on a moving `tp`,
+- `and`/`or`/`not` labels were stored in `nlab`/`bn` and clobbered by
+  nested expressions (now a small label stack at `$1BA8`),
+- `misc` ran after a nested `begin`, recompiling the inner keyword,
+- `if` with an else sent the false path to the then label,
+- `br` never stored fixup kind 1, so branches were patched as absolute
+  16-bit addresses (the direct cause of the first broken K0SELF).
+
+Next: finish the self-built compiler (store after `if` in `begin`, then
+byte-identical second generation), then Tetris lowering and DOS 2.5.

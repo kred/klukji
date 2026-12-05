@@ -1,0 +1,2 @@
+(defun f (x) (if (= x 1) (set! x 7) (set! x 9)))
+(poke 2304 (f 1))

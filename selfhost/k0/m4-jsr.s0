@@ -1,0 +1,2 @@
+(defun zz () (begin (ldx 5) (jsr 12345) 0))
+(poke 2304 1)

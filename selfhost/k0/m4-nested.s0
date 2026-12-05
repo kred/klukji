@@ -1,0 +1,3 @@
+(defun add3 (x) (+ x 3))
+(defun twice (x) (add3 (add3 x)))
+(poke 2304 (twice 4))

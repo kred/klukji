@@ -1,0 +1,2 @@
+(defun clamp (x) (begin (if (< x 5) (set! x 7)) (while (< x 10) (set! x (1+ x))) x))
+(poke 2304 (clamp 3))
