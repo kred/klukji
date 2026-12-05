@@ -152,7 +152,6 @@ eb ml) (emit) (set! eb mh) (emit) (gclose) 0))
 0))
 (defun st2 () (begin (if (= sop 20) (begin (set! st 1) (set! tp (+ tp 2)) (if1) (if2)) (if (= sop 21) (begin (set! st 1) (set! tp (+ tp 2)) (wh1)
 (wh2)) (if (= sop 22) (begin (set! st 1) (set! tp (+ tp 2)) (beginf)) 0))) 0))
-(defun st3 () (begin (if (= st 0) (genexp)) 0))
 (defun misc () (begin (if (= sop 15) (misa) (if (= sop 23) (misj) (if (= sop 30) (misx) 0))) 0))
 (defun misa () (begin (set! st 1) (set! tp (+ tp 2)) (set! abl (abyte 2720 tp)) (set! abh (abyte 2880 tp)) (set! tp (1+ tp)) (genexp) (set! eb 72)
 (emit) (genexp) (set! eb 141) (emit) (set! eb 0) (emit) (set! eb 6) (emit) (set! eb 104) (emit) (set! eb 170) (emit) (set! eb 173) (emit) (set! eb 0)
@@ -160,7 +159,8 @@ eb ml) (emit) (set! eb mh) (emit) (gclose) 0))
 (defun misj () (begin (set! st 1) (set! tp (+ tp 2)) (set! eb 32) (emit) (set! eb (abyte 2720 tp)) (emit) (set! eb (abyte 2880 tp)) (emit) (set! tp
 (1+ tp)) (gclose) 0))
 (defun misx () (begin (set! st 1) (set! tp (+ tp 2)) (set! eb 162) (emit) (set! eb (abyte 2720 tp)) (emit) (set! tp (1+ tp)) (gclose) 0))
-(defun statf () (begin (set! st 0) (if (= (abyte 2560 (1+ tp)) 5) (begin (set! sop (abyte 2720 (1+ tp))) (st1) (st2))) (st3) 0))
+(defun statf () (begin (set! st 0) (if (= (abyte 2560 (1+ tp)) 5) (begin (set! sop (abyte 2720 (1+ tp))) (if (or (and (> sop 3) (< sop 14)) (= sop
+16)) (genexp) (begin (st1) (st2)))) (genexp)) 0))
 (defun beginf () (begin (while (and (< tp nt) (not (= (abyte 2560 tp) 2))) (stat)) (if (< tp nt) (if (= (abyte 2560 tp) 2) (set! tp (1+ tp)))) 0))
 (defun if1a () (begin (set! cs tp) (skipf) (set! ts tp) (skipf) (set! he 0) (if (< tp nt) (if (not (= (abyte 2560 tp) 2)) (set! he 1))) (set! ip (1+
 ip)) (aset! 6784 ip he) (newlab) (aset! 6832 ip nlab) (newlab) (aset! 6880 ip nlab) (newlab) (aset! 6928 ip nlab) 0))

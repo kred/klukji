@@ -109,8 +109,8 @@ Next: `defun`/parameters/calls and the two-pass procedure layout.
 - nested `if/else` dispatch for `genop1/genop2/st1/st2/misc` so nested
   compiles cannot retrigger an outer keyword branch.
 
-Stage 0 is at 224 symbols.  K0M4 built by Stage 0 is 16,400 bytes and
-222 symbols.
+Stage 0 is at 224 symbols.  K0M4 built by Stage 0 is 16,455 bytes and
+221 symbols.
 
 Evidence:
 
@@ -122,7 +122,7 @@ python3 selfhost/k0/run-m4-tests.py atari/tests/tmp/k4/K0M4.XEX
 m4-tests: 23/23 passed
 
 python3 selfhost/k0/self-compile.py ...
-OK: atari/tests/tmp/self/OUT.XEX 15682 bytes, steps 72000000
+OK: atari/tests/tmp/self/OUT.XEX 16487 bytes, steps 74000000
 ```
 
 The self-compiled image (`K0SELF.XEX`, 15,682 bytes) now reads source
@@ -137,18 +137,19 @@ entries.  Two real bugs were fixed while chasing it:
 - `if1b`/`if2b` consulted the global `he`, which nested `if`s overwrite;
   they now read the saved `HE[ip]`.
 
-The remaining reproducible bug is label placement for an `if` whose else
-is a multi-statement `begin`:
+That else-join bug is fixed.  The cause was the global `st` flag:
+nested `statf` calls clear it, so the outer `statf` fell through to
+`genexp` and consumed the else's `(begin` header.  `statf` now decides
+expression-vs-statement from `sop` before dispatching and no longer uses
+`st3`.  `m4-elsebegin.s0` now returns 9 and the suite is 24/24.
 
-```text
-m4-elsebegin.s0: (if (= x 1) (begin ...) (begin (g x) (h x) (set! x 9)))
-K0 -> $0900 = 0 (expect 9)
-```
-
-Disassembly shows the false path reaches the else, but the join JMP lands
-after the **first** else statement, so `(set! x 9)` is skipped.  This is
-the next fix; it also explains why the self-built compiler's `tclass`
-adds a number token and then a symbol token for the same literal.
+The self-built `K0SELF` (16,487 bytes) now reads the whole source,
+compiles `m4-test.s0` to a working 55-byte XEX, and passes 14/23 K0
+tests.  All failures are `if`/`while` programs: K0SELF emits branch/JMP
+labels that target `cll+0` (label id 0) instead of the placed labels.
+`newlab`, `place`, `if1a` and `if1b` in K0SELF all look correct
+individually, so the next step is to trace the label id/`ip` used by
+`br`/`jmp` while K0SELF compiles `m4-if.s0`.
 
 
 Key fixes found on the way to the self-compile:
