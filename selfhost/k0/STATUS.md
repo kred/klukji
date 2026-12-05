@@ -57,3 +57,27 @@ k0: hello XEX sets $0600 = 7 (expect 7)
 
 The next step is the full S0 front end in K0 (keywords, symbols, two passes,
 procedures, control flow), then K0 compiling `k0.s0` itself.
+
+
+## M2: tokenizer, symbols, expressions, define/set!/poke
+
+`selfhost/k0/k0m2.s0` replaces the fixed poke parser with:
+
+- a token scanner (keywords, integers, symbols, comments),
+- a 128-entry column-major symbol table (global addresses),
+- expression codegen for `+ - 1+ 1- < > = and or not`,
+- branch fixups, `define`, `set!`, `poke`.
+
+Stage 0 was extended to multi-line forms, 160 symbols, 48 labels, and a
+nested-`abyte` base stack.
+
+```text
+python3 selfhost/k0/run-s0-tests.py
+s0-tests: 8/8 passed
+
+K0M2.XEX: 9349 bytes
+m2-core.s0 -> pokes $0900..$0909 = [8,6,9,7,1,0,1,1,1,1]
+```
+
+Next: `if`/`while`/`begin`, then `defun`/parameters/calls with the
+two-pass procedure layout.

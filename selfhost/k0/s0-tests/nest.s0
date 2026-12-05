@@ -1,0 +1,7 @@
+(define j 0)
+(define tgt 0)
+(aset! 5448 1 19)
+(aset! 5400 0 1)
+(set! tgt (abyte 5448 (abyte 5400 j)))
+(poke 2304 tgt)
+(poke 2305 (abyte 5400 (abyte 5400 j)))

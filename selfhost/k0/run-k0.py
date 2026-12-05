@@ -92,7 +92,8 @@ def main():
     if not os.path.exists(k0):
         print(f"missing K0 image {k0}")
         return 1
-    atari_eol(os.path.join(WORK, "IN.S0"), open(os.path.join(TESTS, "hello.s0")).read())
+    test_src = sys.argv[2] if len(sys.argv) > 2 else os.path.join(TESTS, "hello.s0")
+    atari_eol(os.path.join(WORK, "IN.S0"), open(test_src).read())
     for f in ("OUT.XEX", "K0OUT.XEX"):
         try:
             os.remove(os.path.join(WORK, f))
@@ -120,9 +121,11 @@ def main():
     ocpu.pc = orun
     ocpu.sp = 0xFD
     ocpu.run(10000)
-    got = ocpu.mem[0x0600]
-    print(f"k0: hello XEX sets $0600 = {got} (expect 7)")
-    return 0 if got == 7 else 1
+    addr = int(sys.argv[3], 0) if len(sys.argv) > 3 else 0x0600
+    want = int(sys.argv[4], 0) if len(sys.argv) > 4 else 7
+    got = ocpu.mem[addr]
+    print(f"k0: XEX sets ${addr:04X} = {got} (expect {want})")
+    return 0 if got == want else 1
 
 
 if __name__ == "__main__":

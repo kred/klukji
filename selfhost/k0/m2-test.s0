@@ -1,0 +1,4 @@
+(define a 5)
+(define b 3)
+(set! a (+ a b))
+(poke 1536 a)
