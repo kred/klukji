@@ -1,0 +1,4 @@
+(defun bump (x) (begin (set! g (+ g x)) g))
+(define g 0)
+(poke 2304 (bump 7))
+(poke 2305 (bump 3))

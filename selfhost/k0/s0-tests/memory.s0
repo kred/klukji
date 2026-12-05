@@ -1,0 +1,8 @@
+(define i 0)
+(while (< i 8) (aset! 4096 i (+ i 10)) (set! i (1+ i)))
+(poke 2304 (abyte 4096 0))
+(poke 2305 (abyte 4096 3))
+(poke 2306 (abyte 4096 7))
+(poke 2307 (peek 4096))
+(poke 2308 (peek 4099))
+(poke 2309 (peek 4103))

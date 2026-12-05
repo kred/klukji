@@ -1,0 +1,3 @@
+(screen! 1 2 65)
+(poke 2304 (screen! 1 2))
+(poke 2305 (screen! 23 39))

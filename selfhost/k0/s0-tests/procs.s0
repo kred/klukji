@@ -1,0 +1,8 @@
+(defun add3 (x) (+ x 3))
+(defun twice (x) (add3 (add3 x)))
+(define s 0)
+(define i 0)
+(set! s (twice 4))
+(while (< i 3) (set! s (+ s i)) (set! i (1+ i)))
+(poke 2304 s)
+(poke 2305 (add3 7))
