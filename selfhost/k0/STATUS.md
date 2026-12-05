@@ -141,7 +141,7 @@ That else-join bug is fixed.  The cause was the global `st` flag:
 nested `statf` calls clear it, so the outer `statf` fell through to
 `genexp` and consumed the else's `(begin` header.  `statf` now decides
 expression-vs-statement from `sop` before dispatching and no longer uses
-`st3`.  `m4-elsebegin.s0` now returns 9 and the suite is 24/24.
+`st3`.  `m4-elsebegin.s0` now returns 9 and the suite is 26/26.
 
 The self-built `K0SELF` (16,487 bytes) now reads the whole source,
 compiles `m4-test.s0` to a working 55-byte XEX, and passes 14/23 K0
