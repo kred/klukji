@@ -16,7 +16,7 @@ STAGE0 = os.path.join(SELF, ".layers-stage0.xex")
 
 def build_stage0():
     subprocess.run(
-        [BUILD_GAME, "-l", "40960", "tests/empty.scm",
+        [BUILD_GAME, "-l", "45056", "tests/empty.scm",
          os.path.join(SELF, "bcomp-overlay2.scm"), STAGE0],
         cwd=os.path.join(ROOT, "atari"), check=True,
         stdout=subprocess.DEVNULL)

@@ -87,13 +87,13 @@ def compile_with_map(compiler, source):
         if not name:
             break
         body = tables[base - 0x4000 + 13] | (tables[base - 0x4000 + 14] << 8)
-        loff = i * 2
+        loff = 0x2000 + i * 2
         length = mapbank[loff] | (mapbank[loff + 1] << 8)
         procs.append((name.decode("latin-1"), body, length))
-    count = mapbank[0x200] | (mapbank[0x201] << 8)
+    count = mapbank[0x3000] | (mapbank[0x3001] << 8)
     relocs = []
     for i in range(count):
-        off = 0x202 + i * 4
+        off = 0x3002 + i * 4
         pos = mapbank[off] | (mapbank[off + 1] << 8)
         target = mapbank[off + 2] | (mapbank[off + 3] << 8)
         relocs.append((pos, target))
