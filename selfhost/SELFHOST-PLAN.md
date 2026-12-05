@@ -150,8 +150,18 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   mechanical lowering (including `u0076`, expression `if`s, band/arith
   helpers).  Lowered Tetris is 225 forms/218 symbols/max 242 tokens;
   K0SELF compiles it to an 11,943-byte TETRIS.XEX.
-- Current blocker: K0's 256-byte code buffer overflows while compiling
-  Tetris (`cp>250` guard trips at source offset 1095).  Next: enlarge
-  the code buffer/fixup arrays (paged or 16-bit cp) or split by emitted
-  bytes and compress the large data initializer; then run the game
-  probes.
+- Done: K0 has a four-page 1 KB code buffer at `$7600-$79FF`, 16-bit
+  code/fixup/label positions, 64-entry tables, long conditional
+  branches plus short `brs` expression branches, and literal
+  `aset!`/`abyte` absolute addressing.  `misw`'s hidden BRK and the
+  lowerer's `while`-body truncation are fixed.  K0: 32/32 tests; Stage-0
+  image 18,671 bytes; self-host fixpoint 18,016 bytes (sha256
+  `283bd200...`, `cmp` identical).
+- Tetris is built end-to-end: 229 forms, 222 symbols, max 242 tokens;
+  `TETRIS.XEX` 22,587 bytes, segment `$2000-$782E`, below the `$8000`
+  screen.  `build-tetris.sh` reproduces it.
+- K0-built native game probes pass: `bounds` POKEY
+  `[0,1,0,1,1,0]`, `clear-two` `[30,2,0,0,0]`; the title screen
+  renders its block-code wordmark.  Next: remaining
+  `make test-emulator` probes against the K0 image, DOS 2.5 boot, and
+  Stage 2b layers.

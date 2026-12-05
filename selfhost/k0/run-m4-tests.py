@@ -45,6 +45,7 @@ TESTS = [
     ("m4-aset.s0", 2305, 42),
     ("m4-beginf.s0", 2304, 0),
     ("m4-memwrite.s0", 2305, 42),
+    ("m4-memwrite2.s0", 2304, 7),
     ("m4-return.s0", 2304, 7),
     ("m4-tailcall.s0", 2304, 6),
     ("m4-rt2.s0", 2304, 5),

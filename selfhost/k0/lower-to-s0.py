@@ -145,6 +145,11 @@ def lower(form, env):
         return ['not', ['<', lower(form[1], env), lower(form[2], env)]]
     if h == 'eq?':
         return ['=', lower(form[1], env), lower(form[2], env)]
+    if h == 'while':
+        cond = lower(form[1], env)
+        body = [lower(x, env) for x in form[2:]]
+        b = body[0] if len(body) == 1 else ['begin'] + body
+        return ['while', cond, b]
     if h == 'peek' and isinstance(form[1], int):
         return ['abyte', form[1], 0]
     if h == 'band' and isinstance(form[2], int):
@@ -380,6 +385,8 @@ def helper_defs():
                    ['while', ['>', 'b', 0],
                     ['set!', 'dm', ['+', 'dm', 'a']],
                     ['set!', 'b', ['-', 'b', 1]]], 'dm']])
+    if U.get('eif'):
+        d.append(['defun', 'eif', ['si', 'sj', 'by'], ['if', 'si', 'sj', 'by']])
     return d
 
 
@@ -520,7 +527,11 @@ def deep_split_def(form, limit=240):
             return out, helpers
         if h == 'while':
             cond, h1 = split_expr(x[1], tag)
-            b = x[2] if len(x) > 2 else 0
+            body = x[2:]
+            if len(body) > 1:
+                b = ['begin'] + body
+            else:
+                b = body[0] if body else 0
             nb, h2 = split_expr(b, tag)
             return ['while', cond, nb], h1 + h2
         # generic
@@ -558,7 +569,9 @@ def fix_expr_ifs(form):
             return ['if', expr(x[1]), stmt(x[2] if len(x) > 2 else 0)] + (
                 [stmt(x[3])] if len(x) > 3 else [])
         if h == 'while':
-            return ['while', expr(x[1]), stmt(x[2] if len(x) > 2 else 0)]
+            body = x[2:]
+            nb = stmt(body[0]) if len(body) == 1 else ['begin'] + [stmt(y) for y in body]
+            return ['while', expr(x[1]), nb]
         if h == 'set!':
             return ['set!', x[1], expr(x[2])]
         if h in ('mw', 'ret'):
@@ -587,8 +600,8 @@ def fix_expr_ifs(form):
             if (isinstance(c, list) and head(c) == '>' and isinstance(c[2], int)
                     and a == c[2] and b == c[1]):
                 return ['-', c[1], ['mulu', ['-', c[1], c[2]], c]]
-            _expr_if_left.append(str(x)[:80])
-            return [expr(y) for y in x]
+            use('eif')
+            return ['eif', c, a, b]
         return [expr(y) for y in x]
 
     return stmt(form)
