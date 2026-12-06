@@ -140,7 +140,7 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   self-hosts byte-identically (sha256 `beb735ad...`, `cmp` IDENTICAL)
   and passes 34/34.
 - Layer 1+2 overlay: `selfhost/k0/layer1.scm`, host-compiled at origin
-  `$8000`, 7,846 bytes.  Expands `when`/`unless`/`cond`/`case` into
+  `$8000`, 8,023 bytes.  Expands `when`/`unless`/`cond`/`case` into
   `if`/`begin`/`and`/`or`/`=`; lowers `let*`/`letrec`/named `let` and
   internal `define` to `set!`/`while`; scratch tokens at `$B600-$B8FF`.
   `run-stage2b-layer1-overlay.py`: probe 504 bytes, `$0900 = 42`;
@@ -166,11 +166,13 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 - Layer 3d: the `$0B00` closure ABI runtime is validated by a
   hand-written entry/dispatcher probe (`run-stage3d-closure-abi.py`).
 - Layer 3g: the overlay now emits closure entries itself.
-  `(closure proc arity capture...)` writes code/PB/arity/capture
+  `(closure id proc arity capture...)` writes code/PB/arity/capture
   metadata, and a one-argument/one-capture dispatcher copies/writes
   back the capture (`run-stage3g-closure-generated.py`: entry
-  `[3,32,0,1,1,7]`, `$0900..$0902 = [8,9,7]`).  Anonymous-lambda
-  lifting and multi-capture/argument dispatch remain.
+  `[3,32,0,1,1,7]`, `$0900..$0902 = [8,9,7]`).  Nested closures with
+  explicit ids work (`run-stage3h-nested-closure.py`: outer entry
+  `[3,32,0,1,0]`, inner `[37,32,1,1,1,5]`, `$0900=8`).  Anonymous
+  lambda lifting and general multi-argument/capture dispatch remain.
 - Final-stage showcase: `run-showcase-screen.py` builds
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the

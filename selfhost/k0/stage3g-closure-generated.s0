@@ -1,8 +1,9 @@
 ;;; stage3g: compiler-emitted closure entry + capture writeback.
 (defun addn (x n) (begin (set! n (1+ n)) (+ x n)))
 (defun callit () (jsr 6976))
+(defun mk () (closure 0 addn 1 5))
 (define f 0)
-(closure addn 1 5)
+(set! f (mk))
 (aset! 2768 0 108)
 (aset! 2768 1 210)
 (aset! 2768 2 0)
