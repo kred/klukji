@@ -501,13 +501,13 @@ pages `$7000/$7200/$7400`.
 
 `layer1.scm` is host-compiled at origin `$8000` with
 `build-game -l 40960 -o 32768`; `build-layer1.py` extracts
-`layer1.bin`.  It is 6,588 bytes and implements `when`, `unless`,
+`layer1.bin`.  It is 7,846 bytes and implements `when`, `unless`,
 `cond`, and `case` (multi-form bodies, nesting, complex `case` keys,
 and `cond` without `else`).  Scratch tokens use `$B600-$B8FF`.
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 6588 bytes (origin $8000, limit $A000)
+layer1.bin 7846 bytes (origin $8000, limit $A000)
 
 python3 selfhost/k0/run-stage2b-layer1-overlay.py
 layer1 overlay probe 504 bytes, $0900 = 42 (want 42)
@@ -601,7 +601,7 @@ K0 tests 34/34; game probes 27/27
 Limitations of this first layer-2 lowering: bindings are globals, not
 lexical locals (closures are layer 3), and named `let` supports the
 tail-recursive `if`/base shape with updates applied in reverse binding
-order.  The combined layer-1/2 overlay is 6,588 bytes, under 8 KB.
+order.  The combined layer-1/2 overlay is 7,846 bytes, under 8 KB.
 
 ## Layer 3a: first-class named procedures / funcall
 
@@ -627,7 +627,7 @@ layer1 probe 42; layer2 probe [5,5,10,7]
 
 This is deliberately a first slice: no `lambda`, no captures, no
 arguments, and no dynamic closure allocation yet.  The combined
-layer-1/2/3a overlay is 6,588 bytes.  Lambda lifting and the closure
+layer-1/2/3a overlay is 7,846 bytes.  Lambda lifting and the closure
 table/runtime are the next step.
 
 ## Layer 3b: named lambda slice
@@ -646,7 +646,7 @@ PASS: (define f (lambda ...)) + (funcall f arg) through the overlay
 Still missing for full layer 3: anonymous lambdas in arbitrary
 expression positions, lexical captures, argument-carrying dynamic
 `funcall`, and the `$0B00` closure table/runtime.  The combined
-overlay is 6,588 bytes.
+overlay is 7,846 bytes.
 
 ## Layer 3c: dynamic funcall with arguments
 
@@ -664,7 +664,7 @@ Caveat: argument expressions are re-evaluated in each candidate branch
 until the matching procedure is found.  This is acceptable for the
 probe (constants) but full layer 3 must evaluate arguments once, add
 lexical captures, and use the `$0B00` closure table.  The combined
-overlay is 6,588 bytes.
+overlay is 7,846 bytes.
 
 ## Layer 3d: validated $0B00 closure ABI runtime
 
@@ -683,3 +683,22 @@ PASS: $0B00 code/PB/arity + argument dispatch + return
 This validates the runtime side.  K0 still needs to emit the entries,
 lift anonymous lambdas, copy/write back captures, and evaluate dynamic
 arguments once at each funcall site.
+
+## Layer 3g: compiler-generated closure entries + capture writeback
+
+The overlay now expands `(closure proc arity capture...)` into a
+`$0B00` entry containing the procedure code address, PB base, closure
+arity, capture count, and capture values.  A one-argument/one-capture
+dispatcher copies the argument and capture into the callee's PB slots,
+calls the procedure, and writes the capture back.
+
+```text
+python3 selfhost/k0/run-stage3g-closure-generated.py
+layer3g closure-generated probe 646 bytes
+entry $0B00 = [3,32,0,1,1,7], $0900..$0902 = [8,9,7]
+PASS: compiler-generated $0B00 entry + argument + capture writeback
+```
+
+The procedure is still named explicitly and the dispatcher is
+specialized to one argument/one capture.  Anonymous-lambda lifting,
+multi-capture dispatchers, and dynamic argument blocks remain.

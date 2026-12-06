@@ -93,7 +93,7 @@ The resident now loads and calls a real overlay module:
   arrays are the existing `$7000/$7200/$7400` pages.
 - `layer1.scm` is compiled by the host compiler at origin `$8000`
   (`build-game -o 32768 -l 40960`), and `build-layer1.py` extracts the
-  raw image to `layer1.bin`.  The module is **6,588 bytes**, well under
+  raw image to `layer1.bin`.  The module is **7,846 bytes**, well under
   the 8 KB overlay budget, with scratch tokens at `$B600-$B8FF`.
 - It rewrites `when`, `unless`, `cond`, and `case` into K0's existing
   `if`/`begin`/`and`/`or`/`=` primitives, including multi-form bodies,
@@ -103,7 +103,7 @@ Evidence:
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 6588 bytes (origin $8000, limit $A000)
+layer1.bin 7846 bytes (origin $8000, limit $A000)
 
 python3 selfhost/k0/run-stage2b-layer1-overlay.py
 layer1 overlay probe 504 bytes, $0900 = 42 (want 42)
@@ -140,7 +140,7 @@ Bindings lower to globals (`set!`); `letrec` zero-initializes first;
 internal `define` becomes `set!`; named `let` lowers the standard
 `(if test (loop args) base)` shape to a `while` with reverse-order
 updates.  This is enough for the layer-2 probe but not lexical scoping;
-closures are layer 3.  The combined layer-1/2 overlay is 6,588 bytes.
+closures are layer 3.  The combined layer-1/2 overlay is 7,846 bytes.
 
 K0 now stages call arguments on the stack and pops them into the
 callee's slots in reverse, fixing recursive multi-argument calls
@@ -217,3 +217,20 @@ PASS: $0B00 code/PB/arity + argument dispatch + return
 
 The compiler still has to generate these entries, lift anonymous
 lambdas, and implement capture copy/writeback.
+
+
+## Layer 3g status: generated closure entries
+
+`(closure proc arity capture...)` is expanded by the overlay into a
+real `$0B00` entry (code address, PB base, arity, capture count,
+captures) and returns a static id.
+
+```text
+python3 selfhost/k0/run-stage3g-closure-generated.py
+layer3g closure-generated probe 646 bytes
+entry $0B00 = [3,32,0,1,1,7], $0900..$0902 = [8,9,7]
+PASS: compiler-generated $0B00 entry + argument + capture writeback
+```
+
+This is a one-argument/one-capture slice; anonymous lambda lifting and
+multi-capture/argument dispatch remain.
