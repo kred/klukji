@@ -805,3 +805,34 @@ PASS: word-typed let-word locals through K0
 
 Probe: ((0x1234 + 0x0BCD) + 1) = 0x1E02.  The full word library and
 K0-native lifting remain.
+
+## Layer 4d: word calls, subtraction, comparisons
+
+`lower-words.py` now supports word calls, `w-`, `w<`, `w>`, and `w=`,
+with word results returned as low/high pairs.  The probe nests calls
+and `let-word` bindings.
+
+```text
+python3 selfhost/k0/run-stage4d-word-calls.py
+layer4d word-calls probe 440 bytes
+$0900..$0903 = [0, 30, 1, 30]
+PASS: word calls, subtraction, comparison, let-word through K0
+```
+
+Two evaluations of `(wtest a b)` produce 0x1E00 and 0x1E01 as expected.
+
+
+## Layer 4d: word calls, subtraction, comparisons
+
+`lower-words.py` now supports word calls, `w-`, `w<`, `w>`, and `w=`,
+with word results returned as low/high pairs.  The probe nests calls
+and `let-word` bindings.
+
+```text
+python3 selfhost/k0/run-stage4d-word-calls.py
+layer4d word-calls probe 749 bytes
+$0900..$0903 = [0, 30, 1, 30]
+PASS: word calls, subtraction, comparison, let-word through K0
+```
+
+Two evaluations of `(wtest a b)` produce 0x1E00 and 0x1E01 as expected.

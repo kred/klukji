@@ -322,3 +322,15 @@ PASS: word-typed let-word locals through K0
 
 Word locals lower to fresh low/high globals; long forms are line-split
 under K0's 200-character limit.  The full word library remains.
+
+
+## Layer 4d status: word calls and comparisons
+
+```text
+python3 selfhost/k0/run-stage4d-word-calls.py
+layer4d word-calls probe 749 bytes
+$0900..$0903 = [0, 30, 1, 30]
+PASS: word calls, subtraction, comparison, let-word through K0
+```
+
+`w+`, `w-`, `w<`, `w>`, `w=`, word calls, and `let-word` are supported.

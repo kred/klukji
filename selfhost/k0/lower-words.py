@@ -36,6 +36,7 @@ class WordLower:
     def __init__(self):
         self.tmp = 0
         self.local = 0
+        self.sigs = {}
 
     def word_expr(self, x, env):
         if isinstance(x, int):
@@ -45,18 +46,59 @@ class WordLower:
             if x in env:
                 return env[x][0], env[x][1], []
             return x + '-l', x + '-h', []
-        if head(x) == 'w+':
+        if head(x) in ('w+', 'w-'):
             al, ah, sa = self.word_expr(x[1], env)
             bl, bh, sb = self.word_expr(x[2], env)
             t = self.tmp
             self.tmp += 1
             lo = f't{t}-l'
             hi = f't{t}-h'
-            st = sa + sb + [
-                ['set!', lo, ['+', al, bl]],
-                ['set!', hi, ['+', ah, bh]],
-                ['if', ['<', lo, al], ['set!', hi, ['1+', hi]]],
-            ]
+            st = sa + sb
+            if head(x) == 'w+':
+                st += [['set!', lo, ['+', al, bl]],
+                       ['set!', hi, ['+', ah, bh]],
+                       ['if', ['<', lo, al], ['set!', hi, ['1+', hi]]]]
+            else:
+                st += [['set!', lo, ['-', al, bl]],
+                       ['set!', hi, ['-', ah, bh]],
+                       ['if', ['<', al, bl], ['set!', hi, ['-', hi, 1]]]]
+            return lo, hi, st
+        if head(x) in ('w<', 'w>', 'w='):
+            al, ah, sa = self.word_expr(x[1], env)
+            bl, bh, sb = self.word_expr(x[2], env)
+            t = self.tmp
+            self.tmp += 1
+            lo = f't{t}-l'
+            hi = f't{t}-h'
+            st = sa + sb + [['set!', lo, 0]]
+            op = head(x)
+            if op == 'w<':
+                st += [['if', ['<', ah, bh], ['set!', lo, 1]],
+                       ['if', ['=', ah, bh],
+                        ['if', ['<', al, bl], ['set!', lo, 1]]]]
+            elif op == 'w>':
+                st += [['if', ['>', ah, bh], ['set!', lo, 1]],
+                       ['if', ['=', ah, bh],
+                        ['if', ['>', al, bl], ['set!', lo, 1]]]]
+            else:
+                st += [['if', ['=', ah, bh],
+                        ['if', ['=', al, bl], ['set!', lo, 1]]]]
+            st += [['set!', hi, 0]]
+            return lo, hi, st
+        if head(x) in self.sigs:
+            sig = self.sigs[head(x)]
+            st = []
+            byte_args = []
+            for arg, _wname in zip(x[1:], sig):
+                lo, hi, s = self.word_expr(arg, env)
+                st += s
+                byte_args += [lo, hi]
+            t = self.tmp
+            self.tmp += 1
+            lo = f't{t}-l'
+            hi = f't{t}-h'
+            st += [['set!', lo, [head(x)] + byte_args],
+                   ['set!', hi, 'wrh']]
             return lo, hi, st
         raise SystemExit(f"word-lower: unsupported word expression {x}")
 
@@ -114,6 +156,9 @@ def print_form(x):
 def main():
     forms = parse(open(sys.argv[1]).read())
     wl = WordLower()
+    for f in forms:
+        if head(f) == 'define-word':
+            wl.sigs[f[1][0]] = f[1][1:]
     for f in forms:
         if head(f) == 'define-word':
             sig = f[1]
