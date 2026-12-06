@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Lower a small define-word/return-word surface into K0 S0.
+"""Lower define-word / let-word / return-word into K0 S0.
 
 Word values are explicit low/high byte pairs.  Word functions take two
-byte arguments per word and return the low byte in A with the high byte
-in global `wrh`.
+byte arguments per word and return low in A, high in global `wrh`.
+Word locals are fresh global low/high pairs.
 """
 import re
 import sys
@@ -34,19 +34,20 @@ def split_const(n):
 
 class WordLower:
     def __init__(self):
-        self.sigs = {}
         self.tmp = 0
+        self.local = 0
 
-    def word_expr(self, x):
-        """Return (lo-expr, hi-expr, statements) for a word expression."""
+    def word_expr(self, x, env):
         if isinstance(x, int):
             lo, hi = split_const(x)
             return lo, hi, []
         if isinstance(x, str):
+            if x in env:
+                return env[x][0], env[x][1], []
             return x + '-l', x + '-h', []
         if head(x) == 'w+':
-            al, ah, sa = self.word_expr(x[1])
-            bl, bh, sb = self.word_expr(x[2])
+            al, ah, sa = self.word_expr(x[1], env)
+            bl, bh, sb = self.word_expr(x[2], env)
             t = self.tmp
             self.tmp += 1
             lo = f't{t}-l'
@@ -59,59 +60,74 @@ class WordLower:
             return lo, hi, st
         raise SystemExit(f"word-lower: unsupported word expression {x}")
 
-    def word_call(self, x):
-        name = x[0]
-        sig = self.sigs.get(name)
-        if not sig:
-            raise SystemExit(f"word-lower: unknown word procedure {name}")
+    def lower_body(self, forms, env):
         st = []
-        for arg, wname in zip(x[1:], sig):
-            lo, hi, s = self.word_expr(arg)
-            st += s
-            st.append(['set!', wname + '-l', lo])
-            st.append(['set!', wname + '-h', hi])
-        return ['call-word', name] + [wname + '-l' for wname in sig] + \
-               [wname + '-h' for wname in sig], st
+        for form in forms:
+            if head(form) == 'let-word':
+                bindings = form[1]
+                env2 = dict(env)
+                for b in bindings:
+                    lo, hi, s = self.word_expr(b[1], env2)
+                    n = self.local
+                    self.local += 1
+                    nl, nh = f'v{n}-l', f'v{n}-h'
+                    st += s
+                    st.append(['set!', nl, lo])
+                    st.append(['set!', nh, hi])
+                    env2[b[0]] = (nl, nh)
+                st += self.lower_body(form[2:], env2)
+            elif head(form) == 'return-word':
+                lo, hi, s = self.word_expr(form[1], env)
+                st += s
+                st.append(['set!', 'wrh', hi])
+                st.append(lo)
+                return st
+            else:
+                lo, hi, s = self.word_expr(form, env)
+                st += s
+                st.append(['set!', 'wrh', hi])
+                st.append(lo)
+                return st
+        return st
+
+
+def render(x):
+    if isinstance(x, list):
+        return '(' + ' '.join(render(y) for y in x) + ')'
+    return str(x)
+
+
+def print_form(x):
+    line = render(x)
+    if len(line) <= 200:
+        print(line)
+        return
+    if not isinstance(x, list) or not x:
+        print(line)
+        return
+    print('(' + render(x[0]))
+    for y in x[1:]:
+        print_form(y)
+    print(')')
 
 
 def main():
     forms = parse(open(sys.argv[1]).read())
     wl = WordLower()
-    out = []
     for f in forms:
         if head(f) == 'define-word':
             sig = f[1]
             name = sig[0]
             params = sig[1:]
-            wl.sigs[name] = params
-            out.append(['define-word-pending', f])
-        else:
-            out.append(f)
-
-    def render(x):
-        if isinstance(x, list):
-            return '(' + ' '.join(render(y) for y in x) + ')'
-        return str(x)
-
-    for f in out:
-        if head(f) == 'define-word-pending':
-            sig = f[1][1]
-            name = sig[0]
-            params = sig[1:]
-            body = f[1][2]
-            st = []
-            if head(body) == 'return-word':
-                lo, hi, s = wl.word_expr(body[1])
-                st = s + [['set!', 'wrh', hi], lo]
-            else:
-                lo, hi, s = wl.word_expr(body)
-                st = s + [['set!', 'wrh', hi], lo]
+            env = {}
             byte_params = []
             for p in params:
+                env[p] = (p + '-l', p + '-h')
                 byte_params += [p + '-l', p + '-h']
-            print(render(['defun', name, byte_params, ['begin'] + st]))
+            st = wl.lower_body(f[2:], env)
+            print_form(['defun', name, byte_params, ['begin'] + st])
         else:
-            print(render(f))
+            print_form(f)
 
 
 if __name__ == '__main__':

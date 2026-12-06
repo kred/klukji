@@ -309,3 +309,16 @@ PASS: word params + w+ + return-word through K0
 `define-word` word parameters lower to low/high byte parameters;
 `return-word` leaves low in A and high in `wrh`.  Word-typed locals and
 the rest of the word library remain.
+
+
+## Layer 4c status: let-word locals
+
+```text
+python3 selfhost/k0/run-stage4c-word-local.py
+layer4c word-local probe 309 bytes
+$0900..$0901 = [2, 30]
+PASS: word-typed let-word locals through K0
+```
+
+Word locals lower to fresh low/high globals; long forms are line-split
+under K0's 200-character limit.  The full word library remains.

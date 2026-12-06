@@ -184,8 +184,10 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   `$0900..$0902 = [1,30,1]`).
 - Layer 4b: `define-word`/`w+`/`return-word` lower through
   `lower-words.py` (`run-stage4b-word-define.py`:
-  `$0900..$0901 = [1,30]`).  Word-typed locals and the full word
-  library remain.
+  `$0900..$0901 = [1,30]`).
+- Layer 4c: `let-word` and word-typed locals lower to fresh low/high
+  pairs (`run-stage4c-word-local.py`: `$0900..$0901 = [2,30]`).  The
+  full word library remains.
 - Final-stage showcase: `run-showcase-screen.py` builds
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the

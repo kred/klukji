@@ -789,3 +789,19 @@ PASS: word params + w+ + return-word through K0
 
 Probe: 0x1234 + 0x0BCD = 0x1E01.  Word-typed locals/let-word and the
 full word library remain.
+
+## Layer 4c: word-typed let-word locals
+
+`lower-words.py` now lowers `let-word` bindings to fresh word low/high
+pairs and environments.  The long generated form is split across
+multiple balanced source lines to stay under K0's 200-character limit.
+
+```text
+python3 selfhost/k0/run-stage4c-word-local.py
+layer4c word-local probe 309 bytes
+$0900..$0901 = [2, 30] (want [2, 30])
+PASS: word-typed let-word locals through K0
+```
+
+Probe: ((0x1234 + 0x0BCD) + 1) = 0x1E02.  The full word library and
+K0-native lifting remain.
