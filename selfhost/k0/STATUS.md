@@ -881,3 +881,19 @@ PASS: string/vector length/ref through K0 data runtime
 
 String "1..6" length/ref and vector [10,20,30] length/ref are correct.
 Compiler literal syntax, quoted constants, and symbols remain.
+
+## Layer 5b: string/vector/quoted data literals
+
+`lower-data.py` parses strings, vectors, quoted lists, and quoted
+symbols, assigns data ids, emits length-prefixed blobs plus a pointer
+table, and lowers them through the data runtime.
+
+```text
+python3 selfhost/k0/run-stage5b-data-literals.py
+layer5b data-literals probe 456 bytes
+$0900..$0907 = [3, 66, 3, 30, 3, 7, 3, 102]
+PASS: string/vector/quoted data ids through K0
+```
+
+Results: "ABC" len3/ref B; vector len3/ref 30; quoted list len3/ref 7;
+symbol foo len3/ref f.  The lowerer is still external.

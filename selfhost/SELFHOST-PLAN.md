@@ -196,9 +196,12 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   (`run-stage4f-word-div.py`: 0x1234/0x0100 = 18 rem 52,
   `[18,0,52,0]`).
 - Layer 5a: a length-prefixed string/vector data runtime works through
-  K0 (`run-stage5-data.py`: `$0900..$0903 = [6,3,3,20]`).  Compiler
-  literals, quoted constants, symbols, K0-native lifting, and layers
-  6-8 remain.
+  K0 (`run-stage5-data.py`: `$0900..$0903 = [6,3,3,20]`).
+- Layer 5b: strings, vectors, quoted lists, and quoted symbols lower
+  to data ids/blobs through `lower-data.py`
+  (`run-stage5b-data-literals.py`: `$0900..$0907 =
+  [3,66,3,30,3,7,3,102]`).  K0-native lifting, quasiquote/macros, and
+  layers 6-8 remain.
 - Final-stage showcase: `run-showcase-screen.py` builds
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the

@@ -372,3 +372,16 @@ PASS: string/vector length/ref through K0 data runtime
 
 Length-prefixed strings/vectors and indirect ref routines work.
 Compiler literals, quoted constants, and symbols remain.
+
+
+## Layer 5b status: data literals
+
+```text
+python3 selfhost/k0/run-stage5b-data-literals.py
+layer5b data-literals probe 456 bytes
+$0900..$0907 = [3, 66, 3, 30, 3, 7, 3, 102]
+PASS: string/vector/quoted data ids through K0
+```
+
+Strings, vectors, quoted lists, and symbols lower to data ids and
+blobs; the lowerer remains external.
