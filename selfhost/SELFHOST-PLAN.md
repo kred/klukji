@@ -140,7 +140,7 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   self-hosts byte-identically (sha256 `d4e7c3c9...`, `cmp` IDENTICAL)
   and passes 33/33.
 - Layer 1 overlay: `selfhost/k0/layer1.scm`, host-compiled at origin
-  `$8000`, 3,159 bytes.  Expands `when`/`unless`/`cond`/`case` into
+  `$8000`, 3,243 bytes.  Expands `when`/`unless`/`cond`/`case` into
   `if`/`begin`/`and`/`or`/`=`; scratch tokens at `$B600-$B8FF`.
   `run-stage2b-layer1-overlay.py`: probe 499 bytes, `$0900 = 42`.
 - Tetris: 229 forms, 222 symbols, max 242 tokens; `TETRIS.XEX` 23,683
@@ -154,7 +154,14 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   preserved from target lowering, and local `set-word!` bindings are no
   longer inferred as globals.  Host TETRIS builds to 20,129 bytes with
   73/75 zero-page bytes used.
+- Final-stage showcase: `run-showcase-screen.py` builds
+  `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
+  verifies a border plus `SCHEME` on screen.  It exposed and fixed the
+  multi-token `when`/`unless` condition bug.
+- Known K0 limitation: a procedure with a `while` followed by another
+  called procedure can get a wrong symbol address; the showcase keeps
+  the loop and `when` in one `main`.  This needs a K0 codegen fix.
 - Real 130XE hardware boot/photo remains unverified (no physical
   machine).
-- Next: land layer 2 (and later layers) as real overlays, then add
-  final-stage showcase programs beyond Tetris.
+- Next: fix the K0 multi-procedure/while address bug, then land layer 2
+  (and later layers) as real overlays.

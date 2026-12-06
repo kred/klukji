@@ -93,7 +93,7 @@ The resident now loads and calls a real overlay module:
   arrays are the existing `$7000/$7200/$7400` pages.
 - `layer1.scm` is compiled by the host compiler at origin `$8000`
   (`build-game -o 32768 -l 40960`), and `build-layer1.py` extracts the
-  raw image to `layer1.bin`.  The module is **3,159 bytes**, well under
+  raw image to `layer1.bin`.  The module is **3,243 bytes**, well under
   the 8 KB overlay budget, with scratch tokens at `$B600-$B8FF`.
 - It rewrites `when`, `unless`, `cond`, and `case` into K0's existing
   `if`/`begin`/`and`/`or`/`=` primitives, including multi-form bodies,
@@ -103,7 +103,7 @@ Evidence:
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 3159 bytes (origin $8000, limit $A000)
+layer1.bin 3243 bytes (origin $8000, limit $A000)
 
 python3 selfhost/k0/run-stage2b-layer1-overlay.py
 layer1 overlay probe 499 bytes, $0900 = 42 (want 42)

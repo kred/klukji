@@ -501,13 +501,13 @@ pages `$7000/$7200/$7400`.
 
 `layer1.scm` is host-compiled at origin `$8000` with
 `build-game -l 40960 -o 32768`; `build-layer1.py` extracts
-`layer1.bin`.  It is 3,159 bytes and implements `when`, `unless`,
+`layer1.bin`.  It is 3,243 bytes and implements `when`, `unless`,
 `cond`, and `case` (multi-form bodies, nesting, complex `case` keys,
 and `cond` without `else`).  Scratch tokens use `$B600-$B8FF`.
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 3159 bytes (origin $8000, limit $A000)
+layer1.bin 3243 bytes (origin $8000, limit $A000)
 
 python3 selfhost/k0/run-stage2b-layer1-overlay.py
 layer1 overlay probe 499 bytes, $0900 = 42 (want 42)
@@ -549,3 +549,26 @@ game: 30 passed, 0 failed
 hardware: 28 passed, 0 failed
 host TETRIS build: 20,129 bytes, zero page 73/75
 ```
+
+
+## Final-stage showcase: screen
+
+`selfhost/k0/showcase/screen.s0` is a second program built by K0SELF +
+the `$8000` overlay.  It uses a `while` loop and a multi-token `when`
+condition to draw a border and `SCHEME` on screen.
+
+```text
+python3 selfhost/k0/run-showcase-screen.py
+showcase 242 bytes
+row0 [1, 3, ..., 3, 1]
+row4 [1, 3, ..., 3, 1]
+row2 [19, 3, 8, 5, 13, 5]
+PASS: K0SELF + $8000 overlay drew border and SCHEME
+```
+
+Known K0 limitation found by the showcase: a procedure containing a
+`while` followed by another called procedure can get a wrong symbol
+address, so the later procedure is skipped or entered at the wrong
+byte.  The showcase keeps the loop and the `when` in one `main`
+procedure.  This is a K0 codegen bug to fix next; it does not affect
+the verified Tetris build or the 27/27 probes.
