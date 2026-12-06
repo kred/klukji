@@ -102,7 +102,9 @@ PASS: let* + letrec + named let + internal define
 K0 now stages call arguments on the stack and pops them into the
 callee's slots in reverse, fixing recursive multi-argument calls
 (`m4-retargs`: sum 5 0 = 15).  The byte-estimated splitter keeps
-oversized data initializers under the 1 KB form buffer.
+oversized data initializers under the 1 KB form buffer.  The full
+27/27 game-probe suite passes with this compiler, and the complete
+Tetris source compiles under DOS 2.5 to a byte-identical TETRIS.XEX.
 
 The banked <=8 KB overlay packaging remains open; see the layer-1
 status above.  The language front end continues to grow incrementally

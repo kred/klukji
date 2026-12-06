@@ -461,6 +461,31 @@ PASS: let* + letrec + named let + internal define
 K0SELF 18,044 bytes, cmp IDENTICAL
 sha256 d89720a5957b9b844ae2e618a7824da8af2aef7a04b4b6df7fb13b199419e264
 fresh TETRIS.XEX 23,683 bytes, segment $2000-$7C76
-core probes: bounds [0,1,0,1,1,0], clear-two [30,2,0,0,0],
-              next-preview [0,6,1], bag-permutation [1,0,0,0,0]
+full 27/27 game probes rerun with the stack-staged compiler (selfstage1):
+bounds [0,1,0,1,1,0], clear-two [30,2,0,0,0], gravity-curve
+[30,28,26,20,12,10,1,30], next-preview [0,6,1], lock-slide
+[3,0,4,0,7,0,0,1], and the other 22 cases.
 ```
+
+
+## Full TETRIS.XEX under DOS 2.5
+
+A DOS 2.5 ATR containing the stack-staged K0SELF as `AUTORUN.SYS` and
+the full 30,615-byte lowered Tetris source as `IN.S0` compiles the game
+under emulated DOS 2.5:
+
+```text
+DOS 2.5 marker 42
+D1:OUT.XEX 23,683 bytes (load $2000-$7C76)
+sha256 03fc575f2e18dc9fa3f32b0e8b6788b9d1dc7141d42169f7440e02d3e52dd3af
+cmp with host TETRIS.XEX: IDENTICAL
+```
+
+The nonessential DOS utilities were removed from the ATR to make room;
+the compiler deletes `AUTORUN.SYS` after loading, freeing space for
+`TMP.S0`/`OUT.XEX`.  `selfhost/k0/run-dos25-tetris.sh` reproduces the
+run.
+
+Real 130XE hardware boot/photo remains unverified: no physical machine
+is available in this environment.  The emulated DOS 2.5 path is
+byte-identical to the host build.
