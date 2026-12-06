@@ -1159,10 +1159,9 @@ K0 limitations found while wiring the probe:
   or returned through a procedure, as in the probe;
 - `(+ a b c)` miscompiles in K0, so the probe uses `(+ (+ n m) x)`.
 
-The lifter does not yet analyse `let`/`let*` bindings and does not
-inject the `call1..call4`/dispatcher runtime automatically; the probe
-supplies them from `lift-closures.py`'s `DISPATCHER`.  The external
-`lift-closures.py` remains for the host pipeline.
+The earlier lifter did not inject the runtime; that gap is closed in
+the runtime-injection section below.  `closure_runtime.py` now holds the
+shared trampoline/dispatcher bytes.
 
 Regressions after the lifter:
 
@@ -1174,4 +1173,104 @@ TETRIS.XEX 23,993 bytes, cmp IDENTICAL,
 sha256 e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
 run-bank-queue.py: queued $0900=9, current $0901=7
 run-stage3i-lambda-syntax.py: $0900=8 (external lifter still works)
+```
+
+## Layer 3 bank-2 lifter: runtime injection and let*
+
+The lifter now injects its own runtime, so probes no longer contain the
+`call1..call4` definitions or the `$0AD0`/`$1B40` dispatcher header.
+Function slots are fixed: 206..209 = `call1..call4`, 211..215 =
+call parameters, 217 = `closure`, 218+ = hidden defuns.  Source
+`call1..call4` symbol tokens are rewritten to 206..209 before
+compilation, so pass 1 and pass 2 agree even when the name is interned
+later in the file.
+
+The queue is now a packed length-prefixed stream in bank 2: token
+type/lo/hi at `$6000/$6800/$7000` (2048 tokens), read/write cursors at
+`$B430-$B433`, dispatcher bytes at `$7E00`.  The first lifted lambda in
+each pass queues `call1..call4`, the trampoline, and all 141 dispatcher
+`aset!` forms before the hidden defuns.  The bank-0 prep copies one form
+at a time to `$BC00/$BD00/$BE00`.
+
+`let`/`let*` binding analysis:
+
+- `collect-lets` builds the let-bound set for a lambda body;
+- `build-env` adds enclosing `let`/`let*` bindings (and a named-let loop
+  name) to the lexical environment, so inner lambdas capture let-bound
+  variables;
+- captures are suppressed for symbols bound by a let in the current
+  lambda body.
+
+Probe `run-bank-lift.py` now runs two cases without any runtime header
+lines:
+
+```text
+NESTED: OUT.XEX 1057 bytes, $0900 = 12 (want 12)
+LETSTAR: OUT.XEX 1046 bytes, $0900 = 22 (want 22)
+PASS: bank-2 lifter injects runtime, handles captures and let*
+```
+
+`LETSTAR` is:
+
+```scheme
+(defun make (n)
+  (begin (let* ((m (+ n 1)) (k (+ m 1)))
+    (lambda (x) (+ (+ n m) (+ k x))))))
+```
+
+The inner lambda captures `n`, `m`, and `k`; `(call1 f 4)` returns
+5+6+7+4 = 22.
+
+Limits found:
+
+- plain `let` is not expanded by the current `$8000` overlay (only
+  `let*`, named let, and letrec); a plain-let closure probe fails with
+  K0 error 7;
+- named let containing a closure compiled but returned 0, so it remains
+  untested;
+- let initializer scoping is approximated: all let bindings are treated
+  as bound throughout the body, which can miss a capture in a shadowed
+  initializer;
+- fixed slots 206..217 reduce the usable program symbol range while
+  lifting (about 205 symbols), and the injected callN assumes the user
+  did not define them.
+
+## Layer 6e: runtime-length quasiquote splicing
+
+`lower-quasi.py` now handles a non-constant `,@expr` by building the
+result vector at runtime:
+
+- the spliced vector's length comes from `(dlen expr)` at runtime;
+- elements are copied with `(dref expr i)` / `(dset q (+ qp i) ...)`;
+- the result's length byte is set to the final `qp`;
+- a `dset` helper was added alongside `dlen`/`dref`.
+
+```text
+python3 selfhost/k0/run-stage6e-runtime-splice.py
+layer6e runtime-splice probe 754 bytes, $0900..$0907 =
+[7, 1, 4, 5, 6, 7, 8, 9] (want [7, 1, 4, 5, 6, 7, 8, 9])
+PASS: runtime-length quasiquote splicing through K0
+```
+
+Source:
+
+```scheme
+(define xs `(4 5 6))
+(define q `(1 ,@xs ,@(list 7 8) 9))
+```
+
+The result has runtime length 7 and elements `[1,4,5,6,7,8,9]`.
+Capacity is the existing 32-byte data blob (31 elements); larger
+results need dynamic allocation.
+
+Regression after these changes:
+
+```text
+m4-tests: 34/34 passed
+K0M4_LOADER.XEX self-compile: 18,640 bytes, cmp IDENTICAL
+TETRIS.XEX 23,993 bytes, cmp IDENTICAL
+run-bank-queue.py: queued $0900=9, current $0901=7
+run-stage6-quasiquote.py: [3,1,3,30]
+run-stage6b-quasiquote-splice.py: [4,1,4,5,30]
+run-stage3i-lambda-syntax.py: $0900=8
 ```

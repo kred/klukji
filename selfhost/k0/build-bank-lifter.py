@@ -5,6 +5,7 @@ The compiled Scheme program is linked at $4000.  The $BB00 prep and
 $BF00 finish services are appended at $7F00/$7F90 in bank-2 memory;
 the module relocates them to bank 0 on its first call.
 """
+import importlib.util
 import os
 import subprocess
 import sys
@@ -19,6 +20,8 @@ from emu6502 import load_xex  # noqa: E402
 XEX = os.path.join(K0, "lifter.xex")
 BIN = os.path.join(K0, "bank-lifter.bin")
 ORG = 0x4000
+QUEUE_BASE = 0x6000
+DISPATCHER_ADDR = 0x7E00
 PREP_ADDR = 0x7F00
 FINISH_ADDR = 0x7F90
 PREP_SRC = os.path.join(K0, "bank-lift-prep.bin")
@@ -38,15 +41,22 @@ def main():
         print("FAIL: lifter.xex has no $4000 segment")
         return 1
     prog = seg[0]
-    if len(prog) > PREP_ADDR - ORG:
-        print(f"FAIL: lifter code {len(prog)} bytes overlaps $7F00")
+    if len(prog) > QUEUE_BASE - ORG:
+        print(f"FAIL: lifter code {len(prog)} bytes overlaps queue at $6000")
         return 1
+    spec = importlib.util.spec_from_file_location(
+        "closure_runtime", os.path.join(K0, "closure_runtime.py"))
+    cr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cr)
+    dispatcher = bytes(cr.DISPATCHER)
     prep = open(PREP_SRC, "rb").read()
     finish = open(FINISH_SRC, "rb").read()
     if len(finish) > FINISH_LEN:
         print(f"FAIL: finish service {len(finish)} bytes > {FINISH_LEN}")
         return 1
     data = bytearray(prog)
+    data.extend(b"\x00" * (DISPATCHER_ADDR - ORG - len(data)))
+    data.extend(dispatcher)
     data.extend(b"\x00" * (PREP_ADDR - ORG - len(data)))
     data.extend(prep)
     data.extend(b"\x00" * (FINISH_ADDR - ORG - len(data)))
@@ -55,7 +65,8 @@ def main():
     with open(BIN, "wb") as f:
         f.write(data)
     print(f"lifter program {len(prog)} bytes (${ORG:04X}-${ORG+len(prog)-1:04X})")
-    print(f"bank-lifter.bin {len(data)} bytes; prep $7F00/{len(prep)}, "
+    print(f"bank-lifter.bin {len(data)} bytes; dispatcher $7E00/"
+          f"{len(dispatcher)}, prep $7F00/{len(prep)}, "
           f"finish $7F90/{len(finish)}")
     return 0
 

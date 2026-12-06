@@ -28,10 +28,10 @@ saveloop:
     cmp $B409
     bne saveloop
     lda #1
-    sta $B435
+    sta $B436
     jsr $B980
     lda #0
-    sta $B435
+    sta $B436
     lda $B408
     bne load
     lda $B409

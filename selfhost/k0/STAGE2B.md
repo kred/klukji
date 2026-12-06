@@ -457,14 +457,28 @@ remains.
 
 ```text
 python3 selfhost/k0/run-bank-lift.py
-bank-2 lambda lift: OUT.XEX 973 bytes, $0900 = 12 (want 12)
-PASS: bank-2 lifter emits nested hidden defuns and captured closures
+NESTED: OUT.XEX 1057 bytes, $0900 = 12 (want 12)
+LETSTAR: OUT.XEX 1046 bytes, $0900 = 22 (want 22)
+PASS: bank-2 lifter injects runtime, handles captures and let*
 ```
 
 `lifter.scm` is compiled at `$4000` and loaded in bank 2.  It rewrites
 lambdas to `(closure ...)`, queues hidden defuns, and captures
-enclosing `lambda` and `defun` parameters.  The `$BB00` prep service
-copies each bank-2 queue entry to `$BC00-$BE00`; K0 compiles it before
-the current form.  Limits: six hidden lambdas for a 217-symbol program,
-no `let`/`let*` analysis, and the callN/dispatcher runtime is not yet
-injected automatically.
+enclosing `lambda`, `defun`, and `let*` parameters.  The first lifted
+lambda in each pass queues call1..call4, the trampoline, and the
+dispatcher; the bank-0 prep copies each queued form to `$BC00-$BE00`
+for K0.  Limits: fixed slots 206..217 reduce the usable symbol range,
+plain `let` is not expanded by the overlay, named-let closures remain
+unverified, and let initializer scoping is approximated.
+
+
+## Layer 3 lifter runtime + layer 6e splicing
+
+The bank-2 lifter now injects call1..call4, the trampoline, and the
+dispatcher, and analyses enclosing let* bindings.  `run-bank-lift.py`
+reports NESTED 12 and LETSTAR 22 with no runtime header lines.
+
+`run-stage6e-runtime-splice.py` exercises runtime-length splicing:
+`q = (1 ,@xs ,@(list 7 8) 9)` -> `[7,1,4,5,6,7,8,9]` (length plus
+seven elements).  Plain `let` and named-let closures remain overlay
+gaps; splicing capacity is one 32-byte data blob.

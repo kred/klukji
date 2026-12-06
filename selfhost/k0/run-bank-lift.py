@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Compile and run a nested/capture lambda probe through the bank-2 lifter."""
-import importlib.util
 import os
 import sys
 
@@ -66,15 +65,7 @@ def wrap(text):
     return '\n'.join(out)
 
 
-def load_dispatcher():
-    spec = importlib.util.spec_from_file_location(
-        "lift_closures", os.path.join(ROOT, "selfhost", "k0", "lift-closures.py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod.DISPATCHER
-
-
-def build_k0(dispatcher):
+def build_k0():
     s = open(SRC).read()
     forms = []
     for i, b in enumerate(b"D1:LAYER2.BIN\x9b"):
@@ -87,8 +78,9 @@ def build_k0(dispatcher):
     for i, b in enumerate(MIRROR):
         forms.append(f"(aset! 47616 {i} {b})")
     forms += ["(jsr 47360)", "(poke 850 12)", "(ldx 16)", "(jsr 58454)"]
-    for addr, val in ((46128, 0), (46129, 0), (46130, 218), (46131, 0),
-                      (46132, 0), (46133, 0), (46134, 0),
+    for addr, val in ((46128, 0), (46129, 0), (46130, 0), (46131, 0),
+                      (46132, 0), (46133, 0), (46134, 0), (46135, 0),
+                      (46136, 218), (46137, 0),
                       (46086, 0), (46093, 0)):
         forms.append(f"(aset! {addr} 0 {val})")
     for i, b in enumerate(b"D1:IN.S0\x9b"):
@@ -119,15 +111,49 @@ def build_k0(dispatcher):
         return None
     bank_k0 = os.path.join(WORK, "K0BANKLIFT.XEX")
     os.replace(os.path.join(WORK, "OUT.XEX"), bank_k0)
-    return bank_k0, dispatcher
+    return bank_k0
 
 
-def write_probe(dispatcher):
-    lines = ["(defun call1 (f a) (begin (aset! 2784 0 f) (aset! 2785 0 a) (jsr 6976)))"]
-    lines += ["(aset! 2768 0 108)", "(aset! 2768 1 210)", "(aset! 2768 2 0)"]
-    for i, b in enumerate(dispatcher):
-        lines.append(f"(aset! 6976 {i} {b})")
-    lines += [
+def run_case(bank_k0, name, lines, want):
+    path = os.path.join(WORK, name + ".S0")
+    with open(path, "wb") as f:
+        for line in lines:
+            f.write(line.encode("latin-1") + b"\x9b")
+    mem, segs, run, raw = load_xex(bank_k0)
+    cpu = CPU(mem)
+    cpu.pc = run
+    cpu.sp = 0xFD
+    cio = CioFiles(path, WORK)
+    cio.named["D1:LAYER2.BIN"] = open(LIFTER, "rb").read()
+    cpu.cio_hook = cio.handle
+    cpu.run(150_000_000)
+    out = os.path.join(WORK, "OUT.XEX")
+    if cpu.mem[53760] != 42 or not os.path.exists(out):
+        print(f"FAIL {name}: lifter marker {cpu.mem[53760]} "
+              f"error {cpu.mem[53761]} pc ${cpu.pc:04X}")
+        return False
+    omem, oseg, orun, oraw = load_xex(out)
+    ocpu = CPU(omem)
+    ocpu.pc = orun
+    ocpu.sp = 0xFD
+    ocpu.run(2_000_000)
+    got = ocpu.mem[0x0900]
+    print(f"{name}: OUT.XEX {len(oraw)} bytes, $0900 = {got} (want {want})")
+    try:
+        os.remove(out)
+    except FileNotFoundError:
+        pass
+    if got != want:
+        print(f"FAIL: {name}")
+        return False
+    return True
+
+
+def main():
+    bank_k0 = build_k0()
+    if bank_k0 is None:
+        return 1
+    nested = [
         "(defun make (n) (begin (lambda (m) (lambda (x) (+ (+ n m) x)))))",
         "(define f 0)",
         "(define g 0)",
@@ -136,42 +162,20 @@ def write_probe(dispatcher):
         "(poke 2304 (call1 g 4))",
         "(while (= 1 1) 0)",
     ]
-    with open(os.path.join(WORK, "IN.S0"), "wb") as f:
-        for line in lines:
-            f.write(line.encode("latin-1") + b"\x9b")
-
-
-def main():
-    dispatcher = load_dispatcher()
-    built = build_k0(dispatcher)
-    if built is None:
+    letstar = [
+        "(defun make (n)",
+        "  (begin (let* ((m (+ n 1)) (k (+ m 1)))",
+        "    (lambda (x) (+ (+ n m) (+ k x))))))",
+        "(define f 0)",
+        "(set! f (make 5))",
+        "(poke 2304 (call1 f 4))",
+        "(while (= 1 1) 0)",
+    ]
+    ok = run_case(bank_k0, "NESTED", nested, 12)
+    ok = run_case(bank_k0, "LETSTAR", letstar, 22) and ok
+    if not ok:
         return 1
-    bank_k0, dispatcher = built
-    write_probe(dispatcher)
-    mem, segs, run, raw = load_xex(bank_k0)
-    cpu = CPU(mem)
-    cpu.pc = run
-    cpu.sp = 0xFD
-    cio = CioFiles(os.path.join(WORK, "IN.S0"), WORK)
-    cio.named["D1:LAYER2.BIN"] = open(LIFTER, "rb").read()
-    cpu.cio_hook = cio.handle
-    cpu.run(150_000_000)
-    out = os.path.join(WORK, "OUT.XEX")
-    if cpu.mem[53760] != 42 or not os.path.exists(out):
-        print(f"FAIL: lifter compile marker {cpu.mem[53760]} error {cpu.mem[53761]} "
-              f"pc ${cpu.pc:04X}")
-        return 1
-    omem, oseg, orun, oraw = load_xex(out)
-    ocpu = CPU(omem)
-    ocpu.pc = orun
-    ocpu.sp = 0xFD
-    ocpu.run(2_000_000)
-    got = ocpu.mem[0x0900]
-    print(f"bank-2 lambda lift: OUT.XEX {len(oraw)} bytes, $0900 = {got} (want 12)")
-    if got != 12:
-        print("FAIL: nested capture result")
-        return 1
-    print("PASS: bank-2 lifter emits nested hidden defuns and captured closures")
+    print("PASS: bank-2 lifter injects runtime, handles captures and let*")
     return 0
 
 

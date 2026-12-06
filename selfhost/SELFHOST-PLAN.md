@@ -279,8 +279,29 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   `(defun make (n) (begin (lambda (m) (lambda (x) (+ (+ n m) x)))))`
   returns 12 through two captured closures (973-byte target).  The
   save area is now `$0C00-$0EFF`; `$5A00-$5CFF` overlapped K0 code.
-  Limits: reserved slots 217/218+ (six hidden lambdas for a 217-symbol
-  program), no `let`/`let*` analysis, and the `callN`/dispatcher
-  runtime is still supplied by `lift-closures.py` rather than injected.
-  K0 also requires closures as body statements (an inline `begin` is
-  not a valid call argument) and two-argument `+`.
+  Limits: fixed slots 206..217 reduce the usable program symbol range;
+  plain `let` is not expanded by the overlay, named-let closures remain
+  unverified, and let initializer scoping is approximated.  K0 also
+  requires closures as body statements (an inline `begin` is not a valid
+  call argument) and two-argument `+`.  Runtime injection and `let*`
+  analysis are described below; the dispatcher bytes live in
+  `closure_runtime.py` and are embedded in `bank-lifter.bin`.
+
+- Layer 3 bank-2 lifter runtime injection: fixed slots 206..209
+  (`call1..call4`), 211..215 (call params), 217 (`closure`), 218+
+  (hidden defuns).  Source callN tokens are rewritten to the fixed
+  slots; the first lifted lambda in each pass queues callN defs, the
+  `$0AD0` trampoline, and all 141 `$1B40` dispatcher forms.  The queue
+  is a packed 2048-token stream at `$6000/$6800/$7000` with cursors at
+  `$B430-$B433` and dispatcher bytes at `$7E00`.  `run-bank-lift.py`:
+  NESTED 12, LETSTAR 22.  `let*` bindings and enclosing named-let loop
+  names are included in capture analysis.  Plain `let` is not expanded
+  by the overlay; named let with an inner closure returned 0; let
+  initializer scoping is approximated.
+
+- Layer 6e runtime-length quasiquote splicing: `lower-quasi.py` copies
+  a non-constant `,@expr` at runtime with `dlen`/`dref`/`dset`, sets the
+  result length to the final cursor, and adds a `dset` helper.
+  `run-stage6e-runtime-splice.py`: `q = (1 ,@xs ,@(list 7 8) 9)`
+  gives length 7 and `[1,4,5,6,7,8,9]` (754-byte target).  Capacity is
+  the existing 32-byte blob; dynamic allocation remains.

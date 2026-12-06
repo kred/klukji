@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Lower a simple quasiquoted list with runtime unquotes to a K0 data vector."""
+"""Lower quasiquoted lists to K0 data vectors.
+
+Constant elements are emitted as static bytes.  A non-constant
+unquote-splicing expression is copied at runtime with dlen/dref/dset,
+so the spliced vector's length need not be known by the lowerer.
+"""
 import re
 import sys
 
@@ -68,7 +73,7 @@ def emit(x):
 def main():
     forms = parse(open(sys.argv[1]).read())
     body = []
-    blobs = []  # (data bytes, unquote fills)
+    blobs = []  # (data, fills, runtime actions or None)
     for f in forms:
         if head(f) == 'define' and len(f) == 3 and head(f[2]) == 'quasiquote':
             elems = f[2][1]
@@ -76,38 +81,53 @@ def main():
                 raise SystemExit('quasi: datum must be a list')
             data = []
             fills = []
-            for i, e in enumerate(elems):
+            acts = []
+            runtime = False
+            for e in elems:
                 if head(e) == 'unquote':
                     data.append(0)
                     fills.append((len(data) - 1, e[1]))
+                    acts.append(('expr', e[1]))
                 elif head(e) == 'unquote-splicing':
                     sp = e[1]
                     if head(sp) == 'list' and all(isinstance(v, int) for v in sp[1:]):
-                        data.extend(v & 255 for v in sp[1:])
+                        vals = [v & 255 for v in sp[1:]]
+                        data.extend(vals)
+                        acts.append(('const', vals))
                     else:
-                        raise SystemExit('quasi: splicing requires a constant (list ...)')
+                        runtime = True
+                        data.append(0)
+                        acts.append(('splice', sp))
                 elif isinstance(e, int):
                     data.append(e & 255)
+                    acts.append(('const', [e & 255]))
                 elif isinstance(e, tuple) and e[0] == 'string':
                     data.append(len(e[1]))
+                    acts.append(('const', [len(e[1])]))
                 else:
                     data.append(0)
+                    acts.append(('const', [0]))
             ident = len(blobs)
-            blobs.append((data, fills))
+            blobs.append((data, fills, acts if runtime else None))
             body.append(['define-qq', f[1], ident])
             continue
         body.append(f)
 
-    # Runtime length/ref.
+    # Runtime length/ref/set.
     for i, b in enumerate([160, 0, 177, 128, 96]):
         emit(['aset!', 7168, i, b])
     for i, b in enumerate([164, 130, 200, 177, 128, 96]):
         emit(['aset!', 7184, i, b])
-    for ident, (data, fills) in enumerate(blobs):
+    for i, b in enumerate([164, 130, 200, 165, 131, 145, 128, 96]):
+        emit(['aset!', 7232, i, b])
+    for ident, (data, fills, acts) in enumerate(blobs):
         base = 7680 + ident * 32
-        emit(['aset!', base, 0, len(data)])
-        for i, v in enumerate(data):
-            emit(['aset!', base, i + 1, v])
+        if acts is None:
+            emit(['aset!', base, 0, len(data)])
+            for i, v in enumerate(data):
+                emit(['aset!', base, i + 1, v])
+        else:
+            emit(['aset!', base, 0, 0])
         emit(['aset!', 7424, ident, base & 255])
         emit(['aset!', 7552, ident, (base >> 8) & 255])
     emit(['defun', 'dlen', ['id'], ['begin',
@@ -119,14 +139,44 @@ def main():
           ['aset!', 129, 0, ['abyte', 7552, 'id']],
           ['aset!', 130, 0, 'ix'],
           ['jsr', 7184]]])
+    emit(['defun', 'dset', ['id', 'ix', 'v'], ['begin',
+          ['aset!', 128, 0, ['abyte', 7424, 'id']],
+          ['aset!', 129, 0, ['abyte', 7552, 'id']],
+          ['aset!', 130, 0, 'ix'],
+          ['aset!', 131, 0, 'v'],
+          ['jsr', 7232]]])
+
     for f in body:
         if isinstance(f, list) and head(f) == 'define-qq':
             _, name, ident = f
             emit(['define', name, ident])
-            data, fills = blobs[ident]
+            data, fills, acts = blobs[ident]
             base = 7680 + ident * 32
-            for i, expr in fills:
-                emit(['aset!', base, i + 1, expr])
+            if acts is None:
+                for i, expr in fills:
+                    emit(['aset!', base, i + 1, expr])
+            else:
+                qp = 'qqp%d' % ident
+                emit(['define', qp, 0])
+                ai = 0
+                for kind, val in acts:
+                    if kind == 'const':
+                        for v in val:
+                            emit(['dset', name, qp, v])
+                            emit(['set!', qp, ['1+', qp]])
+                    elif kind == 'expr':
+                        emit(['dset', name, qp, val])
+                        emit(['set!', qp, ['1+', qp]])
+                    else:
+                        qi = 'qqi%d_%d' % (ident, ai)
+                        emit(['define', qi, 0])
+                        emit(['while', ['<', qi, ['dlen', val]],
+                              ['begin',
+                               ['dset', name, ['+', qp, qi], ['dref', val, qi]],
+                               ['set!', qi, ['1+', qi]]]])
+                        emit(['set!', qp, ['+', qp, ['dlen', val]]])
+                    ai += 1
+                emit(['aset!', base, 0, qp])
         else:
             emit(f)
 

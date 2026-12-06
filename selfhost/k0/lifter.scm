@@ -1,27 +1,26 @@
 ;;; lifter.scm -- bank-2 token-level lambda lifter.
 ;;;
-;;; Called from the $BA00 token mirror with the current form at
-;;; $B600/$B700/$B800 and nt at $B401.  It rewrites every
-;;; (lambda (params...) body...) into
+;;; Interface: current form at $B600/$B700/$B800, nt at $B401.
+;;; Rewrites (lambda (params...) body...) to
+;;;   (closure <id> <hidden> <arity> <captures...>)
+;;; and queues, in bank 2:
+;;;   - call1..call4 definitions for names present in the symbol table
+;;;   - the $0AD0 trampoline and the $1B40 dispatcher bytes
+;;;   - hidden defuns (defun <hidden> (params captures) (begin body))
 ;;;
-;;;   (closure <id> <hidden> <nparams> <captures...>)
+;;; The bank-0 pending queue compiles each queued form before the
+;;; current form.  Runtime forms are queued once per pass, on the first
+;;; lifted lambda.
 ;;;
-;;; and queues hidden defuns in bank 2:
+;;; Bank-2 layout:
+;;;   $6000/$6800/$7000  queue token type/lo/hi (2048 tokens)
+;;;   $7E00              dispatcher bytes (141)
+;;;   $7F00/$7F90        bank-0 prep/finish sources
 ;;;
-;;;   (defun <hidden> (params... captures...) (begin body...))
-;;;
-;;; The K0 pending-form queue compiles the hidden defuns before the
-;;; current form.  Lambdas are processed right-to-left, so inner
-;;; lambdas are rewritten (and queued) before their enclosing lambda.
-;;;
-;;; Reserved symbol-table slots: 217 = closure, 218.. = hidden defuns.
-;;; This is a token-level lifter: let/let* bindings are not analysed,
-;;; and the program may use at most the free slots above its symbols.
-;;;
-;;; Addressing note: the host compiler requires literal aset!/abyte
-;;; bases, so all arrays use one literal base plus a computed index.
+;;; Reserved symbol slots: 211..215 callN params, 217 closure,
+;;; 218.. hidden defuns.  Queued forms are length-prefixed:
+;;; [nt][token triples...], with a 16-bit read/write cursor at $B430.
 
-;; Current form tokens.
 (define nt 0)
 (define i 0)
 (define j 0)
@@ -39,6 +38,7 @@
 (define np 0)
 (define nc 0)
 (define ne 0)
+(define nlet 0)
 (define nn 0)
 (define tn 0)
 (define k 0)
@@ -48,9 +48,19 @@
 (define sh 0)
 (define found 0)
 (define done 0)
-(define qn 0)
+(define qcount 0)
+(define hdrlo 0)
+(define hdrhi 0)
+(define wl 0)
+(define wh 0)
+(define rl 0)
+(define rh 0)
+(define il 0)
+(define ih 0)
+(define cnt 0)
+(define rt 0)
 
-;; Token accessors for the mirrored current form.
+;; Current form tokens.
 (define (tt x) (abyte 46592 x))       ; $B600
 (define (tl x) (abyte 46848 x))       ; $B700
 (define (th x) (abyte 47104 x))       ; $B800
@@ -90,71 +100,225 @@
             0))
       0))
 
-;; Array base 31616:
-;;   params  + 0 .. 127
-;;   captures + 128 .. 255
-;;   env     + 256 .. 383
+;; Array base 31616: params +0, captures +128, env +256.
 (define (in-params x n)
   (begin
-    (set! k 0)
-    (set! found 0)
+    (set! k 0) (set! found 0)
     (while (< k n)
       (if (= (abyte 31616 k) x)
-          (begin (set! found 1) (set! k (+ n 1)))
-          0)
+          (begin (set! found 1) (set! k (+ n 1))) 0)
       (set! k (+ k 1)))
     found))
-
 (define (in-caps x n)
   (begin
-    (set! k 0)
-    (set! found 0)
+    (set! k 0) (set! found 0)
     (while (< k n)
       (if (= (abyte 31744 k) x)
-          (begin (set! found 1) (set! k (+ n 1)))
-          0)
+          (begin (set! found 1) (set! k (+ n 1))) 0)
       (set! k (+ k 1)))
     found))
-
 (define (in-env x n)
   (begin
-    (set! k 0)
-    (set! found 0)
+    (set! k 0) (set! found 0)
     (while (< k n)
       (if (= (abyte 31872 k) x)
-          (begin (set! found 1) (set! k (+ n 1)))
-          0)
+          (begin (set! found 1) (set! k (+ n 1))) 0)
       (set! k (+ k 1)))
     found))
 
-;; ---- pending-form queue in bank 2 -------------------------------
-;; type base $6400 = 25600, entry stride 768
-;; entry k: +0 type, +256 lo, +512 hi; length at $7D00 = 32000
-(define (qput t l h)
+(define (in-let x n)
   (begin
-    (if (= k 0)
-        (begin (aset! 25600 qn t) (aset! 25856 qn l) (aset! 26112 qn h))
+    (set! k 0) (set! found 0)
+    (while (< k n)
+      (if (= (abyte 32000 k) x)
+          (begin (set! found 1) (set! k (+ n 1))) 0)
+      (set! k (+ k 1)))
+    found))
+
+(define (sym-let p0)
+  (if (= (tt p0) 4)
+      (begin
+        (set! sid (tl p0))
+        (if (= (abyte 40960 sid) 108)
+            (if (= (abyte 41184 sid) 101)
+                (if (= (abyte 41408 sid) 116)
+                    (if (= (abyte 41632 sid) 0) 1
+                        (if (= (abyte 41632 sid) 42) 2 0))
+                    0)
+                0)
+            0))
+      0))
+
+;; Add the bindings of the let/let* form at p to env (which=1) or
+;; to the let-bound list (which=0).
+(define (add-let p which)
+  (begin
+    (set! q (+ p 2))
+    (if (= (tt q) 4)
+        (begin
+          (if (= which 1)
+              (begin (aset! 31872 ne (tl q)) (set! ne (+ ne 1)))
+              (begin (aset! 32000 nlet (tl q)) (set! nlet (+ nlet 1))))
+          (set! q (+ q 1)))
         0)
-    (if (= k 1)
-        (begin (aset! 26368 qn t) (aset! 26624 qn l) (aset! 26880 qn h))
+    (if (= (tt q) 1)
+        (begin
+          (set! qc (find-close q))
+          (set! q (+ q 1))
+          (while (< q qc)
+            (if (= (tt q) 1)
+                (begin
+                  (if (= (tt (+ q 1)) 4)
+                      (if (= which 1)
+                          (begin (aset! 31872 ne (tl (+ q 1))) (set! ne (+ ne 1)))
+                          (begin (aset! 32000 nlet (tl (+ q 1))) (set! nlet (+ nlet 1))))
+                      0)
+                  (set! q (+ (find-close q) 1)))
+                (set! q (+ q 1))))
+          0)
         0)
-    (if (= k 2)
-        (begin (aset! 27136 qn t) (aset! 27392 qn l) (aset! 27648 qn h))
-        0)
-    (if (= k 3)
-        (begin (aset! 27904 qn t) (aset! 28160 qn l) (aset! 28416 qn h))
-        0)
-    (set! qn (+ qn 1))
     0))
 
+(define (collect-lets bc c)
+  (begin
+    (set! p bc)
+    (while (< p c)
+      (if (= (tt p) 1)
+          (if (> (sym-let (+ p 1)) 0)
+              (begin (add-let p 0) (set! p (find-close p)))
+              0)
+          0)
+      (set! p (+ p 1)))
+    0))
+
+;; ---- packed queue in bank 2 ------------------------------------
+(define (qtype-at hi lo) (mem-read (+ 96 hi) lo))
+(define (qlo-at hi lo) (mem-read (+ 104 hi) lo))
+(define (qhi-at hi lo) (mem-read (+ 112 hi) lo))
+(define (qtype! hi lo v) (mem-write (+ 96 hi) lo v))
+(define (qlo! hi lo v) (mem-write (+ 104 hi) lo v))
+(define (qhi! hi lo v) (mem-write (+ 112 hi) lo v))
+
+(define (winc)
+  (begin
+    (set! wl (+ (abyte 46130 0) 1))
+    (aset! 46130 0 wl)
+    (if (= wl 0)
+        (begin (aset! 46131 0 (+ (abyte 46131 0) 1)))
+        0)
+    0))
+
+(define (qput t l h)
+  (begin
+    (set! wl (abyte 46130 0))
+    (set! wh (abyte 46131 0))
+    (qtype! wh wl t)
+    (qlo! wh wl l)
+    (qhi! wh wl h)
+    (winc)
+    (set! qcount (+ qcount 1))
+    0))
+
+(define (qstart)
+  (begin
+    (set! hdrlo (abyte 46130 0))
+    (set! hdrhi (abyte 46131 0))
+    (qtype! hdrhi hdrlo 0)
+    (winc)
+    (set! qcount 0)
+    0))
+
+(define (qend)
+  (begin (qtype! hdrhi hdrlo qcount) 0))
+
+(define (queue-aset blo bhi idx val)
+  (begin
+    (qstart)
+    (qput 1 0 0)
+    (qput 5 15 0)                     ; aset!
+    (qput 3 blo bhi)
+    (qput 3 idx 0)
+    (qput 3 val 0)
+    (qput 2 0 0)
+    (qend)
+    0))
+
+;; ---- runtime header -------------------------------------------
+(define (call-number sid)
+  (begin
+    (set! k 0)
+    (if (= (abyte 40960 sid) 99)
+        (if (= (abyte 41184 sid) 97)
+            (if (= (abyte 41408 sid) 108)
+                (if (= (abyte 41632 sid) 108)
+                    (begin
+                      (if (= (abyte 41856 sid) 49) (set! k 1) 0)
+                      (if (= (abyte 41856 sid) 50) (set! k 2) 0)
+                      (if (= (abyte 41856 sid) 51) (set! k 3) 0)
+                      (if (= (abyte 41856 sid) 52) (set! k 4) 0))
+                    0)
+                0)
+            0)
+        0)
+    k))
+
+;; call<n> takes f plus n arguments.  Parameter slots: 211=f,
+;; 212..=arguments.  Body writes $0AE0/$0AE1.. then jsr $1B40.
+(define (queue-call n sid)
+  (begin
+    (qstart)
+    (qput 1 0 0)
+    (qput 5 24 0)                     ; defun
+    (qput 4 sid 0)
+    (qput 1 0 0)
+    (qput 4 211 0)                    ; f
+    (set! i 0)
+    (while (< i n)
+      (qput 4 (+ 212 i) 0)
+      (set! i (+ i 1)))
+    (qput 2 0 0)
+    (qput 1 0 0)
+    (qput 5 22 0)                     ; begin
+    (qput 1 0 0) (qput 5 15 0)        ; (aset! 2784 0 f)
+    (qput 3 224 10) (qput 3 0 0) (qput 4 211 0) (qput 2 0 0)
+    (set! i 0)
+    (while (< i n)
+      (qput 1 0 0) (qput 5 15 0)
+      (qput 3 (+ 225 i) 10) (qput 3 0 0)
+      (qput 4 (+ 212 i) 0)
+      (qput 2 0 0)
+      (set! i (+ i 1)))
+    (qput 1 0 0) (qput 5 23 0)        ; (jsr 6976)
+    (qput 3 64 27) (qput 2 0 0)
+    (qput 2 0 0)                      ; close begin
+    (qput 2 0 0)                      ; close defun
+    (qend)
+    0))
+
+(define (queue-runtime)
+  (begin
+    (aset! 46132 0 1)                 ; runtime done
+    (queue-call 1 206)
+    (queue-call 2 207)
+    (queue-call 3 208)
+    (queue-call 4 209)
+    (queue-aset 208 10 0 108)         ; $0AD0: JMP ($00D2)
+    (queue-aset 208 10 1 210)
+    (queue-aset 208 10 2 0)
+    (set! i 0)
+    (while (< i 141)
+      (queue-aset 64 27 i (mem-read 126 i))
+      (set! i (+ i 1)))
+    0))
+
+;; ---- hidden defuns --------------------------------------------
 (define (build-hidden hid np nc bc c)
   (begin
-    (set! k (abyte 46128 0))          ; queue count
-    (set! qn 0)
+    (qstart)
     (qput 1 0 0)
     (qput 5 24 0)                     ; defun
     (qput 4 hid 0)
-    (qput 1 0 0)                      ; params
+    (qput 1 0 0)
     (set! p 0)
     (while (< p np)
       (qput 4 (abyte 31616 p) 0)
@@ -172,12 +336,10 @@
       (set! p (+ p 1)))
     (qput 2 0 0)
     (qput 2 0 0)
-    (aset! 32000 k qn)
-    (aset! 46128 0 (+ k 1))
+    (qend)
     0))
 
 ;; ---- replacement helpers ---------------------------------------
-;; temp tokens at $7A00 = 31232, +128 lo, +256 hi
 (define (nput t l h)
   (begin
     (aset! 31232 tn t)
@@ -269,6 +431,13 @@
                       0)
                     0)
                 0)
+            ;; Enclosing let/let* bindings are lexical too.
+            (if (> (sym-let (+ p 1)) 0)
+                (begin
+                  (set! c2 (find-close p))
+                  (if (> c2 limit) (add-let p 1) 0)
+                  0)
+                0)
             0)
           0)
       (set! p (+ p 1)))
@@ -285,7 +454,6 @@
                 (set! pclose (find-close pc))
                 (if (< pclose c)
                     (begin
-                      ;; parameters
                       (set! np 0)
                       (set! p (+ pc 1))
                       (while (< p pclose)
@@ -295,9 +463,9 @@
                               (set! np (+ np 1)))
                             0)
                         (set! p (+ p 1)))
-                      ;; enclosing lambda parameters
                       (build-env start)
-                      ;; free variables that are in the enclosing env
+                      (set! nlet 0)
+                      (collect-lets (+ pclose 1) c)
                       (set! nc 0)
                       (set! b (+ pclose 1))
                       (while (< b c)
@@ -305,11 +473,13 @@
                             (begin
                               (set! sid (tl b))
                               (if (= (in-params sid np) 0)
-                                  (if (= (in-env sid ne) 1)
-                                      (if (= (in-caps sid nc) 0)
-                                          (begin
-                                            (aset! 31744 nc sid)
-                                            (set! nc (+ nc 1)))
+                                  (if (= (in-let sid nlet) 0)
+                                      (if (= (in-env sid ne) 1)
+                                          (if (= (in-caps sid nc) 0)
+                                              (begin
+                                                (aset! 31744 nc sid)
+                                                (set! nc (+ nc 1)))
+                                              0)
                                           0)
                                       0)
                                   0)
@@ -319,10 +489,11 @@
                       (if (< np 32)
                           (if (< nc 32)
                               (begin
-                                (set! hid (abyte 46130 0))
-                                (aset! 46130 0 (+ hid 1))
-                                (set! cid (abyte 46131 0))
-                                (aset! 46131 0 (+ cid 1))
+                                (set! hid (abyte 46136 0))
+                                (aset! 46136 0 (+ hid 1))
+                                (set! cid (abyte 46137 0))
+                                (aset! 46137 0 (+ cid 1))
+                                (if (= (abyte 46132 0) 0) (queue-runtime) 0)
                                 (build-hidden hid np nc (+ pclose 1) c)
                                 (set! tn 0)
                                 (nput 1 0 0)
@@ -349,14 +520,25 @@
 
 (define (lift-form)
   (begin
-    (if (= (abyte 46134 0) 0)
-        (begin (relocate) (aset! 46134 0 1))
+    (if (= (abyte 46135 0) 0)
+        (begin (relocate) (aset! 46135 0 1))
         0)
-    (if (not (= (abyte 53762 0) (abyte 46132 0))) (reset-pass) 0)
+    (if (not (= (abyte 53762 0) (abyte 46133 0))) (reset-pass) 0)
     (aset! 46128 0 0)
     (aset! 46129 0 0)
+    (aset! 46130 0 0)
+    (aset! 46131 0 0)
     (aset! 46086 0 0)
     (set! nt (abyte 46081 0))
+    (set! i 0)
+    (while (< i nt)
+      (if (= (tt i) 4)
+          (begin
+            (set! k (call-number (tl i)))
+            (if (= k 0) 0 (aset! 46848 i (+ 205 k)))
+            0)
+          0)
+      (set! i (+ i 1)))
     (if (< nt 2)
         0
         (begin
@@ -372,7 +554,9 @@
                 (set! done 1)
                 (set! i (- i 1))))))
     (aset! 46081 0 nt)
-    (if (> (abyte 46128 0) 0) (aset! 46086 0 1) 0)
+    (if (= (abyte 46130 0) 0)
+        (if (= (abyte 46131 0) 0) 0 (aset! 46086 0 1))
+        (aset! 46086 0 1))
     0))
 
 ;; ---- closure name slot -----------------------------------------
@@ -390,11 +574,14 @@
 
 (define (reset-pass)
   (begin
-    (aset! 46128 0 0)                 ; count
-    (aset! 46129 0 0)                 ; index
-    (aset! 46130 0 218)               ; next hidden id
-    (aset! 46131 0 0)                 ; next closure id
-    (aset! 46132 0 (abyte 53762 0))   ; pass
+    (aset! 46128 0 0)
+    (aset! 46129 0 0)
+    (aset! 46130 0 0)
+    (aset! 46131 0 0)
+    (aset! 46132 0 0)                 ; runtime not queued
+    (aset! 46133 0 (abyte 53762 0))   ; pass
+    (aset! 46136 0 218)               ; next hidden id
+    (aset! 46137 0 0)                 ; next closure id
     (aset! 46086 0 0)
     (aset! 46093 0 0)
     (write-name)
@@ -403,47 +590,32 @@
 ;; ---- queue -> $BC00/$BD00/$BE00 -------------------------------
 (define (copy-queue)
   (begin
-    (if (< (abyte 46129 0) (abyte 46128 0))
+    (set! rl (abyte 46128 0))
+    (set! rh (abyte 46129 0))
+    (set! wl (abyte 46130 0))
+    (set! wh (abyte 46131 0))
+    (if (and (= rl wl) (= rh wh))
+        (begin (aset! 46088 0 0) (aset! 46086 0 0))
         (begin
-          (set! k (abyte 46129 0))
-          (set! qn (abyte 32000 k))
+          (set! cnt (qtype-at rh rl))
+          (set! il rl)
+          (set! ih rh)
+          (set! il (+ il 1))
+          (if (= il 0) (set! ih (+ ih 1)) 0)
           (set! i 0)
-          (if (= k 0)
-              (while (< i qn)
-                (aset! 48128 i (abyte 25600 i))
-                (aset! 48384 i (abyte 25856 i))
-                (aset! 48640 i (abyte 26112 i))
-                (set! i (+ i 1)))
-              0)
-          (if (= k 1)
-              (while (< i qn)
-                (aset! 48128 i (abyte 26368 i))
-                (aset! 48384 i (abyte 26624 i))
-                (aset! 48640 i (abyte 26880 i))
-                (set! i (+ i 1)))
-              0)
-          (if (= k 2)
-              (while (< i qn)
-                (aset! 48128 i (abyte 27136 i))
-                (aset! 48384 i (abyte 27392 i))
-                (aset! 48640 i (abyte 27648 i))
-                (set! i (+ i 1)))
-              0)
-          (if (= k 3)
-              (while (< i qn)
-                (aset! 48128 i (abyte 27904 i))
-                (aset! 48384 i (abyte 28160 i))
-                (aset! 48640 i (abyte 28416 i))
-                (set! i (+ i 1)))
-              0)
-          (aset! 46088 0 qn)          ; $B408
-          (aset! 46129 0 (+ k 1))
-          (if (< (+ k 1) (abyte 46128 0)) 0 (aset! 46086 0 0))
-          0)
-        (begin
-          (aset! 46088 0 0)
-          (aset! 46086 0 0)
-          0))
+          (while (< i cnt)
+            (aset! 48128 i (qtype-at ih il))
+            (aset! 48384 i (qlo-at ih il))
+            (aset! 48640 i (qhi-at ih il))
+            (set! il (+ il 1))
+            (if (= il 0) (set! ih (+ ih 1)) 0)
+            (set! i (+ i 1)))
+          (aset! 46128 0 il)
+          (aset! 46129 0 ih)
+          (aset! 46088 0 cnt)
+          (if (and (= il wl) (= ih wh))
+              (aset! 46086 0 0)
+              (aset! 46086 0 1))))
     0))
 
 ;; ---- $BB00/$BF00 drain services -------------------------------
@@ -461,7 +633,7 @@
 
 (define (dispatch)
   (begin
-    (if (= (abyte 46133 0) 1) (copy-queue) (lift-form))
+    (if (= (abyte 46134 0) 1) (copy-queue) (lift-form))
     0))
 
 (dispatch)
