@@ -1091,6 +1091,14 @@ cmp IDENTICAL
 The build scripts previously defaulted to the 18,044-byte bootstrap
 K0SELF, which produces a 23,683-byte Tetris image.  They now prefer the
 verified 18,640-byte loader K0, so the default Tetris build reproduces
-the documented image.  The 27/27 game probes and DOS 2.5 byte-identical
-run remain valid: neither the compiler, overlay, nor game sources used
-by them changed.
+the documented image.
+
+```text
+python3 selfhost/k0/run-k0-game-probes.py
+k0-game-probes: 27/27 passed
+```
+
+That probe run used the bootstrap K0SELF before the default changed;
+the compiler, overlay, and game sources are unchanged, and the loader
+K0 build is byte-identical to the verified Tetris image.  The DOS 2.5
+byte-identical run remains valid for the same reason.
