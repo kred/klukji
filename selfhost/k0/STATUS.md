@@ -1000,3 +1000,23 @@ D1:OUT.XEX 66 bytes; target $0900 = 7
 
 The bank-2 module is still the 6-byte proof marker; the lambda lifter
 module remains.
+
+## Layer 3 bank-0 token service
+
+The `$BA00` mirror service now works.  Its loop originally used
+`CPX absolute`, which the project emulator does not implement; replacing
+it with `TXA; CMP absolute` fixed the apparent bank-2 crash.
+
+The service copies the current form tokens from `$7000/$7200/$7400` to
+`$B600/$B700/$B800`, calls the bank-2 module through `$B980`, and copies
+the returned tokens back.  A bank-2 token-proof module reads the
+mirrored token count/first token.
+
+```text
+python3 selfhost/k0/run-bank-token.py
+bank-2 token service: K0 marker 42, nt=5, token0=1, target=7
+PASS: wrapped runpass token mirror through bank 2
+```
+
+This is the bank-0 token interface needed for the in-bank lambda
+lifter.  The pending-form queue and actual lifter module remain.

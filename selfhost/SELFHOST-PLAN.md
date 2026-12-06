@@ -242,3 +242,10 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   image boots under DOS 2.5 with `LAYER1.BIN`/`LAYER2.BIN` and produces
   a 66-byte `OUT.XEX` whose target sets `$0900=7`.  The loaded module
   is still a proof marker; the lambda lifter remains.
+
+- Layer 3 bank-0 token service: `run-bank-token.py` mirrors the current
+  form tokens to `$B600/$B700/$B800`, calls the bank-2 module, and copies
+  them back.  The original `$BA00` crash was an emulator-unsupported
+  `CPX absolute`; `TXA; CMP absolute` fixes it.  Probe: K0 marker 42,
+  nt=5, token0=1, target 7.  The pending-form queue and lifter module
+  remain.
