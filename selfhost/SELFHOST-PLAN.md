@@ -229,3 +229,9 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   the overlay from 8,023 to 6,219 bytes (1,973 free), still short of a
   full in-overlay lambda lifter.  A second banked overlay is required
   to move lifting into the compiler.
+
+- Layer 3 banked trampoline: a separate K0 image switches PORTB to
+  bank 2, calls `$4000`, and restores bank 0
+  (`run-bank-overlay.py`: K0 marker 42, overlay marker 42, target 7).
+  The bank-2 module is emulator-preloaded; the DOS loader and actual
+  lambda-lifting module remain.

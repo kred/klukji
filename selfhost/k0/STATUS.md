@@ -954,3 +954,19 @@ PASS: define-macro + map over data vector through K0
 
 Probe: `(map (lambda (x) (inc x)) #(1 2 3))` with `inc` macro -> `[2,3,4]`.
 Runtime-length splicing and for-each remain.
+
+## Layer 3 banked-overlay trampoline
+
+A separate K0 image installs a $B900 trampoline that switches PORTB to
+bank 2, calls `$4000`, and restores bank 0.  The 6-byte bank-2 proof
+module writes `$0900=42`; K0 then continues compiling normally.
+
+```text
+python3 selfhost/k0/run-bank-overlay.py
+bank-2 trampoline: K0 marker 42, overlay marker $0900=42, target $0900=7
+PASS: PORTB bank-2 call/restore trampoline
+```
+
+This validates the banked call/restore mechanism.  The bank-2 module is
+preloaded by the emulator in this proof; a DOS loader and the actual
+lambda-lifting module remain.
