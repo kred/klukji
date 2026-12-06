@@ -773,3 +773,19 @@ PASS: 16-bit word add/compare in K0-compiled S0
 This validates the word arithmetic/compare runtime.  The source-level
 `define-word`/`return-word` forms and word-typed locals are still to be
 lowered; the overlay remains at 8,023 bytes.
+
+## Layer 4b: define-word / return-word lowering
+
+`lower-words.py` lowers `define-word` with word-typed parameters,
+`w+` arithmetic, and `return-word`.  Low byte returns in A; high byte
+returns in global `wrh`.
+
+```text
+python3 selfhost/k0/run-stage4b-word-define.py
+layer4b define-word probe 210 bytes
+$0900..$0901 = [1, 30]
+PASS: word params + w+ + return-word through K0
+```
+
+Probe: 0x1234 + 0x0BCD = 0x1E01.  Word-typed locals/let-word and the
+full word library remain.

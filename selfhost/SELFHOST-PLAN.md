@@ -181,8 +181,11 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   Lambda lifting still lives in the mechanical Python lifter.
 - Layer 4a: explicit 16-bit word arithmetic/compare works in
   K0-compiled S0 (`run-stage4-word.py`: 0x1234 + 0x0BCD = 0x1E01,
-  `$0900..$0902 = [1,30,1]`).  `define-word`/`return-word` surface forms
-  and word locals remain.
+  `$0900..$0902 = [1,30,1]`).
+- Layer 4b: `define-word`/`w+`/`return-word` lower through
+  `lower-words.py` (`run-stage4b-word-define.py`:
+  `$0900..$0901 = [1,30]`).  Word-typed locals and the full word
+  library remain.
 - Final-stage showcase: `run-showcase-screen.py` builds
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the

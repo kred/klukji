@@ -295,3 +295,17 @@ PASS: 16-bit word add/compare in K0-compiled S0
 Explicit byte pairs add/compare correctly (`0x1234 + 0x0BCD = 0x1E01`).
 The `define-word`/`return-word` surface forms and word locals are still
 open.
+
+
+## Layer 4b status: define-word and return-word
+
+```text
+python3 selfhost/k0/run-stage4b-word-define.py
+layer4b define-word probe 210 bytes
+$0900..$0901 = [1, 30]
+PASS: word params + w+ + return-word through K0
+```
+
+`define-word` word parameters lower to low/high byte parameters;
+`return-word` leaves low in A and high in `wrh`.  Word-typed locals and
+the rest of the word library remain.
