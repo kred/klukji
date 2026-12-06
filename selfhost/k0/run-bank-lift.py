@@ -171,11 +171,31 @@ def main():
         "(poke 2304 (call1 f 4))",
         "(while (= 1 1) 0)",
     ]
+    letplain = [
+        "(defun make (n)",
+        "  (begin (let ((m (+ n 1)))",
+        "    (lambda (x) (+ (+ n m) x)))))",
+        "(define f 0)",
+        "(set! f (make 5))",
+        "(poke 2304 (call1 f 4))",
+        "(while (= 1 1) 0)",
+    ]
+    named = [
+        "(defun make (n)",
+        "  (begin (let loop ((m n))",
+        "    (lambda (x) (+ (+ n m) x)))))",
+        "(define f 0)",
+        "(set! f (make 5))",
+        "(poke 2304 (call1 f 4))",
+        "(while (= 1 1) 0)",
+    ]
     ok = run_case(bank_k0, "NESTED", nested, 12)
     ok = run_case(bank_k0, "LETSTAR", letstar, 22) and ok
+    ok = run_case(bank_k0, "LET", letplain, 15) and ok
+    ok = run_case(bank_k0, "NAMED", named, 14) and ok
     if not ok:
         return 1
-    print("PASS: bank-2 lifter injects runtime, handles captures and let*")
+    print("PASS: bank-2 lifter injects runtime, handles let, let*, named let")
     return 0
 
 

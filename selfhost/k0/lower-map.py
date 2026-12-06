@@ -85,6 +85,7 @@ def main():
     data_len = {}
     defines = []
     body = []
+    do_n = 0
     for f in forms:
         if head(f) == 'define' and len(f) == 3:
             v = f[2]
@@ -121,6 +122,28 @@ def main():
                              ['dset', f[1], 'mi', bodyx],
                              ['set!', 'mi', ['1+', 'mi']]])
                 continue
+        if head(f) == 'do':
+            bindings = f[1]
+            testpart = f[2]
+            bodyforms = f[3:]
+            steps = []
+            for b in bindings:
+                var = b[0]
+                init = b[1]
+                body.append(['define', var, 0])
+                body.append(['set!', var, init])
+                if len(b) > 2:
+                    steps.append(['set!', var, b[2]])
+            dn = 'dn%d' % do_n
+            do_n += 1
+            body.append(['define', dn, 0])
+            results = testpart[1:]
+            done = ['set!', dn, 1]
+            then = ['begin'] + results + [done] if results else done
+            elseb = ['begin'] + list(bodyforms) + steps
+            body.append(['while', ['=', dn, 0],
+                         ['if', testpart[0], then, elseb]])
+            continue
         if head(f) == 'for-each':
             lam = f[1]
             src = f[2]

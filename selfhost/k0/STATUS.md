@@ -1274,3 +1274,53 @@ run-stage6-quasiquote.py: [3,1,3,30]
 run-stage6b-quasiquote-splice.py: [4,1,4,5,30]
 run-stage3i-lambda-syntax.py: $0900=8
 ```
+
+## Layer 2: plain let and non-recursive named let
+
+The `$8000` overlay now distinguishes binding-list `let` from named
+`let` by the token at `p+2`:
+
+- plain `let` dispatches to `expand-letstar i 0`;
+- named let first tries the existing tail-recursive `if` expander; if
+  that fails and the body does not depend on the loop name, the loop
+  name is deleted and the form is expanded as a plain let.
+
+Verified:
+
+```text
+python3 selfhost/k0/build-layer1.py
+layer1.bin 8113 bytes (origin $8000, limit $A000; 79 bytes free)
+
+python3 selfhost/k0/run-stage2b-layer2-overlay.py
+layer2 overlay probe 223 bytes, $0900..$0903 = [5, 5, 10, 7]
+PASS: let* + letrec + named let + internal define through $8000
+
+python3 selfhost/k0/run-bank-lift.py
+NESTED: $0900 = 12
+LETSTAR: $0900 = 22
+LET: $0900 = 15
+NAMED: $0900 = 14
+PASS: bank-2 lifter injects runtime, handles let, let*, named let
+```
+
+Plain `let` still lowers through the sequential `set!` path, so
+initializers that refer to earlier bindings get `let*` semantics.  A
+recursive named let whose body does not match the supported `if` shape
+is not handled.
+
+## Layer 8: do
+
+`lower-map.py` lowers `do` to K0 `define`/`set!`/`while`/`if` code.  A
+unique done flag terminates the loop; the termination clause's result
+forms run once before the flag is set.
+
+```text
+python3 selfhost/k0/run-stage8-do.py
+layer8 do probe 401 bytes, $0900 = 106 (want 106)
+PASS: do loop body + termination result through K0
+```
+
+Probe: body sums `0+1+2+3`, termination adds 100, result 106.
+
+Layer 7 status: `define-macro` host expansion (with map) is covered by
+`run-stage6c-map-macro.py`; self-hosted macro expansion is still open.

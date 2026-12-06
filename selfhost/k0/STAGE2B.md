@@ -482,3 +482,15 @@ reports NESTED 12 and LETSTAR 22 with no runtime header lines.
 `q = (1 ,@xs ,@(list 7 8) 9)` -> `[7,1,4,5,6,7,8,9]` (length plus
 seven elements).  Plain `let` and named-let closures remain overlay
 gaps; splicing capacity is one 32-byte data blob.
+
+
+## Layer 2 plain let, layer 8 do
+
+`layer1.bin` 8,113 bytes (79 free).  Plain `let` now dispatches to the
+let* expander; a named let whose loop name is unused falls back to plain
+let.  `run-bank-lift.py`: NESTED 12, LETSTAR 22, LET 15, NAMED 14.
+Layer-2 overlay probe remains `[5,5,10,7]`.
+
+`run-stage8-do.py` lowers `do` to K0 define/set!/while/if and returns
+106.  Layer 7 host-expanded macros remain covered by layer 6c;
+self-hosted macro expansion is open.

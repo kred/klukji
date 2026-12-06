@@ -35,6 +35,7 @@
 (define ai 0)
 (define an 0)
 (define go 0)
+(define nok 0)
 (define teststart 0)
 (define testend 0)
 (define thenstart 0)
@@ -534,6 +535,7 @@
 ;; Reverse-order updates preserve dependencies in the common case.
 (define (expand-named-let p)
   (begin
+    (set! nok 0)
     (set! close (find-close p))
     (set! bl (+ p 3))
     (set! bclose (find-close bl))
@@ -587,6 +589,7 @@
           (copy-range basestart ifclose)
           (o-emit 2 0 0)
           (replace-range p (+ close 1))
+          (set! nok 1)
           0))))
 
 ;; (funcall f) where f is a procedure symbol => (f)
@@ -734,7 +737,16 @@
                  ((sym-case (+ i 1)) (expand-case i) (set! i (+ i 1)))
                  ((sym-letstar (+ i 1)) (expand-letstar i 0) (set! i (+ i 1)))
                  ((sym-letrec (+ i 1)) (expand-letstar i 1) (set! i (+ i 1)))
-                 ((sym-let (+ i 1)) (expand-named-let i) (set! i (+ i 1)))
+                 ((sym-let (+ i 1))
+                  (if (= (abyte 28672 (+ i 2)) 1)
+                      (expand-letstar i 0)
+                      (begin
+                        (expand-named-let i)
+                        (if (= nok 0)
+                            (begin (delete-token (+ i 2))
+                                   (expand-letstar i 0))
+                            0)))
+                  (set! i (+ i 1)))
                  ((sym-closure (+ i 1)) (expand-closure i) (set! i (+ i 1)))
                  ((sym-proc (+ i 1)) (expand-proc i) (set! i (+ i 1)))
                  ((sym-funcall (+ i 1)) (expand-funcall i) (set! i (+ i 1)))

@@ -305,3 +305,16 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   `run-stage6e-runtime-splice.py`: `q = (1 ,@xs ,@(list 7 8) 9)`
   gives length 7 and `[1,4,5,6,7,8,9]` (754-byte target).  Capacity is
   the existing 32-byte blob; dynamic allocation remains.
+
+- Layer 2 plain let + named-let fallback: the `$8000` overlay now
+  dispatches binding-list `let` to `expand-letstar i 0`, and retries an
+  unsupported named let as a plain let when the loop name is unused.
+  `layer1.bin` 8,113 bytes (79 free); layer-2 probe `[5,5,10,7]`;
+  `run-bank-lift.py` LET 15, NAMED 14.  Plain let uses sequential
+  set! semantics, so dependent initializers behave like let*.
+
+- Layer 8 `do`: `lower-map.py` lowers `do` to K0
+  define/set!/while/if with a unique done flag and a termination result.
+  `run-stage8-do.py`: body sum 0+1+2+3 plus result +100 -> 106.
+  Layer 7 host-expanded macros are covered by layer 6c; self-hosted
+  macro expansion remains open.

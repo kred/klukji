@@ -1,0 +1,6 @@
+(define sum 0)
+(do ((i 0 (+ i 1)))
+    ((= i 4) (set! sum (+ sum 100)))
+  (set! sum (+ sum i)))
+(poke 2304 sum)
+(while (= 1 1) 0)
