@@ -1,0 +1,8 @@
+(define x 30)
+(define q `(1 ,@(list 4 5) ,x))
+(poke 2304 (dlen q))
+(poke 2305 (dref q 0))
+(poke 2306 (dref q 1))
+(poke 2307 (dref q 2))
+(poke 2308 (dref q 3))
+(while (= 1 1) 0)

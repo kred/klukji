@@ -398,3 +398,16 @@ PASS: quasiquote with runtime unquote through K0
 
 Backquote/comma lowers to a data vector with runtime fills.  Splicing,
 map/for-each, and macros remain.
+
+
+## Layer 6b status: quasiquote splicing
+
+```text
+python3 selfhost/k0/run-stage6b-quasiquote-splice.py
+layer6b quasiquote-splice probe 325 bytes
+$0900..$0904 = [4, 1, 4, 5, 30]
+PASS: quasiquote splicing + runtime unquote through K0
+```
+
+Constant `,@(list ...)` splices flatten; runtime-length splicing,
+map/for-each, and macros remain.

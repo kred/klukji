@@ -924,3 +924,18 @@ PASS: quasiquote with runtime unquote through K0
 
 `(1 ,(+ 1 2) ,x)` becomes `[1,3,x]`.  Splicing, map/for-each, and
 macros remain.
+
+## Layer 6b: quasiquote splicing
+
+`lower-quasi.py` now handles `,@` for constant `(list ...)` splices,
+flattening them into the data vector while runtime `,expr` fills remain.
+
+```text
+python3 selfhost/k0/run-stage6b-quasiquote-splice.py
+layer6b quasiquote-splice probe 325 bytes
+$0900..$0904 = [4, 1, 4, 5, 30]
+PASS: quasiquote splicing + runtime unquote through K0
+```
+
+`(1 ,@(list 4 5) ,x)` becomes `[1,4,5,30]`.  Runtime-length splicing,
+map/for-each, and macros remain.

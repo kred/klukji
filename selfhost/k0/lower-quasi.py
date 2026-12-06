@@ -3,7 +3,7 @@
 import re
 import sys
 
-TOK = re.compile(r'#\(|\(|\)|`|,|"(?:[^"\\]|\\.)*"|[^\s()]+')
+TOK = re.compile(r'#\(|\(|\)|`|,@|,|"(?:[^"\\]|\\.)*"|[^\s()]+')
 
 
 def parse(text):
@@ -28,6 +28,8 @@ def parse(text):
             return xs
         if t == '`':
             return ['quasiquote', datum()]
+        if t == ',@':
+            return ['unquote-splicing', datum()]
         if t == ',':
             return ['unquote', datum()]
         if t.startswith('"'):
@@ -77,7 +79,13 @@ def main():
             for i, e in enumerate(elems):
                 if head(e) == 'unquote':
                     data.append(0)
-                    fills.append((i, e[1]))
+                    fills.append((len(data) - 1, e[1]))
+                elif head(e) == 'unquote-splicing':
+                    sp = e[1]
+                    if head(sp) == 'list' and all(isinstance(v, int) for v in sp[1:]):
+                        data.extend(v & 255 for v in sp[1:])
+                    else:
+                        raise SystemExit('quasi: splicing requires a constant (list ...)')
                 elif isinstance(e, int):
                     data.append(e & 255)
                 elif isinstance(e, tuple) and e[0] == 'string':
