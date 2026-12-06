@@ -359,3 +359,16 @@ PASS: w/ and wmod through K0 word lowering
 
 Core word arithmetic (`+ - * / mod`), shifts, compares, calls, and
 word locals are now covered.
+
+
+## Layer 5a status: data runtime
+
+```text
+python3 selfhost/k0/run-stage5-data.py
+layer5 data probe 303 bytes
+$0900..$0903 = [6, 3, 3, 20]
+PASS: string/vector length/ref through K0 data runtime
+```
+
+Length-prefixed strings/vectors and indirect ref routines work.
+Compiler literals, quoted constants, and symbols remain.

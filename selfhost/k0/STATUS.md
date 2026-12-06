@@ -865,3 +865,19 @@ PASS: w/ and wmod through K0 word lowering
 ```
 
 0x1234 / 0x0100 = 0x0012, remainder 0x0034.
+
+## Layer 5a: string/vector data runtime
+
+A fixed data area holds a length-prefixed string and vector.  Small
+indirect routines at `$1C00` implement length and indexed reference;
+K0 calls them through helper procedures.
+
+```text
+python3 selfhost/k0/run-stage5-data.py
+layer5 data probe 303 bytes
+$0900..$0903 = [6, 3, 3, 20]
+PASS: string/vector length/ref through K0 data runtime
+```
+
+String "1..6" length/ref and vector [10,20,30] length/ref are correct.
+Compiler literal syntax, quoted constants, and symbols remain.

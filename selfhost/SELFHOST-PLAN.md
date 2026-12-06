@@ -194,7 +194,11 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   (`run-stage4e-word-mul.py`: 0x1234*2 -> 0x2468, `[104,36]`).
 - Layer 4f: `w/` and `wmod` lower through repeated subtraction
   (`run-stage4f-word-div.py`: 0x1234/0x0100 = 18 rem 52,
-  `[18,0,52,0]`).  K0-native lifting and layers 5-8 remain.
+  `[18,0,52,0]`).
+- Layer 5a: a length-prefixed string/vector data runtime works through
+  K0 (`run-stage5-data.py`: `$0900..$0903 = [6,3,3,20]`).  Compiler
+  literals, quoted constants, symbols, K0-native lifting, and layers
+  6-8 remain.
 - Final-stage showcase: `run-showcase-screen.py` builds
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the
