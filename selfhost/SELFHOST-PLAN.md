@@ -189,8 +189,10 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   pairs (`run-stage4c-word-local.py`: `$0900..$0901 = [2,30]`).
 - Layer 4d: word calls, `w-`, `w<`, `w>`, and `w=` lower through the
   mechanical word lowerer (`run-stage4d-word-calls.py`:
-  `$0900..$0903 = [0,30,1,30]`).  Shifts/multiply/divide and K0-native
-  lifting remain.
+  `$0900..$0903 = [0,30,1,30]`).
+- Layer 4e: `w*`, `wshl`, and `wshr` lower using add/subtract loops
+  (`run-stage4e-word-mul.py`: 0x1234*2 -> 0x2468, `[104,36]`).
+  Division and K0-native lifting remain.
 - Final-stage showcase: `run-showcase-screen.py` builds
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the

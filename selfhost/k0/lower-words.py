@@ -63,6 +63,58 @@ class WordLower:
                        ['set!', hi, ['-', ah, bh]],
                        ['if', ['<', al, bl], ['set!', hi, ['-', hi, 1]]]]
             return lo, hi, st
+        if head(x) == 'wshl':
+            al, ah, sa = self.word_expr(x[1], env)
+            t = self.tmp
+            self.tmp += 1
+            lo, hi, cy = f't{t}-l', f't{t}-h', f'c{t}'
+            st = sa + [
+                ['set!', cy, 0],
+                ['if', ['>', al, 127], ['set!', cy, 1]],
+                ['set!', lo, ['+', al, al]],
+                ['set!', hi, ['+', ['+', ah, ah], cy]],
+            ]
+            return lo, hi, st
+        if head(x) == 'wshr':
+            al, ah, sa = self.word_expr(x[1], env)
+            t = self.tmp
+            self.tmp += 1
+            lo, hi = f't{t}-l', f't{t}-h'
+            ql, qh, rl, rh, cy = f'q{t}-l', f'q{t}-h', f'r{t}-l', f'r{t}-h', f'c{t}'
+            st = sa + [
+                ['set!', ql, 0], ['set!', rl, al],
+                ['while', ['>', rl, 1],
+                 ['set!', rl, ['-', rl, 2]], ['set!', ql, ['1+', ql]]],
+                ['set!', qh, 0], ['set!', rh, ah],
+                ['while', ['>', rh, 1],
+                 ['set!', rh, ['-', rh, 2]], ['set!', qh, ['1+', qh]]],
+                ['set!', cy, 0],
+                ['if', ['=', rh, 1], ['set!', cy, 128]],
+                ['set!', lo, ['+', ql, cy]],
+                ['set!', hi, qh],
+            ]
+            return lo, hi, st
+        if head(x) == 'w*':
+            al, ah, sa = self.word_expr(x[1], env)
+            bl, bh, sb = self.word_expr(x[2], env)
+            t = self.tmp
+            self.tmp += 1
+            lo, hi = f't{t}-l', f't{t}-h'
+            cl, ch = f'c{t}-l', f'c{t}-h'
+            ml, mh = f'm{t}-l', f'm{t}-h'
+            st = sa + sb + [
+                ['set!', lo, 0], ['set!', hi, 0],
+                ['set!', cl, al], ['set!', ch, ah],
+                ['set!', ml, bl], ['set!', mh, bh],
+                ['while', ['not', ['and', ['=', mh, 0], ['=', ml, 0]]],
+                 ['set!', lo, ['+', lo, cl]],
+                 ['if', ['<', lo, cl], ['set!', hi, ['1+', hi]]],
+                 ['set!', hi, ['+', hi, ch]],
+                 ['if', ['=', ml, 0],
+                  ['begin', ['set!', ml, 255], ['set!', mh, ['-', mh, 1]]],
+                  ['set!', ml, ['-', ml, 1]]]],
+            ]
+            return lo, hi, st
         if head(x) in ('w<', 'w>', 'w='):
             al, ah, sa = self.word_expr(x[1], env)
             bl, bh, sb = self.word_expr(x[2], env)

@@ -334,3 +334,15 @@ PASS: word calls, subtraction, comparison, let-word through K0
 ```
 
 `w+`, `w-`, `w<`, `w>`, `w=`, word calls, and `let-word` are supported.
+
+
+## Layer 4e status: word multiply/shifts
+
+```text
+python3 selfhost/k0/run-stage4e-word-mul.py
+layer4e word-mul probe 934 bytes
+$0900..$0901 = [104, 36]
+PASS: w* + wshl + wshr through K0 word lowering
+```
+
+`w*` is a repeated-addition loop; shifts use byte add/divide loops.

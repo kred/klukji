@@ -836,3 +836,18 @@ PASS: word calls, subtraction, comparison, let-word through K0
 ```
 
 Two evaluations of `(wtest a b)` produce 0x1E00 and 0x1E01 as expected.
+
+## Layer 4e: word multiply and shifts
+
+`lower-words.py` now supports `w*`, `wshl`, and `wshr` using only
+K0-supported add/subtract/compare loops (K0 has no expression-level
+`band`/`shl`/`shr`).  The probe multiplies, shifts left, then right.
+
+```text
+python3 selfhost/k0/run-stage4e-word-mul.py
+layer4e word-mul probe 934 bytes
+$0900..$0901 = [104, 36]
+PASS: w* + wshl + wshr through K0 word lowering
+```
+
+0x1234 * 2 = 0x2468, shift left = 0x48D0, shift right = 0x2468.
