@@ -249,5 +249,21 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   form tokens to `$B600/$B700/$B800`, calls the bank-2 module, and copies
   them back.  The original `$BA00` crash was an emulator-unsupported
   `CPX absolute`; `TXA; CMP absolute` fixes it.  Probe: K0 marker 42,
-  nt=5, token0=1, target 7.  The pending-form queue and lifter module
-  remain.
+  nt=5, token0=1, target 7.
+
+- Layer 3 pending-form queue: `run-bank-queue.py` extends the bridge with
+  `bank-queue.s`/`bank-queue.bin` (bank-2 module at `$4000`) and the
+  `$BB00` prep/`$BB80` finish services in `bank-drain-prep.*` and
+  `bank-drain-finish.*`.  The bank-2 module relocates the drain service,
+  arms `$B406` when it sees the probe form, and the inline `runpass`
+  drain compiles the queued tokens through the overlay + `compf` before
+  the current form.  Probe: input `(poke 2305 7)`, queued
+  `(poke 2304 9)` -> `$0900=9`, `$0901=7`, drained=1.  The actual
+  lambda lifter (free-variable analysis, generated definitions, new
+  token ids) remains.
+
+- Build defaults: `build-tetris.sh`, `run-dos25-tetris.sh`, and
+  `run-k0-game-probes.py` now prefer the verified 18,640-byte loader K0
+  over the 18,044-byte bootstrap K0SELF.  The default Tetris build now
+  reproduces `TETRIS.XEX` 23,993 bytes / sha256 `e7f0c933...`
+  byte-identically; the bootstrap compiler produces 23,683 bytes.

@@ -1036,3 +1036,61 @@ PASS: for-each over data vector through K0
 
 `(for-each (lambda (x) (set! sum (+ sum x))) #(1 2 3))` sums to 6.
 Runtime-length splicing remains.
+
+## Layer 3 bank-0 pending-form queue
+
+The token bridge now feeds a pending-form queue.  A bank-2 module at
+`$4000` (`bank-queue.s`, 219 bytes) relocates the bank-0 drain service
+to `$BB00/$BB80`, inspects the mirrored tokens, and sets `$B406` when it
+sees the probe form.  `bank-drain-prep.s` saves the current tokens
+(`$7000/$7200/$7400` to `$5A00/$5B00/$5C00`) plus `nt/tp/sn`, loads the
+queued tokens from `$5000/$5100/$5200`, and replaces `$B401` with the
+queued `nt` from `$B408`.  The small inline `runpass` drain then calls
+the overlay at `$8000` and `compf`, and `bank-drain-finish.s` restores
+the current form before its normal compile.
+
+Two K0 ceilings shaped the design:
+
+- a `drain` defun would be symbol 225 in the 224-symbol table, so the
+  drain sequence is inlined in `runpass` instead;
+- copying the 163 drain bytes as startup `aset!` forms pushed the
+  compiled K0 past `$7000` into the token buffers, so the bank-2 module
+  self-relocates the service while it runs in bank 2.
+
+The probe treats the queued form like a hidden defun: it must compile
+before the current form.
+
+```text
+python3 selfhost/k0/run-bank-queue.py
+bank-2 pending-form queue: drained=1, queued $0900=9, current $0901=7
+PASS: bank-2 arms a queued form; K0 compiles it before the current form
+```
+
+Input `(poke 2305 7)`, queued `(poke 2304 9)`: the queued form writes
+`$0900=9` first and the current form writes `$0901=7` second.  The
+bank-2 lifter can now emit hidden definitions through this queue; the
+token-id generation for new lifter symbols remains.
+
+The queue image is 19,729 bytes and ends at `$6D04`, 763 bytes below the
+`$7000` token buffers.  The resident compiler and overlay are unchanged:
+
+```text
+python3 selfhost/k0/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX
+m4-tests: 34/34 passed
+
+python3 selfhost/k0/self-compile.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX     selfhost/k0/k0m4.s0 atari/tests/tmp/selfcheck
+K0M4_LOADER.XEX recompiles itself: 18,640 bytes,
+sha256 beb735ad7d75f6ffa0e055712a4fb3c526328c3180d2b3984e820e160ffc7e99
+
+./selfhost/k0/build-tetris.sh
+TETRIS.XEX 23,993 bytes, segment $2000-$7DAC,
+sha256 e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2,
+cmp IDENTICAL
+```
+
+The build scripts previously defaulted to the 18,044-byte bootstrap
+K0SELF, which produces a 23,683-byte Tetris image.  They now prefer the
+verified 18,640-byte loader K0, so the default Tetris build reproduces
+the documented image.  The 27/27 game probes and DOS 2.5 byte-identical
+run remain valid: neither the compiler, overlay, nor game sources used
+by them changed.

@@ -436,3 +436,18 @@ PASS: for-each over data vector through K0
 ```
 
 for-each shares the map dlen/dref loop; runtime-length splicing remains.
+
+
+## Layer 3 pending-form queue
+
+```text
+python3 selfhost/k0/run-bank-queue.py
+bank-2 pending-form queue: drained=1, queued $0900=9, current $0901=7
+PASS: bank-2 arms a queued form; K0 compiles it before the current form
+```
+
+The bank-2 `$4000` module self-relocates the `$BB00/$BB80` drain
+service, arms `$B406` for the probe form, and K0 compiles the queued
+tokens before the current form.  This is the hidden-definition channel
+the in-bank lambda lifter will use.  New lifter symbol/token generation
+remains.
