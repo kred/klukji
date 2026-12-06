@@ -1020,3 +1020,19 @@ PASS: wrapped runpass token mirror through bank 2
 
 This is the bank-0 token interface needed for the in-bank lambda
 lifter.  The pending-form queue and actual lifter module remain.
+
+## Layer 6d: for-each
+
+`lower-map.py` now lowers `for-each` over a data vector into the same
+K0 dlen/dref loop shape as `map`, executing the lambda body without an
+output vector.
+
+```text
+python3 selfhost/k0/run-stage6d-for-each.py
+layer6d for-each probe 408 bytes
+$0900 = 6
+PASS: for-each over data vector through K0
+```
+
+`(for-each (lambda (x) (set! sum (+ sum x))) #(1 2 3))` sums to 6.
+Runtime-length splicing remains.

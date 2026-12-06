@@ -207,8 +207,10 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   vector (`run-stage6b-quasiquote-splice.py`: `[4,1,4,5,30]`).
 - Layer 6c: `define-macro` quasiquote expansion and `map` over a data
   vector lower through `lower-map.py`
-  (`run-stage6c-map-macro.py`: `[3,2,3,4]`).  Runtime splicing,
-  for-each, K0-native lifting, and later layers remain.
+  (`run-stage6c-map-macro.py`: `[3,2,3,4]`).
+- Layer 6d: `for-each` lowers through the same data loop
+  (`run-stage6d-for-each.py`: sum of `#(1 2 3)` = 6).  Runtime-length
+  splicing, K0-native lifting, and later layers remain.
 - Final-stage showcase: `run-showcase-screen.py` builds
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the

@@ -424,3 +424,15 @@ PASS: define-macro + map over data vector through K0
 
 Quasiquote macros expand in the lowerer; map runs over data vectors
 with dlen/dref/dset.  for-each and runtime splicing remain.
+
+
+## Layer 6d status: for-each
+
+```text
+python3 selfhost/k0/run-stage6d-for-each.py
+layer6d for-each probe 408 bytes
+$0900 = 6
+PASS: for-each over data vector through K0
+```
+
+for-each shares the map dlen/dref loop; runtime-length splicing remains.

@@ -1,0 +1,5 @@
+(define vin #(1 2 3))
+(define sum 0)
+(for-each (lambda (x) (set! sum (+ sum x))) vin)
+(poke 2304 sum)
+(while (= 1 1) 0)

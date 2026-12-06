@@ -121,6 +121,24 @@ def main():
                              ['dset', f[1], 'mi', bodyx],
                              ['set!', 'mi', ['1+', 'mi']]])
                 continue
+        if head(f) == 'for-each':
+            lam = f[1]
+            src = f[2]
+            if head(lam) != 'lambda' or len(lam[1]) != 1:
+                raise SystemExit('for-each: expected one-parameter lambda')
+            if src not in data_len:
+                raise SystemExit('for-each: source must be a data literal')
+            param = lam[1][0]
+            bodyx = lam[2]
+            body.append(['define', 'fi', 0])
+            body.append(['define', 'fn', 0])
+            body.append(['define', param, 0])
+            body.append(['set!', 'fn', ['dlen', src]])
+            body.append(['while', ['<', 'fi', 'fn'],
+                         ['set!', param, ['dref', src, 'fi']],
+                         bodyx,
+                         ['set!', 'fi', ['1+', 'fi']]])
+            continue
         body.append(expand(f, macros))
 
     # Runtime length/ref/set.
