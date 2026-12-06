@@ -139,10 +139,13 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   the `$B500` trampoline and the `$B401` token-count interface.  It
   self-hosts byte-identically (sha256 `2a1e118b...`, `cmp` IDENTICAL)
   and passes 34/34.
-- Layer 1 overlay: `selfhost/k0/layer1.scm`, host-compiled at origin
-  `$8000`, 3,243 bytes.  Expands `when`/`unless`/`cond`/`case` into
-  `if`/`begin`/`and`/`or`/`=`; scratch tokens at `$B600-$B8FF`.
-  `run-stage2b-layer1-overlay.py`: probe 504 bytes, `$0900 = 42`.
+- Layer 1+2 overlay: `selfhost/k0/layer1.scm`, host-compiled at origin
+  `$8000`, 5,348 bytes.  Expands `when`/`unless`/`cond`/`case` into
+  `if`/`begin`/`and`/`or`/`=`; lowers `let*`/`letrec`/named `let` and
+  internal `define` to `set!`/`while`; scratch tokens at `$B600-$B8FF`.
+  `run-stage2b-layer1-overlay.py`: probe 504 bytes, `$0900 = 42`;
+  `run-stage2b-layer2-overlay.py`: probe 223 bytes, `$0900..$0903 =
+  [5,5,10,7]`.
 - Tetris: 229 forms, 222 symbols, max 242 tokens; `TETRIS.XEX` 23,993
   bytes, segment `$2000-$7DAC`, sha256 `e7f0c933...`; 27/27 non-music
   game probes pass.  `build-tetris.sh` reproduces it.
@@ -165,5 +168,5 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   `$2000-$7DAC`, with 27/27 probes and a byte-identical DOS build.
 - Real 130XE hardware boot/photo remains unverified (no physical
   machine).
-- Next: land layer 2 (let*/letrec/named let/internal define) as real
-  K0 lowering/overlay, then later layers and more showcases.
+- Next: layer 3 closures (`lambda`/`funcall`) as a real overlay/runtime
+  extension, then later layers and more showcases.

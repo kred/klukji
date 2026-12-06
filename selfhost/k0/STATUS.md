@@ -501,13 +501,13 @@ pages `$7000/$7200/$7400`.
 
 `layer1.scm` is host-compiled at origin `$8000` with
 `build-game -l 40960 -o 32768`; `build-layer1.py` extracts
-`layer1.bin`.  It is 3,243 bytes and implements `when`, `unless`,
+`layer1.bin`.  It is 5,348 bytes and implements `when`, `unless`,
 `cond`, and `case` (multi-form bodies, nesting, complex `case` keys,
 and `cond` without `else`).  Scratch tokens use `$B600-$B8FF`.
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 3243 bytes (origin $8000, limit $A000)
+layer1.bin 5348 bytes (origin $8000, limit $A000)
 
 python3 selfhost/k0/run-stage2b-layer1-overlay.py
 layer1 overlay probe 504 bytes, $0900 = 42 (want 42)
@@ -573,3 +573,32 @@ the body start and records the procedure entry after that jump
 (`cll+cp`).  Regression `m4-defskip.s0` checks a `define` before a
 `while`-bearing `a` followed by `b`; the suite is now 34/34.  Tetris
 grows to 23,993 bytes (`$2000-$7DAC`) but still fits and passes 27/27.
+
+## Stage 2b layer 2: real `$8000` lowering
+
+The layer-1 overlay now also lowers layer-2 surface forms:
+
+- `let*` and `letrec` become a `begin` of `set!` forms.  `letrec`
+  zero-initializes every binding first.
+- Internal `define` becomes `set!`.
+- Named `let` of the standard shape
+  `(let loop (bindings) (if test (loop args) base))` becomes a
+  `begin` of initial `set!` forms, a `while` with reverse-order
+  binding updates, and `base`.
+
+Evidence:
+
+```text
+python3 selfhost/k0/run-stage2b-layer2-overlay.py
+layer2 overlay probe 223 bytes, $0900..$0903 = [5, 5, 10, 7] (want [5, 5, 10, 7])
+PASS: let* + letrec + named let + internal define through $8000
+
+K0M4_LOADER.XEX 18,632 bytes; self-host cmp IDENTICAL
+TETRIS.XEX 23,993 bytes; cmp with host build IDENTICAL
+K0 tests 34/34; game probes 27/27
+```
+
+Limitations of this first layer-2 lowering: bindings are globals, not
+lexical locals (closures are layer 3), and named `let` supports the
+tail-recursive `if`/base shape with updates applied in reverse binding
+order.  The combined layer-1/2 overlay is 5,348 bytes, under 8 KB.
