@@ -897,3 +897,14 @@ PASS: string/vector/quoted data ids through K0
 
 Results: "ABC" len3/ref B; vector len3/ref 30; quoted list len3/ref 7;
 symbol foo len3/ref f.  The lowerer is still external.
+
+## Layer 3 capacity measurement
+
+The overlay is 8,023 bytes (limit 8,192).  A trial build with the
+superseded layer-3a/b/proc branches removed (`sym-proc`/`expand-proc`,
+`sym-lambda`/`expand-define-lambda`, `sym-funcall`/`expand-funcall`)
+is **6,219 bytes**, freeing **1,804 bytes** and leaving **1,973 bytes**
+of headroom.  A full token-level lambda lifter still needs more than
+that.  Moving lifting into the compiler therefore needs a second
+banked overlay (or retiring more layer-1/2 behavior), not just this
+trim.  The external `lift-closures.py` remains the working path.

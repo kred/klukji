@@ -216,3 +216,9 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 - Next: full closure layer: anonymous lambda lifting, captures,
   argument-carrying dynamic `funcall`, and the `$0B00` closure
   table/runtime; then layers 4-8.
+
+
+- Layer 3 capacity: trimming superseded layer-3a/3b/proc branches drops
+  the overlay from 8,023 to 6,219 bytes (1,973 free), still short of a
+  full in-overlay lambda lifter.  A second banked overlay is required
+  to move lifting into the compiler.
