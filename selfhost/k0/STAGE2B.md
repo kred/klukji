@@ -86,3 +86,24 @@ Stage 0's 224-symbol/256-byte per-function limits and broke the
 compiler startup return path, so it was reverted.  The next step is the
 separate overlay module/trampoline (bank 2 or non-banked `$8000`) with
 a host-built token expander, loaded by K0.
+
+
+## Layer 2 status
+
+`let*`, `letrec`, named `let`, and internal `define` are lowered and
+probed:
+
+```text
+python3 selfhost/k0/run-stage2b-layer2.py
+layer2 probe 479 bytes, $0900..$0903 = [5, 5, 10, 7]
+PASS: let* + letrec + named let + internal define
+```
+
+K0 now stages call arguments on the stack and pops them into the
+callee's slots in reverse, fixing recursive multi-argument calls
+(`m4-retargs`: sum 5 0 = 15).  The byte-estimated splitter keeps
+oversized data initializers under the 1 KB form buffer.
+
+The banked <=8 KB overlay packaging remains open; see the layer-1
+status above.  The language front end continues to grow incrementally
+while the overlay/Stage-0 capacity work is tracked separately.

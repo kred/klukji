@@ -20,7 +20,7 @@ import re
 import sys
 
 BUILTINS = set("""
-define define-word define-abs define-abs-word let let-word if cond case else while
+define define-word define-abs define-abs-word let letrec let-word if cond case else while
 begin when unless and or return return-word return-t set! set-word! poke peek
 aset! abyte mem-read mem-write screen! screen-page! call call-word jsr ldx ldy
 stx sty label goto lambda funcall quote quasiquote unquote unquote-splicing
@@ -79,6 +79,7 @@ def sym(x):
 
 
 U = {}
+NAMED_LETS = []
 
 
 def use(name):
@@ -160,6 +161,10 @@ def lower(form, env):
         return lower_cond(form[1:], env)
     if h == 'case':
         return lower_case(form, env)
+    if h == 'letrec':
+        return lower_letrec(form, env)
+    if h == 'let' and len(form) > 1 and isinstance(form[1], str):
+        return lower_named_let(form, env)
     if h in ('let', 'let*'):
         return lower_let(form, env)
     if h == 'zero?':
@@ -204,6 +209,25 @@ def lower(form, env):
              'wbor', 'wxor', 'wshr'):
         raise SystemExit('word op outside u0076: ' + h)
     return [lower(x, env) for x in form]
+
+
+def lower_letrec(form, env):
+    pairs = form[1]
+    body = form[2:]
+    pre = [['set!', name, 0] for name, _ in pairs]
+    pre += [['set!', name, lower(val, env)] for name, val in pairs]
+    return ['begin'] + pre + [lower(x, env) for x in body]
+
+
+def lower_named_let(form, env):
+    name = form[1]
+    pairs = form[2]
+    body = form[3:]
+    params = [p[0] for p in pairs]
+    inits = [lower(p[1], env) for p in pairs]
+    loop_body = ['begin'] + [lower(x, env) for x in body]
+    NAMED_LETS.append(['defun', name, params, loop_body])
+    return [name] + inits
 
 
 def lower_cond(clauses, env):
@@ -269,6 +293,55 @@ def sexp(x):
     if isinstance(x, list):
         return '(' + ' '.join(sexp(y) for y in x) + ')'
     return str(x)
+
+
+def est_code(x):
+    if isinstance(x, int):
+        return 2
+    if isinstance(x, str):
+        return 3
+    if not isinstance(x, list) or not x:
+        return 2
+    h = head(x)
+    if h == 'defun':
+        return est_code(x[3]) + 1
+    if h == 'begin':
+        return sum(est_code(y) for y in x[1:])
+    if h == 'set!':
+        return est_code(x[2]) + 3
+    if h == 'define':
+        return (est_code(x[2]) if len(x) > 2 else 0) + 5
+    if h == 'poke':
+        return est_code(x[2]) + 3
+    if h == 'aset!':
+        return est_code(x[2]) + est_code(x[3]) + 10
+    if h == 'abyte':
+        return (2 if isinstance(x[2], int) else est_code(x[2])) + 4
+    if h == 'mw':
+        return sum(est_code(y) for y in x[1:]) + 24
+    if h == 'ret':
+        return est_code(x[1]) + 1
+    if h == 'rt':
+        return sum(est_code(y) for y in x[2:]) + 5 * (len(x) - 2) + 3
+    if h == 'if':
+        c = est_code(x[1])
+        a = est_code(x[2]) if len(x) > 2 else 0
+        b = est_code(x[3]) if len(x) > 3 else 0
+        return c + 2 + a + (3 if len(x) > 3 else 5) + b
+    if h == 'while':
+        return (est_code(x[1]) + 2 + 3 +
+                (est_code(x[2]) if len(x) > 2 else 0) + 3 + 2)
+    if h in ('+', '-', '<', '>', '='):
+        return est_code(x[1]) + 1 + est_code(x[2]) + {
+            '+': 8, '-': 8, '<': 12, '>': 18, '=': 16}[h]
+    if h in ('and', 'or'):
+        return est_code(x[1]) + 2 + est_code(x[2]) + 2 + 6
+    if h == 'not':
+        return est_code(x[1]) + 8
+    if h in ('1+', '1-'):
+        return est_code(x[1]) + 3
+    n = len(x) - 1
+    return sum(est_code(y) for y in x[1:]) + 5 * n + 3
 
 
 def split_def(form, limit=480):
@@ -494,13 +567,13 @@ def special_u0013(body):
     return ['begin', ['set!', 'u13stop', 0]] + stmts
 
 
-def deep_split_def(form, limit=240):
+def deep_split_def(form, limit=240, code_limit=800):
     if head(form) != 'defun':
         return [form]
     name, params, body = form[1], form[2], form[3]
 
     def split_expr(x, tag):
-        if toks(x) <= limit:
+        if toks(x) <= limit and est_code(x) <= code_limit:
             return x, []
         if not isinstance(x, list) or not x:
             return x, []
@@ -514,28 +587,28 @@ def deep_split_def(form, limit=240):
                 stmts.append(nx)
                 helpers.extend(hh)
             # partition into helper-call chunks if still too big
-            if toks(['begin'] + stmts) > limit:
+            if toks(['begin'] + stmts) > limit or est_code(['begin'] + stmts) > code_limit:
                 chunks = []
                 cur = []
                 for st in stmts:
-                    if cur and toks(['defun', tag, params, ['begin'] + cur + [st]]) > limit:
+                    cand = ['defun', tag, params, ['begin'] + cur + [st]]
+                    if cur and (toks(cand) > limit or est_code(cand) > code_limit):
                         chunks.append(cur)
                         cur = [st]
                     else:
                         cur.append(st)
                 if cur:
                     chunks.append(cur)
-                calls = []
-                for ch in chunks:
-                    if len(ch) == 1 and toks(ch[0]) <= limit:
-                        calls.append(ch[0])
+                stmts = chunks[0] if chunks else []
+                for ch in chunks[1:]:
+                    if len(ch) == 1 and toks(ch[0]) <= limit and est_code(ch[0]) <= code_limit:
+                        stmts.append(ch[0])
                         continue
                     hn = hname(tag)
                     hb, hh = split_expr(['begin'] + ch, hn)
                     helpers.append(['defun', hn, params, hb])
                     helpers.extend(hh)
-                    calls.append([hn] + params)
-                stmts = calls
+                    stmts.append([hn] + params)
             return ['begin'] + stmts, helpers
         if h == 'if':
             cond, h1 = split_expr(x[1], tag)
@@ -546,7 +619,7 @@ def deep_split_def(form, limit=240):
                 els, h3 = split_expr(els, tag)
             out = ['if', cond, then] + ([els] if els is not None else [])
             helpers = h1 + h2 + h3
-            if toks(out) > limit:
+            if toks(out) > limit or est_code(out) > code_limit:
                 # wrap the biggest branch in a helper call
                 if els is not None and toks(els) > 10:
                     hn = hname(tag)
@@ -591,7 +664,7 @@ def deep_split_def(form, limit=240):
     # recursively enforce the limit on helpers
     out = []
     for d in defs:
-        if d[1] == name or toks(d) <= limit:
+        if d[1] == name or (toks(d) <= limit and est_code(d) <= code_limit):
             out.append(d)
         else:
             out.extend(deep_split_def(d, limit))
@@ -663,6 +736,7 @@ def main():
     for f in lowered:
         (defs if head(f) == 'defun' else main_forms).append(f)
     defs.extend(helper_defs())
+    defs.extend(NAMED_LETS)
     # row tables must initialize before u0076 runs
     main_forms[0:0] = row_tables()
     final = []

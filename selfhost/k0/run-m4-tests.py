@@ -50,6 +50,7 @@ TESTS = [
     ("m4-tailcall.s0", 2304, 6),
     ("m4-rt2.s0", 2304, 5),
     ("m4-rtn.s0", 2304, 13),
+    ("m4-retargs.s0", 2304, 15),
     ("m4-elsebegin.s0", 2304, 9),
     ("m4-begincalls.s0", 2304, 9),
     ("m4-thenbegin.s0", 2304, 9),

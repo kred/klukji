@@ -19,7 +19,7 @@ from emu6502 import CPU, load_xex  # noqa: E402
 
 def main():
     k0self = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-        ATARI, "tests", "tmp", "selfhigh3", "OUT.XEX")
+        ATARI, "tests", "tmp", "selfstage1", "OUT.XEX")
     os.makedirs(WORK, exist_ok=True)
     s0 = os.path.join(WORK, "layer1.s0")
     os.system(f'{sys.executable} "{os.path.join(K0, "lower-to-s0.py")}" '

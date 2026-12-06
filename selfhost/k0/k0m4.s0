@@ -198,14 +198,13 @@ ip)) (aset! 44608 ip he) (newlab) (aset! 44656 ip nlab) (newlab) (aset! 44704 ip
 (abyte 44808 k)) (set! avh 179)) (set! k (1+ k)))) (if (= found 0) (begin (set! avl (abyte 42976 sid)) (set! avh (abyte 43200 sid)))) 0))
 (defun cf1a () (begin (set! sid (abyte 29184 tp)) (set! tp (1+ tp)) (set! ci (1+ ci)) (aset! 44816 ci sid) (aset! 44864 ci 0) (while (and (< tp nt) (not
 (= (abyte 28672 tp) 2))) (cf1b)) 0))
-(defun cf1b () (begin (genexp) (set! sid (abyte 44816 ci)) (set! avl (abyte 43648 sid)) (set! avh (abyte 43872 sid)) (set! k (abyte 44864 ci)) (set! avl
-(+ avl k)) (if (< avl k) (set! avh (1+ avh))) (if (= pass 2) (begin (set! eb 141) (emit) (set! eb avl) (emit) (set! eb avh) (emit))
-(begin (set! eb 141) (emit) (set! eb 0) (emit) (set! eb 0) (emit))) (aset! 44864 ci (1+ (abyte 44864 ci))) 0))
-(defun cf2c () (begin (set! nargs (abyte 44864 ci)) (set! sid (abyte 44816 ci)) (set! tp (1+ tp)) (set! ci (- ci 1)) (set! kk (abyte 42752 sid)) 0))
+(defun cf1b () (begin (genexp) (set! eb 72) (emit) (aset! 44864 ci (1+ (abyte 44864 ci))) 0))
+(defun cf2c () (begin (set! nargs (abyte 44864 ci)) (set! sid (abyte 44816 ci)) (set! tp (1+ tp)) (set! ci (- ci 1)) (set! k nargs) (while (> k 0) (set! k (- k 1)) (set! eb 104) (emit) (set! avl (+
+(abyte 43648 sid) k)) (set! avh (abyte 43872 sid)) (if (< avl k) (set! avh (1+ avh))) (set! eb 141) (emit) (set! eb avl) (emit) (set! eb avh) (emit)) (set! kk (abyte 42752 sid)) 0))
 (defun cf2d () (begin (if (= kk 0) (begin (aset! 42752 sid 2) (aset! 43424 sid nargs))) (if (= kk 2) (if (not (= (abyte 43424 sid) nargs)) (ec 7))) (if
 (= kk 1) (if (not (= (abyte 43424 sid) nargs)) (ec 11))) 0))
-(defun cf2b () (begin (if (= pass 2) (begin (if (= tail 1) (set! eb 76) (set! eb 32)) (emit) (set! eb (abyte 42976 sid)) (emit) (set! eb (abyte 43200
-sid)) (emit)) (begin (set! eb 32) (emit) (set! eb 0) (emit) (set! eb 0) (emit))) 0))
+(defun cf2b () (begin (if (= pass 2) (begin (if (= tail 1) (set! eb 76) (set! eb 32)) (emit) (set! eb (abyte 42976 sid)) (emit) (set! eb (abyte 43200 sid)) (emit)) (begin (set! eb 32) (emit) (set! eb
+0) (emit) (set! eb 0) (emit))) 0))
 (defun dfa1 () (begin (set! sid (abyte 29184 tp)) (set! tp (1+ tp)) (set! tp (1+ tp)) (set! npc 0) (while (and (< tp nt) (= (abyte 28672 tp) 4)) (set!
 npc (1+ npc)) (aset! 44800 npc (abyte 29184 tp)) (set! tp (1+ tp))) (set! tp (1+ tp)) 0))
 (defun dfa2a () (begin (if (= (abyte 42752 sid) 1) (ec 1)) (if (= (abyte 42752 sid) 2) (if (not (= (abyte 43424 sid) npc)) (ec 2))) (aset! 42752 sid 1)

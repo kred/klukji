@@ -1,0 +1,2 @@
+(defun sum (n acc) (if (> n 0) (sum (- n 1) (+ acc n)) acc))
+(poke 2304 (sum 5 0))

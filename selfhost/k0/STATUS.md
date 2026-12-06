@@ -271,12 +271,12 @@ K0 fixes found by the Tetris compile and startup:
 Evidence (current images):
 
 ```text
-python3 selfhost/k0/run-m4-tests.py atari/tests/tmp/k4/K0M4_HIGH5.XEX
-m4-tests: 32/32 passed
+python3 selfhost/k0/run-m4-tests.py atari/tests/tmp/k4/K0M4_STAGE2.XEX
+m4-tests: 33/33 passed
 
-K0M4_HIGH5.XEX (Stage 0 build): 18,725 bytes
-K0SELF.XEX (K0-built):       18,031 bytes (high-memory tables)
-sha256 5b53e0b4c0898f51e961d0682ca87721ce347100e176cb8c39f4fa0f931d61f1
+K0M4_STAGE2.XEX (Stage 0 build): 18,719 bytes
+K0SELF.XEX (K0-built):       18,044 bytes (stack-staged calls)
+sha256 d89720a5957b9b844ae2e618a7824da8af2aef7a04b4b6df7fb13b199419e264
 K0SELF recompiles k0m4.s0 byte-identically (cmp IDENTICAL)
 ```
 
@@ -285,7 +285,7 @@ Tetris lowering: 229 forms, 222 symbols, max 242 tokens.  Build:
 ```text
 ./selfhost/k0/build-tetris.sh
 OK: .../build/OUT.XEX 22587 bytes, steps 100000000
-TETRIS.XEX 22587 bytes, segment $2000-$782E
+TETRIS.XEX 23683 bytes, segment $2000-$7C76
 PASS: code fits below $8000
 ```
 
@@ -387,7 +387,7 @@ code buffer       $7600-$79FF
 ```
 
 The Stage-0-built K0 is 18,725 bytes; K0SELF is 18,031 bytes
-(sha256 `5b53e0b4c0898f51e961d0682ca87721ce347100e176cb8c39f4fa0f931d61f1`),
+(sha256 `d89720a5957b9b844ae2e618a7824da8af2aef7a04b4b6df7fb13b199419e264`),
 32/32 tests, byte-identical self-host.
 
 Booting `selfhost/dos25.atr` with K0SELF as `AUTORUN.SYS` and
@@ -426,3 +426,41 @@ loader prototype for a `$8000` module was attempted but exceeded
 Stage 0's 224-symbol/256-byte per-function limits and broke startup, so
 it was reverted.  The next step is the true overlay module/trampoline
 with a host-built expander.
+
+
+## Stage 2b layer 2 (let*/letrec/named let/internal define)
+
+The lowering front end now handles `let*`, `letrec`, named `let`,
+and internal `define` (the latter alpha-renamed by the existing
+hoist pass).  Named `let` becomes a top-level helper with the loop
+variables as parameters; `letrec` zero-initializes all names before
+the initializers.
+
+K0 call arguments are now staged on the 6502 stack and popped into the
+callee's parameter slots in reverse.  This fixes recursive multi-argument
+calls, which previously overwrote the caller's parameters left-to-right.
+The new `m4-retargs.s0` fixture (`sum 5 0 = 15`) covers it.
+
+## Capacity: byte-estimated splitting
+
+Stack staging made one large Tetris data initializer exceed K0's 1 KB
+code buffer.  `lower-to-s0.py` now estimates emitted bytes (including
+5 bytes per staged argument) and splits only forms above an 800-byte
+budget, keeping the first chunk in the original symbol and adding one
+helper per additional chunk.  The regenerated Tetris uses 224 forms and
+217 symbols; TETRIS.XEX is 23,683 bytes and still fits below `$8000`.
+
+Evidence:
+
+```text
+python3 selfhost/k0/run-stage2b-layer2.py
+layer2 probe 479 bytes, $0900..$0903 = [5, 5, 10, 7]
+PASS: let* + letrec + named let + internal define
+
+33/33 K0 tests
+K0SELF 18,044 bytes, cmp IDENTICAL
+sha256 d89720a5957b9b844ae2e618a7824da8af2aef7a04b4b6df7fb13b199419e264
+fresh TETRIS.XEX 23,683 bytes, segment $2000-$7C76
+core probes: bounds [0,1,0,1,1,0], clear-two [30,2,0,0,0],
+              next-preview [0,6,1], bag-permutation [1,0,0,0,0]
+```

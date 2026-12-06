@@ -156,7 +156,7 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   `aset!`/`abyte` absolute addressing.  `misw`'s hidden BRK and the
   lowerer's `while`-body truncation are fixed.  K0: 32/32 tests; Stage-0
   image 18,671 bytes; self-host fixpoint 18,016 bytes (sha256
-  `5b53e0b4...`, `cmp` identical).
+  `d89720a5...`, `cmp` identical; 33/33 tests).
 - Tetris is built end-to-end: 229 forms, 222 symbols, max 242 tokens;
   `TETRIS.XEX` 22,587 bytes, segment `$2000-$782E`, below the `$8000`
   screen.  `build-tetris.sh` reproduces it.
