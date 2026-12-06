@@ -271,12 +271,12 @@ K0 fixes found by the Tetris compile and startup:
 Evidence (current images):
 
 ```text
-python3 selfhost/k0/run-m4-tests.py atari/tests/tmp/k4/K0M4_REAL.XEX
+python3 selfhost/k0/run-m4-tests.py atari/tests/tmp/k4/K0M4_HIGH5.XEX
 m4-tests: 32/32 passed
 
-K0M4_REAL.XEX (Stage 0 build): 18,671 bytes
-K0SELF.XEX (K0-built):       18,016 bytes (real-CIO X offsets)
-sha256 9ecd465983d4c0e4228b3b58a9a0e425e303a2d1795e247d68ce8cb074587206
+K0M4_HIGH5.XEX (Stage 0 build): 18,725 bytes
+K0SELF.XEX (K0-built):       18,031 bytes (high-memory tables)
+sha256 5b53e0b4c0898f51e961d0682ca87721ce347100e176cb8c39f4fa0f931d61f1
 K0SELF recompiles k0m4.s0 byte-identically (cmp IDENTICAL)
 ```
 
@@ -365,12 +365,41 @@ in `title-prompts`) are outside the native image because
 `make-native.py` deliberately NOPs the music engine; title layout and
 HUD text are covered by `title-layout`, `hud-labels`, and `board-layout`.
 
-## DOS 2.5 blocker
+## DOS 2.5 verified
 
-Booting `selfhost/dos25.atr` with K0SELF as `AUTORUN.SYS` runs to marker
-42 but creates no `TMP.S0`/`OUT.XEX`.  DOS 2.5 owns `$0800-$1FFF`;
-K0's filenames, line buffer, symbol table, fixup/label tables, and
-stacks still live at `$0800-$1BE0`, so they overwrite the DOS file
-manager.  Raw CIO tests under DOS work (IOCB2 write created a file), so
-the next step is to relocate all resident K0 tables above `$2000`
-(e.g. `$8000+`) and re-verify the fixpoint, Tetris, and probes.
+DOS 2.5 owns `$0800-$1FFF`.  K0's resident tables now live above `$2000`:
+
+```text
+symbol names      $A000-$A6FF (8 columns x 224)
+KI/AD/IC/PB       $A700-$AC3F
+HDR/fixups/labels $AC40-$ADCF
+SEQ               $ADD0-$AE2F
+if/while stacks   $AE40-$AF3F (48-byte arrays)
+param/call stacks $AF00-$AFA0
+line buffer       $B000-$B0C7
+filenames         $B0D0-$B0FA (explicit EOLs)
+token name        $B100-$B107
+CIO byte          $B110
+XEX buffer        $B200-$B27F
+param slots       $B300-$B3FF (high byte $B3)
+tokens            $7000-$75FF
+code buffer       $7600-$79FF
+```
+
+The Stage-0-built K0 is 18,725 bytes; K0SELF is 18,031 bytes
+(sha256 `5b53e0b4c0898f51e961d0682ca87721ce347100e176cb8c39f4fa0f931d61f1`),
+32/32 tests, byte-identical self-host.
+
+Booting `selfhost/dos25.atr` with K0SELF as `AUTORUN.SYS` and
+`IN.S0` on the disk now works:
+
+```text
+DOS 2.5 boot -> marker 42
+atr ls: out.xex 34 bytes (load 2000-2015), tmp.s0 22 bytes
+target: LDA #7; STA $0900; RTS  ->  $0900 = 7
+```
+
+The earlier failure was not just the table overlap: `set!` tokens were
+split because the address relocation lengthened some source lines past
+the 200-character reader limit.  The K0 source is now wrapped at 200
+columns.

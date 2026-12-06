@@ -1,0 +1,62 @@
+# Stage 2b layer 1: cond/case/when/unless, full begin, and/or
+
+Goal: K0 source can use `when`, `unless`, `cond`, `case`, multi-form
+`begin`, and `and`/`or` without the host lowerer.  Acceptance: an
+emulator probe compiled by K0SELF, K0SELF self-host fixpoint, and
+TETRIS.XEX regression.
+
+## Why token expansion
+
+K0 already has `if`, `while`, `begin`, `and`, `or`, `set!`, and the
+existing expression/statement code generators.  Layer 1 needs no new
+6502 code shapes; it only needs to rewrite the new surface forms into
+those primitives before code generation.  A token-level expander is
+therefore much smaller and safer than new branch/label generators.
+
+## Expansions
+
+```scheme
+(when c b ...)        => (if c (begin b ...) 0)
+(unless c b ...)      => (if c 0 (begin b ...))
+(cond (t b ...) ...)  => nested (if t (begin b ...) rest)
+(cond (else b ...))   => (begin b ...)
+(case k (d ... b ...) ... (else b ...))
+                      => nested (if (= k d) (begin b ...) rest)
+```
+
+`case` clauses with several datums expand to an `or` of `(= k d)`
+tests, or nested `if`s.  The key expression is evaluated once for the
+first comparison; later comparisons re-evaluate it unless the key is a
+symbol.  Layer 1 documents this; a temp-binding version can come with
+`let`.
+
+`and`/`or` already short-circuit in K0 expression code.  "Full
+`begin`" means any of the new forms may contain several body forms;
+the expander wraps them in `begin`.
+
+## Implementation shape
+
+1. Add keyword matchers for `when`, `unless`, `cond`, `case`, `else`
+   (IDs 32-36), called from `tclass`.
+2. After a complete top-level form is tokenized and before `compf`,
+   run `expand1`: a scan of the token array at `$7000/$7200/$7400`
+   that rewrites the new keywords into existing tokens.  The scan is
+   recursive over parentheses and uses the existing 255-token form
+   budget.
+3. The expander is a separate S0 module, `layer1.s0`, appended to K0.
+   Its generated code size must stay <= 8 KB; the current resident is
+   18,031 bytes, below the 32 KB resident budget.
+4. Probes: `stage2b-when.s0`, `stage2b-cond.s0`, `stage2b-case.s0`,
+   each poking a result to `$0900`; run under the K0 emulator and
+   K0SELF.
+5. Self-host: K0SELF recompiles `k0m4.s0` byte-identically.
+6. Tetris: rebuild `TETRIS.XEX` and rerun the 27 game probes.
+
+## Overlay note
+
+The layer is developed as a separately measured S0 module.  The current
+resident has 14 KB of headroom, so the first landing is resident; the
+module boundary leaves it movable to a banked/8 KB overlay once the
+resident approaches the 32 KB budget.  A true banked overlay requires
+the resident/trampoline split and a loaded-module format; that work is
+tracked separately so it does not regress the proven compiler.
