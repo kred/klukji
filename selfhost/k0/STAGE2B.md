@@ -93,7 +93,7 @@ The resident now loads and calls a real overlay module:
   arrays are the existing `$7000/$7200/$7400` pages.
 - `layer1.scm` is compiled by the host compiler at origin `$8000`
   (`build-game -o 32768 -l 40960`), and `build-layer1.py` extracts the
-  raw image to `layer1.bin`.  The module is **5,348 bytes**, well under
+  raw image to `layer1.bin`.  The module is **6,099 bytes**, well under
   the 8 KB overlay budget, with scratch tokens at `$B600-$B8FF`.
 - It rewrites `when`, `unless`, `cond`, and `case` into K0's existing
   `if`/`begin`/`and`/`or`/`=` primitives, including multi-form bodies,
@@ -103,13 +103,13 @@ Evidence:
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 5348 bytes (origin $8000, limit $A000)
+layer1.bin 6099 bytes (origin $8000, limit $A000)
 
 python3 selfhost/k0/run-stage2b-layer1-overlay.py
 layer1 overlay probe 504 bytes, $0900 = 42 (want 42)
 PASS: when/unless/cond/case + multi-form body + nesting through $8000
 
-K0M4_LOADER.XEX 18,632 bytes
+K0M4_LOADER.XEX 18,640 bytes
 self-host cmp: IDENTICAL
 sha256 d4e7c3c91122c2cd3529561fb359bbd4b87a40093e63b25cab5527c9f37a008a
 m4-tests: 34/34 passed
@@ -120,7 +120,7 @@ DOS 2.5 compile: same TETRIS.XEX byte-identical
 ```
 
 Stage 0 stays deliberately minimal: it builds the 18,044-byte base
-K0, and that base K0 builds the 18,632-byte loader K0.  Expanding
+K0, and that base K0 builds the 18,640-byte loader K0.  Expanding
 Stage 0 to compile the loader image directly is not a goal; Tetris is
 a Stage 2 regression target, not a Stage 0 target.
 
@@ -140,7 +140,7 @@ Bindings lower to globals (`set!`); `letrec` zero-initializes first;
 internal `define` becomes `set!`; named `let` lowers the standard
 `(if test (loop args) base)` shape to a `while` with reverse-order
 updates.  This is enough for the layer-2 probe but not lexical scoping;
-closures are layer 3.  The combined layer-1/2 overlay is 5,348 bytes.
+closures are layer 3.  The combined layer-1/2 overlay is 6,099 bytes.
 
 K0 now stages call arguments on the stack and pops them into the
 callee's slots in reverse, fixing recursive multi-argument calls
@@ -152,3 +152,21 @@ Tetris source compiles under DOS 2.5 to a byte-identical TETRIS.XEX.
 Layer 1 now runs through the real `$8000` overlay described above;
 layers 2+ still enter through the host lowering front end until their
 overlay modules are written.
+
+
+## Layer 3a status: named-procedure funcall
+
+`funcall` on named procedures is lowered in the real overlay.  A
+procedure symbol used directly becomes a call; a variable holding a
+procedure symbol id becomes a static dispatch chain over the known
+defuns.
+
+```text
+python3 selfhost/k0/run-stage3-funcall-overlay.py
+layer3a funcall probe 153 bytes, $0900..$0901 = [7, 9]
+PASS: dynamic named-procedure funcall through the overlay
+```
+
+This covers zero-argument named procedures only.  `lambda`, captures,
+argument passing through `funcall`, and the `$0B00` closure table are
+still layer 3b.

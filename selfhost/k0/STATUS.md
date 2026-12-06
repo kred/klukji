@@ -501,19 +501,19 @@ pages `$7000/$7200/$7400`.
 
 `layer1.scm` is host-compiled at origin `$8000` with
 `build-game -l 40960 -o 32768`; `build-layer1.py` extracts
-`layer1.bin`.  It is 5,348 bytes and implements `when`, `unless`,
+`layer1.bin`.  It is 6,099 bytes and implements `when`, `unless`,
 `cond`, and `case` (multi-form bodies, nesting, complex `case` keys,
 and `cond` without `else`).  Scratch tokens use `$B600-$B8FF`.
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 5348 bytes (origin $8000, limit $A000)
+layer1.bin 6099 bytes (origin $8000, limit $A000)
 
 python3 selfhost/k0/run-stage2b-layer1-overlay.py
 layer1 overlay probe 504 bytes, $0900 = 42 (want 42)
 PASS: when/unless/cond/case + multi-form body + nesting through $8000
 
-K0M4_LOADER.XEX 18,632 bytes
+K0M4_LOADER.XEX 18,640 bytes
 self-host cmp: IDENTICAL
 sha256 d4e7c3c91122c2cd3529561fb359bbd4b87a40093e63b25cab5527c9f37a008a
 m4-tests: 34/34 passed
@@ -524,7 +524,7 @@ DOS 2.5 compile: same TETRIS.XEX byte-identical
 ```
 
 Stage 0 remains minimal by design: it builds the 18,044-byte base K0,
-which then builds the 18,632-byte loader K0.  Stage 0 is not expected
+which then builds the 18,640-byte loader K0.  Stage 0 is not expected
 to build the overlay image or Tetris.
 
 ## Host compiler: macro bodies and local word assignments
@@ -593,7 +593,7 @@ python3 selfhost/k0/run-stage2b-layer2-overlay.py
 layer2 overlay probe 223 bytes, $0900..$0903 = [5, 5, 10, 7] (want [5, 5, 10, 7])
 PASS: let* + letrec + named let + internal define through $8000
 
-K0M4_LOADER.XEX 18,632 bytes; self-host cmp IDENTICAL
+K0M4_LOADER.XEX 18,640 bytes; self-host cmp IDENTICAL
 TETRIS.XEX 23,993 bytes; cmp with host build IDENTICAL
 K0 tests 34/34; game probes 27/27
 ```
@@ -601,4 +601,31 @@ K0 tests 34/34; game probes 27/27
 Limitations of this first layer-2 lowering: bindings are globals, not
 lexical locals (closures are layer 3), and named `let` supports the
 tail-recursive `if`/base shape with updates applied in reverse binding
-order.  The combined layer-1/2 overlay is 5,348 bytes, under 8 KB.
+order.  The combined layer-1/2 overlay is 6,099 bytes, under 8 KB.
+
+## Layer 3a: first-class named procedures / funcall
+
+The overlay now handles `funcall` on named procedures with zero
+arguments.  It uses each procedure's symbol id as its function value:
+
+- `(funcall proc)` where `proc` is a procedure symbol becomes `(proc)`.
+- `(funcall v)` where `v` is a variable expands to a static dispatch
+  chain over all known procedures, comparing `v` with each symbol id.
+
+Evidence:
+
+```text
+python3 selfhost/k0/run-stage3-funcall-overlay.py
+layer3a funcall probe 153 bytes, $0900..$0901 = [7, 9] (want [7, 9])
+PASS: dynamic named-procedure funcall through the overlay
+
+K0M4_LOADER.XEX 18,640 bytes; self-host cmp IDENTICAL
+sha256 beb735ad7d75f6ffa0e055712a4fb3c526328c3180d2b3984e820e160ffc7e99
+K0 tests 34/34; TETRIS.XEX 23,993 bytes cmp IDENTICAL
+layer1 probe 42; layer2 probe [5,5,10,7]
+```
+
+This is deliberately a first slice: no `lambda`, no captures, no
+arguments, and no dynamic closure allocation yet.  The combined
+layer-1/2/3a overlay is 6,099 bytes.  Lambda lifting and the closure
+table/runtime are the next step.

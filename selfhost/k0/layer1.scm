@@ -42,6 +42,8 @@
 (define basestart 0)
 (define body 0)
 (define ifclose 0)
+(define fnstart 0)
+(define fnend 0)
 (define ifcount 0)
 (define elseflag 0)
 (define on 0)
@@ -225,6 +227,27 @@
                   (if (= d 0) (begin (set! from j) (set! go 0)))))
             (set! j (- j 1)))))
     from))
+
+(define (sym-funcall p)
+  (if (= (abyte 28672 p) 4)
+      (begin
+        (set! sid (abyte 29184 p))
+        (if (= (abyte 40960 sid) 102)
+            (if (= (abyte 41184 sid) 117)
+                (if (= (abyte 41408 sid) 110)
+                    (if (= (abyte 41632 sid) 99)
+                        (if (= (abyte 41856 sid) 97)
+                            (if (= (abyte 42080 sid) 108)
+                                (if (= (abyte 42304 sid) 108)
+                                    (if (= (abyte 42528 sid) 0) 1 0)
+                                    0)
+                                0)
+                            0)
+                        0)
+                    0)
+                0)
+            0))
+      0))
 
 (define (o-emit t l h)
   (begin
@@ -492,6 +515,49 @@
           (replace-range p (+ close 1))
           0))))
 
+;; (funcall f) where f is a procedure symbol => (f)
+;; (funcall v) where v holds a procedure id => dispatch over all defuns.
+;; Arguments are not handled in this first slice.
+(define (expand-funcall p)
+  (begin
+    (set! close (find-close p))
+    (set! fnstart (+ p 2))
+    (set! fnend (+ fnstart 1))
+    (if (= (abyte 28672 fnstart) 1)
+        (set! fnend (+ (find-close fnstart) 1)))
+    (if (< fnend close)
+        0
+        (begin
+          (set! on 0)
+          (if (and (= (abyte 28672 fnstart) 4)
+                   (> (abyte 42752 (abyte 29184 fnstart)) 0))
+              (begin
+                (o-emit 1 0 0)
+                (o-emit 4 (abyte 29184 fnstart) 0)
+                (o-emit 2 0 0))
+              (if (= (abyte 28672 fnstart) 4)
+                  (begin
+                    (set! j 0)
+                    (set! an 0)
+                    (while (< j (abyte 46083 0))
+                      (if (> (abyte 42752 j) 0)
+                          (begin
+                            (o-emit 1 0 0) (o-emit 5 20 0)
+                            (o-emit 1 0 0) (o-emit 5 10 0)
+                            (o-emit 4 (abyte 29184 fnstart) 0)
+                            (o-emit 3 j 0)
+                            (o-emit 2 0 0)
+                            (o-emit 1 0 0) (o-emit 4 j 0) (o-emit 2 0 0)
+                            (set! an (+ an 1))))
+                      (set! j (+ j 1)))
+                    (o-emit 3 0 0)
+                    (set! j 0)
+                    (while (< j an)
+                      (o-emit 2 0 0)
+                      (set! j (+ j 1))))))
+          (replace-range p (+ close 1))
+          0))))
+
 (define (expand-all)
   (begin
     (set! nt (abyte 46081 0))
@@ -517,7 +583,9 @@
                                               (begin (expand-letstar i 1) (set! i (+ i 1)))
                                               (if (sym-let (+ i 1))
                                                   (begin (expand-named-let i) (set! i (+ i 1)))
-                                                  (set! i (+ i 1)))))))))))
+                                                  (if (sym-funcall (+ i 1))
+                                                      (begin (expand-funcall i) (set! i (+ i 1)))
+                                                      (set! i (+ i 1))))))))))))
                 (set! i (+ i 1))))
           (set! i (+ i 1))))
     (aset! 46081 0 nt)

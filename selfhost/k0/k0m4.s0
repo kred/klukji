@@ -232,7 +232,7 @@ eb 0) (emit) (set! eb 4) (emit) (set! eb 157) (emit) (set! eb 0) (emit) (set! eb
 
 (defun opentmp () (begin (poke 866 3) (poke 868 224) (poke 869 176) (poke 872 0) (poke 873 0) (poke 874 8) (poke 875 0) (ldx 32) (jsr 58454) 0))
 (defun runpass () (begin (set! eof 0) (while (= eof 0) (readln) (if (and (= eof 0) (> ln 0)) (begin (if (= dpt 0) (set! nt 0)) (tokenize) (if (and (= dpt 0) (> nt 0)) (begin (aset! 46081 0 nt) (aset!
-46082 0 tp) (jsr 32768) (set! nt (abyte 46081 0)) (set! tp (abyte 46082 0)) (compf)))))) 0))
+46082 0 tp) (aset! 46083 0 sn) (jsr 32768) (set! nt (abyte 46081 0)) (set! tp (abyte 46082 0)) (compf)))))) 0))
 (define ecv 0)
 (define dpt 0)
 (define ch 0)
