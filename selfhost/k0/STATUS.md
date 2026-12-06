@@ -851,3 +851,17 @@ PASS: w* + wshl + wshr through K0 word lowering
 ```
 
 0x1234 * 2 = 0x2468, shift left = 0x48D0, shift right = 0x2468.
+
+## Layer 4f: word division/modulo
+
+`lower-words.py` now supports `w/` and `wmod` via a 16-bit
+repeated-subtraction loop using only K0-supported operations.
+
+```text
+python3 selfhost/k0/run-stage4f-word-div.py
+layer4f word-div probe 999 bytes
+$0900..$0903 = [18, 0, 52, 0]
+PASS: w/ and wmod through K0 word lowering
+```
+
+0x1234 / 0x0100 = 0x0012, remainder 0x0034.

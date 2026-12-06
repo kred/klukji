@@ -115,6 +115,37 @@ class WordLower:
                   ['set!', ml, ['-', ml, 1]]]],
             ]
             return lo, hi, st
+        if head(x) in ('w/', 'wmod'):
+            al, ah, sa = self.word_expr(x[1], env)
+            bl, bh, sb = self.word_expr(x[2], env)
+            t = self.tmp
+            self.tmp += 1
+            ql, qh = f't{t}-l', f't{t}-h'
+            rl, rh = f'r{t}-l', f'r{t}-h'
+            ge, go = f'g{t}', f'o{t}'
+            st = sa + sb + [
+                ['set!', ql, 0], ['set!', qh, 0],
+                ['set!', rl, al], ['set!', rh, ah],
+                ['set!', go, 1],
+                ['while', ['=', go, 1],
+                 ['set!', go, 0],
+                 ['set!', ge, 1],
+                 ['if', ['<', rh, bh], ['set!', ge, 0]],
+                 ['if', ['=', rh, bh],
+                  ['if', ['<', rl, bl], ['set!', ge, 0]]],
+                 ['if', ['=', ge, 1],
+                  ['begin',
+                   ['set!', ge, 0],
+                   ['if', ['<', rl, bl], ['set!', ge, 1]],
+                   ['set!', rl, ['-', rl, bl]],
+                   ['set!', rh, ['-', rh, bh]],
+                   ['if', ['=', ge, 1], ['set!', rh, ['-', rh, 1]]],
+                   ['set!', ql, ['1+', ql]],
+                   ['if', ['=', ql, 0], ['set!', qh, ['1+', qh]]],
+                   ['set!', go, 1]]]]]
+            if head(x) == 'w/':
+                return ql, qh, st
+            return rl, rh, st
         if head(x) in ('w<', 'w>', 'w='):
             al, ah, sa = self.word_expr(x[1], env)
             bl, bh, sb = self.word_expr(x[2], env)

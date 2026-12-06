@@ -346,3 +346,16 @@ PASS: w* + wshl + wshr through K0 word lowering
 ```
 
 `w*` is a repeated-addition loop; shifts use byte add/divide loops.
+
+
+## Layer 4f status: word division/modulo
+
+```text
+python3 selfhost/k0/run-stage4f-word-div.py
+layer4f word-div probe 999 bytes
+$0900..$0903 = [18, 0, 52, 0]
+PASS: w/ and wmod through K0 word lowering
+```
+
+Core word arithmetic (`+ - * / mod`), shifts, compares, calls, and
+word locals are now covered.
