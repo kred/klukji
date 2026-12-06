@@ -1325,46 +1325,49 @@ Probe: body sums `0+1+2+3`, termination adds 100, result 106.
 Layer 7 status: `define-macro` host expansion (with map) is covered by
 `run-stage6c-map-macro.py`; self-hosted macro expansion is still open.
 
-## Layer 7: self-hosted macro template expansion
+## Layer 7: self-hosted macro templates
 
-The bank-2 lifter now consumes a raw `define-macro` form before K0 sees
-it.  K0 truncates the name to eight characters (`define-m`), which the
-lifter matches.  It stores one active macro in bank-0 compile memory:
+The bank-2 lifter consumes raw `define-macro` forms before K0 sees
+them.  K0 truncates the name to eight characters (`define-m`), which the
+lifter matches.  Up to eight macros are stored in bank-0 compile memory:
 
-- name sid, parameter sids, template length at `$0F00-$0F0B`;
-- template token type/lo/hi at `$1000/$1100/$1200`;
-- argument ranges at `$0F20/$0F28`.
+- count/template pointer at `$0F00/$0F01`;
+- names at `$0F10`, parameter counts at `$0F18`;
+- parameter sids at `$0F20` (8 per macro);
+- template start/length at `$0F60/$0F68`;
+- template token type/lo/hi at `$1000/$1100/$1200` (256 tokens total).
 
 A later form containing `(<macro> args...)` is expanded by copying the
-template and replacing parameter tokens with the corresponding argument
-token ranges.  Expansion is repeated up to eight rounds.  The
-`define-macro` form itself is replaced by a literal `0`, so K0 compiles
-a no-op.
+template and replacing parameter tokens, or spaced `, <param>` markers,
+with the corresponding argument token ranges.  A leading spaced
+backtick marker is skipped.  Expansion repeats up to eight rounds.
 
 ```text
 python3 selfhost/k0/run-selfmacro.py
-self-hosted macro probe 90 bytes, $0900 = 42 (want 42)
+self-hosted macro probe 103 bytes, $0900 = 42 (want 42)
 PASS: bank-2 define-macro template expansion
 ```
 
 Probe source is fed directly to K0, without `lower-map.py`:
 
 ```scheme
-(define-macro add (a b) (+ a b))
-(poke 2304 (add 20 (add 10 12)))
+(define-macro inc (x) ` (+ , x 1))
+(define-macro dbl (x) ` (+ , x , x))
+(poke 2304 (dbl (inc 20)))
 (while (= 1 1) 0)
 ```
 
-The nested call exercises two parameters and a second expansion
-round.
+The call becomes `(+ (inc 20) (inc 20))`, then
+`(+ (+ 20 1) (+ 20 1))` = 42.  It covers two macros, unquote
+substitution, and nested expansion rounds.
 
-Limits: one active macro at a time; the template is a plain form with
-parameter substitution (no quasiquote/unquote or `,@`); no hygiene; the
-8-character K0 name truncation means the keyword is matched as
-`define-m`.  The host `lower-map.py` quasiquote macro path remains the
-full-syntax path.
+Limits: at most eight macros and 256 template tokens; the quasiquote
+and unquote markers must be space-separated because K0's tokenizer does
+not split backtick/comma; `,@` is not supported; unquote only accepts a
+parameter symbol (not an arbitrary expression); no hygiene.  The host
+`lower-map.py` quasiquote macro path remains for standard syntax.
 
-Lifter image: 7,125 bytes (`$4000-$5BD4`), still below the bank-2 queue
+Lifter image: 7,714 bytes (`$4000-$5E21`), still below the bank-2 queue
 at `$6000`.
 
 Regression:
@@ -1378,8 +1381,5 @@ run-stage3i: 8
 m4-tests: 34/34
 K0M4_LOADER self-compile: cmp IDENTICAL
 TETRIS.XEX 23,993 bytes, cmp IDENTICAL
-
-DOS 2.5 final POKEY frame [42, 0, 2, 0, 0, 0, 0, 0, 40]
-DOS-built OUT.XEX sha256 e7f0c933...
-PASS: DOS-built TETRIS.XEX is byte-identical to the host build
+DOS 2.5 POKEY frame 42; DOS-built OUT.XEX byte-identical
 ```

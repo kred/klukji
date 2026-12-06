@@ -500,11 +500,14 @@ self-hosted macro expansion is open.
 
 ```text
 python3 selfhost/k0/run-selfmacro.py
-self-hosted macro probe 90 bytes, $0900 = 42 (want 42)
+self-hosted macro probe 103 bytes, $0900 = 42 (want 42)
 PASS: bank-2 define-macro template expansion
 ```
 
-The bank-2 lifter stores one `define-macro` template and substitutes
-parameter tokens in later calls.  Raw source is fed to K0 without
-`lower-map.py`.  One active macro; plain template substitution; no
-quasiquote/`,@`; host lowerer remains for the full syntax.
+The bank-2 lifter stores up to eight macros and expands calls by
+substituting argument token ranges for parameters and spaced `, param`
+markers; a leading spaced backtick is skipped.  The probe uses two
+macros and a nested call: `(dbl (inc 20))` -> 42; the lifter is
+7,714 bytes (`$4000-$5E21`).  Limits: spaced
+markers required, no `,@`, unquote only a parameter symbol, 8
+macros/256 template tokens, no hygiene.

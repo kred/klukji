@@ -319,13 +319,12 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   Layer 7 host-expanded macros are covered by layer 6c; self-hosted
   macro expansion remains open.
 
-- Layer 7 self-hosted templates: `lifter.scm` consumes a raw
-  `define-macro` form (K0 truncates the name to `define-m`), stores one
-  active template in bank-0 `$0F00-$12FF`, and expands later
-  `(<macro> args...)` calls by substituting argument token ranges.
-  `run-selfmacro.py`: `(define-macro add (a b) (+ a b))` then
-  `(add 20 (add 10 12))` -> 42, 90-byte target, raw source without host
-  macro lowering; the nested call covers two parameters and a second
-  expansion round.  DOS 2.5 produces a byte-identical TETRIS.XEX.  Limits: one active macro, plain template substitution (no
-  quasiquote/unquote/`,@`), no hygiene.  The host `lower-map.py`
-  quasiquote path remains for full syntax.
+- Layer 7 self-hosted templates: `lifter.scm` consumes raw
+  `define-macro` forms and stores up to eight macros in bank-0
+  `$0F00-$12FF` (256 template tokens).  Later calls substitute argument
+  token ranges for parameters and spaced `, param` unquotes; a leading
+  spaced backtick is skipped.  `run-selfmacro.py`: two macros
+  `inc`/`dbl`, `(dbl (inc 20))` -> 42, 103-byte target, raw source
+  without host macro lowering.  Limits: spaced backtick/comma only,
+  no `,@`, unquote only a parameter symbol, 8 macros/256 tokens, no
+  hygiene.  Host `lower-map.py` remains for standard syntax.
