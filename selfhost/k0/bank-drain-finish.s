@@ -7,11 +7,11 @@
 go2:
     ldx #0
 restloop:
-    lda $5A00,x
+    lda $0C00,x
     sta $7000,x
-    lda $5B00,x
+    lda $0D00,x
     sta $7200,x
-    lda $5C00,x
+    lda $0E00,x
     sta $7400,x
     inx
     txa

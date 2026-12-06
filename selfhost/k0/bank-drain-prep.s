@@ -14,11 +14,11 @@ go1:
     ldx #0
 saveloop:
     lda $7000,x
-    sta $5A00,x
+    sta $0C00,x
     lda $7200,x
-    sta $5B00,x
+    sta $0D00,x
     lda $7400,x
-    sta $5C00,x
+    sta $0E00,x
     inx
     txa
     cmp $B409

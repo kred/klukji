@@ -267,3 +267,20 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   over the 18,044-byte bootstrap K0SELF.  The default Tetris build now
   reproduces `TETRIS.XEX` 23,993 bytes / sha256 `e7f0c933...`
   byte-identically; the bootstrap compiler produces 23,683 bytes.
+
+- Layer 3 bank-2 lambda lifter: `lifter.scm` (compiled at `$4000`,
+  3,804 bytes) scans the mirrored form right-to-left, collects lambda
+  and enclosing-defun parameters, computes captures, queues hidden
+  defuns through the pending-form queue, and rewrites lambdas to
+  `(closure id proc arity captures...)`.  `bank-lift-prep.s`/
+  `bank-lift-finish.s` at bank-2 `$7F00/$7F90` are relocated to
+  `$BB00/$BF00`; the prep copies each bank-2 queue entry to
+  `$BC00/$BD00/$BE00` for K0.  Probe `run-bank-lift.py`: nested
+  `(defun make (n) (begin (lambda (m) (lambda (x) (+ (+ n m) x)))))`
+  returns 12 through two captured closures (973-byte target).  The
+  save area is now `$0C00-$0EFF`; `$5A00-$5CFF` overlapped K0 code.
+  Limits: reserved slots 217/218+ (six hidden lambdas for a 217-symbol
+  program), no `let`/`let*` analysis, and the `callN`/dispatcher
+  runtime is still supplied by `lift-closures.py` rather than injected.
+  K0 also requires closures as body statements (an inline `begin` is
+  not a valid call argument) and two-argument `+`.

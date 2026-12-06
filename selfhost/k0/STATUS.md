@@ -1102,3 +1102,76 @@ That probe run used the bootstrap K0SELF before the default changed;
 the compiler, overlay, and game sources are unchanged, and the loader
 K0 build is byte-identical to the verified Tetris image.  The DOS 2.5
 byte-identical run remains valid for the same reason.
+
+## Layer 3 bank-2 lambda lifter
+
+`lifter.scm` is a token-level lambda lifter compiled by `build-game`
+into bank 2 at `$4000` (3,804 bytes, `$4000-$4EDB`).  It is loaded as
+`D1:LAYER2.BIN`; `bank-lift-prep.s`/`bank-lift-finish.s` live at
+`$7F00/$7F90` in bank-2 memory and the module relocates them to
+`$BB00/$BF00` on its first call.
+
+The lifter runs during the `$BA00` token mirror.  It scans the current
+form right-to-left, finds `lambda`, collects its parameters, builds the
+lexical environment from enclosing `lambda` and `defun` parameter
+lists, computes captures, queues hidden defuns in bank 2, and rewrites
+each lambda to:
+
+```text
+(closure <id> <hidden> <arity> <captures...>)
+```
+
+The K0 pending-form queue was extended to drain all queued forms: the
+`$BB00` prep calls the bank-2 module in copy mode, the module copies
+the next hidden defun into `$BC00/$BD00/$BE00`, and `runpass` compiles
+it through the `$8000` overlay and `compf` before restoring the current
+form with `$BF00`.  Queue entries use bank-2 `$6400-$6FFF`.
+
+Reserved symbol-table slots are 217 (`closure`) and 218 upward
+(hidden defuns).  This fits programs that use at most 217 symbols
+(Tetris uses 217), giving six hidden lambdas; broader use needs more
+free slots.
+
+The bank-0 save area is now `$0C00-$0EFF`.  The earlier `$5A00-$5CFF`
+area overlapped K0's own code; the simple queue probe survived, but
+compiling a closure form called the overwritten code and crashed.
+
+Probe: `run-bank-lift.py` compiles `(defun make (n) (begin (lambda (m)
+(lambda (x) (+ (+ n m) x)))))`, assigns `(make 5)` to `f`, calls the
+outer closure with 3, and calls the returned inner closure with 4.
+
+```text
+python3 selfhost/k0/run-bank-lift.py
+lifter program 3804 bytes ($4000-$4EDB)
+bank-lifter.bin 16337 bytes; prep $7F00/137, finish $7F90/57
+bank-2 lambda lift: OUT.XEX 973 bytes, $0900 = 12 (want 12)
+PASS: bank-2 lifter emits nested hidden defuns and captured closures
+```
+
+The two queued forms are `(defun 218 (x n m) (begin (+ (+ n m) x)))`
+and `(defun 219 (m n) (begin (closure 0 218 1 n m)))`; the current form
+becomes `(defun make (n) (begin (closure 1 219 1 n)))`.
+
+K0 limitations found while wiring the probe:
+
+- an inline `(begin ...)` cannot be a call argument (the closure
+  expansion is a `begin`); closures must be created as body statements
+  or returned through a procedure, as in the probe;
+- `(+ a b c)` miscompiles in K0, so the probe uses `(+ (+ n m) x)`.
+
+The lifter does not yet analyse `let`/`let*` bindings and does not
+inject the `call1..call4`/dispatcher runtime automatically; the probe
+supplies them from `lift-closures.py`'s `DISPATCHER`.  The external
+`lift-closures.py` remains for the host pipeline.
+
+Regressions after the lifter:
+
+```text
+m4-tests: 34/34 passed
+K0M4_LOADER.XEX self-compile: 18,640 bytes, cmp IDENTICAL,
+sha256 beb735ad7d75f6ffa0e055712a4fb3c526328c3180d2b3984e820e160ffc7e99
+TETRIS.XEX 23,993 bytes, cmp IDENTICAL,
+sha256 e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
+run-bank-queue.py: queued $0900=9, current $0901=7
+run-stage3i-lambda-syntax.py: $0900=8 (external lifter still works)
+```

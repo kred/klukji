@@ -451,3 +451,20 @@ service, arms `$B406` for the probe form, and K0 compiles the queued
 tokens before the current form.  This is the hidden-definition channel
 the in-bank lambda lifter will use.  New lifter symbol/token generation
 remains.
+
+
+## Layer 3 bank-2 lambda lifter
+
+```text
+python3 selfhost/k0/run-bank-lift.py
+bank-2 lambda lift: OUT.XEX 973 bytes, $0900 = 12 (want 12)
+PASS: bank-2 lifter emits nested hidden defuns and captured closures
+```
+
+`lifter.scm` is compiled at `$4000` and loaded in bank 2.  It rewrites
+lambdas to `(closure ...)`, queues hidden defuns, and captures
+enclosing `lambda` and `defun` parameters.  The `$BB00` prep service
+copies each bank-2 queue entry to `$BC00-$BE00`; K0 compiles it before
+the current form.  Limits: six hidden lambdas for a 217-symbol program,
+no `let`/`let*` analysis, and the callN/dispatcher runtime is not yet
+injected automatically.

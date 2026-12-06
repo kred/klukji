@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Compile the bank-2 token lifter and build its loadable bank image.
+
+The compiled Scheme program is linked at $4000.  The $BB00 prep and
+$BF00 finish services are appended at $7F00/$7F90 in bank-2 memory;
+the module relocates them to bank 0 on its first call.
+"""
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))
+ATARI = os.path.join(ROOT, "atari")
+K0 = os.path.join(ROOT, "selfhost", "k0")
+sys.path.insert(0, os.path.join(ATARI, "tests"))
+from emu6502 import load_xex  # noqa: E402
+
+XEX = os.path.join(K0, "lifter.xex")
+BIN = os.path.join(K0, "bank-lifter.bin")
+ORG = 0x4000
+PREP_ADDR = 0x7F00
+FINISH_ADDR = 0x7F90
+PREP_SRC = os.path.join(K0, "bank-lift-prep.bin")
+FINISH_SRC = os.path.join(K0, "bank-lift-finish.bin")
+FINISH_LEN = 65
+
+
+def main():
+    subprocess.run(["make", "-C", ATARI, "build-game"], check=True)
+    subprocess.run([
+        os.path.join(ATARI, "build-game"), "-l", "32768", "-o", str(ORG),
+        os.path.join(K0, "empty.scm"), os.path.join(K0, "lifter.scm"), XEX,
+    ], check=True, cwd=ATARI)
+    mem, segs, run, raw = load_xex(XEX)
+    seg = [d for a, b, d in segs if a == ORG]
+    if not seg:
+        print("FAIL: lifter.xex has no $4000 segment")
+        return 1
+    prog = seg[0]
+    if len(prog) > PREP_ADDR - ORG:
+        print(f"FAIL: lifter code {len(prog)} bytes overlaps $7F00")
+        return 1
+    prep = open(PREP_SRC, "rb").read()
+    finish = open(FINISH_SRC, "rb").read()
+    if len(finish) > FINISH_LEN:
+        print(f"FAIL: finish service {len(finish)} bytes > {FINISH_LEN}")
+        return 1
+    data = bytearray(prog)
+    data.extend(b"\x00" * (PREP_ADDR - ORG - len(data)))
+    data.extend(prep)
+    data.extend(b"\x00" * (FINISH_ADDR - ORG - len(data)))
+    data.extend(finish)
+    data.extend(b"\x00" * (FINISH_LEN - len(finish)))
+    with open(BIN, "wb") as f:
+        f.write(data)
+    print(f"lifter program {len(prog)} bytes (${ORG:04X}-${ORG+len(prog)-1:04X})")
+    print(f"bank-lifter.bin {len(data)} bytes; prep $7F00/{len(prep)}, "
+          f"finish $7F90/{len(finish)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
