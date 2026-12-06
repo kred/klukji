@@ -970,3 +970,19 @@ PASS: PORTB bank-2 call/restore trampoline
 This validates the banked call/restore mechanism.  The bank-2 module is
 preloaded by the emulator in this proof; a DOS loader and the actual
 lambda-lifting module remain.
+
+## Layer 3 bank-2 CIO loader
+
+A separate K0 image opens `D1:LAYER2.BIN`, installs a `$B900` loader
+that switches PORTB to bank 2, reads one byte at a time through IOCB2,
+writes sequential bytes to `$4000+`, restores bank 0, and then calls the
+module through `$B980`.
+
+```text
+python3 selfhost/k0/run-bank-loader.py
+bank-2 CIO loader: K0 marker 42, overlay marker $0900=42, target $0900=7
+PASS: D1:LAYER2.BIN loaded into bank 2 via CIO
+```
+
+The loaded module is still the 6-byte proof module; the lambda-lifting
+module and DOS ATR boot test remain.

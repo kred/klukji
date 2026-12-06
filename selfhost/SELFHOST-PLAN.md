@@ -235,3 +235,9 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   (`run-bank-overlay.py`: K0 marker 42, overlay marker 42, target 7).
   The bank-2 module is emulator-preloaded; the DOS loader and actual
   lambda-lifting module remain.
+
+- Layer 3 bank-2 CIO loader: a separate K0 image loads
+  `D1:LAYER2.BIN` through IOCB2 into bank 2, restores bank 0, and calls
+  the module (`run-bank-loader.py`: marker 42, target 7).  The loaded
+  module is still a proof marker; the lambda lifter and DOS ATR test
+  remain.
