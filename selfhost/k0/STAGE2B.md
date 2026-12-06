@@ -202,3 +202,18 @@ PASS: dynamic funcall with arguments through the overlay
 
 Arguments are re-evaluated in each candidate branch; evaluating once,
 anonymous lambdas, captures, and the closure table remain open.
+
+
+## Layer 3d status: closure ABI runtime validated
+
+A hand-written `$0B00` closure entry plus dispatcher is verified:
+
+```text
+python3 selfhost/k0/run-stage3d-closure-abi.py
+layer3d closure ABI probe 269 bytes
+entry $0B00 = [0, 27, 0, 1, 0], $0900 = 7
+PASS: $0B00 code/PB/arity + argument dispatch + return
+```
+
+The compiler still has to generate these entries, lift anonymous
+lambdas, and implement capture copy/writeback.

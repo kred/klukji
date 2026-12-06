@@ -162,9 +162,12 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   `run-stage3-funcall-overlay.py` checks `$0900..$0901 = [7,9]`;
   `run-stage3b-lambda-overlay.py` checks `$0900 = 7`;
   `run-stage3c-funcall-args-overlay.py` checks dynamic
-  `(funcall f 5)` -> `$0900 = 7`.  Anonymous lambdas, lexical
-  captures, evaluate-once arguments, and the `$0B00` closure table
-  remain.
+  `(funcall f 5)` -> `$0900 = 7`.
+- Layer 3d: the `$0B00` closure ABI runtime is validated by a
+  hand-written entry/dispatcher probe (`run-stage3d-closure-abi.py`):
+  code/PB/arity entry, one-argument dispatch, indirect call, return.
+  K0 still needs to emit these entries, lift anonymous lambdas, and
+  implement capture copy/writeback plus evaluate-once calls.
 - Final-stage showcase: `run-showcase-screen.py` builds
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the

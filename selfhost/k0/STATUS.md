@@ -665,3 +665,21 @@ until the matching procedure is found.  This is acceptable for the
 probe (constants) but full layer 3 must evaluate arguments once, add
 lexical captures, and use the `$0B00` closure table.  The combined
 overlay is 6,588 bytes.
+
+## Layer 3d: validated $0B00 closure ABI runtime
+
+A hand-written closure entry/runtime probe now proves the ABI K0 must
+emit: entry at `$0B00` holds code address, PB base, arity, and capture
+count; a dispatcher copies the argument into the callee's PB slot,
+loads the code address, and indirect-JMPs to it.
+
+```text
+python3 selfhost/k0/run-stage3d-closure-abi.py
+layer3d closure ABI probe 269 bytes
+entry $0B00 = [0, 27, 0, 1, 0], $0900 = 7 (want 7)
+PASS: $0B00 code/PB/arity + argument dispatch + return
+```
+
+This validates the runtime side.  K0 still needs to emit the entries,
+lift anonymous lambdas, copy/write back captures, and evaluate dynamic
+arguments once at each funcall site.
