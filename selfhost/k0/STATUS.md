@@ -523,7 +523,29 @@ cmp with host TETRIS.XEX: IDENTICAL
 DOS 2.5 compile: same TETRIS.XEX byte-identical
 ```
 
-Stage 0 still cannot build this loader K0 directly: the expanded
-`ovl`/`ovl3`/`runpass` exceed its 256-byte per-function code buffer
-(error 3), and the resident is at 224 symbols.  The working bootstrap
-chain is Stage 0 -> 18,044-byte base K0 -> 18,513-byte loader K0.
+Stage 0 remains minimal by design: it builds the 18,044-byte base K0,
+which then builds the 18,513-byte loader K0.  Stage 0 is not expected
+to build the overlay image or Tetris.
+
+## Host compiler: macro bodies and local word assignments
+
+The host compiler now preserves `define-macro` bodies from target
+rewrites (`expand-empty-quotes`, `expand-cases-early`,
+`lower-target-primitives`, `expand-let-stars`, `inline-local-defines`).
+Macro transformers are host code evaluated by `platform-eval`; lowering
+them turned `'()` into `0` and `let` into `let-word`, which broke the
+`song` and `display-list` macros.  Local `set-word!` bindings are no
+longer collected as inferred globals, so byte `set!` sites inside
+normal procedures are not rewritten.
+
+Evidence:
+
+```text
+cd atari && make test
+semantic: 52 passed, 0 failed
+
+cd atari && make test-emulator
+game: 30 passed, 0 failed
+hardware: 28 passed, 0 failed
+host TETRIS build: 20,129 bytes, zero page 73/75
+```

@@ -284,6 +284,7 @@
    ((not (list? form)) form)
    ((null? form) form)
    ((eq? (car form) 'quasiquote) form)
+   ((eq? (car form) 'define-macro) form)
    ((eq? (car form) 'quote)
     (if (and (pair? (cdr form)) (null? (cadr form)))
         0
@@ -295,6 +296,7 @@
    ((not (list? form)) form)
    ((null? form) form)
    ((quoted-syntax-form? form) form)
+   ((eq? (car form) 'define-macro) form)
    ((and (eq? (car form) 'let*) (pair? (cdr form)))
     (let ((bindings (cadr form))
           (body (map expand-let-stars (cddr form))))
@@ -737,6 +739,7 @@
           (if hit (cdr hit) form))))
    ((not (pair? form)) form)
    ((quoted-syntax-form? form) form)
+   ((eq? (car form) 'define-macro) form)
    ((and (eq? (car form) 'let) (pair? (cdr form)) (symbol? (cadr form)))
     (if (not (and (pair? (cddr form)) (well-formed-let-bindings? (caddr form))))
         form
@@ -835,6 +838,7 @@
    ((not (list? form)) form)
    ((null? form) form)
    ((quoted-syntax-form? form) form)
+   ((eq? (car form) 'define-macro) form)
    ((and (eq? (car form) 'let) (pair? (cdr form)) (symbol? (cadr form)))
     (if (not (and (pair? (cddr form)) (well-formed-let-bindings? (caddr form))))
         form
@@ -1022,12 +1026,11 @@
    ((eq? (car form) 'quasiquote) #t)
    ((memv (car form) '(define-macro portable-word)) #t)
    (else
-    (when (and (memv (car form) '(set! set-word!))
+    (when (and (eq? (car form) 'set!)
                (pair? (cdr form))
                (symbol? (cadr form)))
-      (if (or (eq? (car form) 'set-word!)
-              (and (pair? (cddr form))
-                   (word-initial-value? (caddr form))))
+      (if (and (pair? (cddr form))
+               (word-initial-value? (caddr form)))
           (set! inferred-word-globals
                 (cons (cadr form) inferred-word-globals))))
     (for-each collect-word-assignments form))))
@@ -1253,8 +1256,20 @@
                 (not (eq? f #t))
                 (not (and (pair? f) (memv (car f) '(import include))))))
          forms))
-  (set! forms (map expand-cases-early forms))
-  (set! forms (map lower-target-primitives forms))
+  ;; Macro transformers are host code evaluated by platform-eval; do not
+  ;; rewrite them with target-only lowerings (case/char?/platform-eval).
+  (set! forms
+        (map (lambda (f)
+               (if (and (pair? f) (eq? (car f) 'define-macro))
+                   f
+                   (expand-cases-early f)))
+             forms))
+  (set! forms
+        (map (lambda (f)
+               (if (and (pair? f) (eq? (car f) 'define-macro))
+                   f
+                   (lower-target-primitives f)))
+             forms))
   (set! forms (infer-word-globals forms))
   ;; `define-abs` is a placement request, not a new evaluation rule.  Rewrite
   ;; it to the normal definition form and remember the name so the allocators

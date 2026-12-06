@@ -119,12 +119,10 @@ cmp with host TETRIS.XEX: IDENTICAL
 DOS 2.5 compile: same TETRIS.XEX byte-identical
 ```
 
-The bootstrap chain is now Stage 0 -> 18,044-byte base K0 ->
-18,513-byte loader K0.  Stage 0 still cannot build the loader K0
-directly: the expanded `ovl`/`ovl3`/`runpass` exceed its 256-byte
-per-function code limit (error 3), and the resident is at 224 symbols.
-Expanding Stage 0's per-function code buffer and symbol table is the
-next capacity task; the overlay itself is not the blocker.
+Stage 0 stays deliberately minimal: it builds the 18,044-byte base
+K0, and that base K0 builds the 18,513-byte loader K0.  Expanding
+Stage 0 to compile the loader image directly is not a goal; Tetris is
+a Stage 2 regression target, not a Stage 0 target.
 
 
 ## Layer 2 status

@@ -127,9 +127,9 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 
 - Stage 0: `atari/basic/S0BAS.LST`, 224 symbols, 8/8 S0 cases
   (`python3 selfhost/k0/run-s0-tests.py`).  DOS 2.5 boot with a tiny
-  input is verified.  Stage 0 cannot yet build the loader K0 directly:
-  its per-function code buffer is 256 bytes (error 3) and the resident
-  is at 224 symbols.
+  input is verified.  Stage 0 is deliberately minimal: it builds the
+  base Stage 1 K0, which then builds the loader/overlay K0.  Stage 0 is
+  not required to build the overlay image or Tetris.
 - Base K0: `selfhost/k0/k0m4.s0`, 224 symbols, built by Stage 0 to an
   18,044-byte K0SELF (sha256 `d89720a5...`); 33/33 tests; stack-staged
   call arguments; 1 KB code buffer; tables at `$A000-$B3FF`, tokens
@@ -149,8 +149,12 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 - DOS 2.5: the full lowered Tetris source compiles under DOS 2.5 with
   the loader K0 and `LAYER1.BIN` to a byte-identical `D1:OUT.XEX`
   (`03fc575f...`); `run-dos25-tetris.sh` reproduces it.
+- Host Stage 2 path is green again: `make test` 52/52,
+  `make test-emulator` game 30/30 and hardware 28/28.  Macro bodies are
+  preserved from target lowering, and local `set-word!` bindings are no
+  longer inferred as globals.  Host TETRIS builds to 20,129 bytes with
+  73/75 zero-page bytes used.
 - Real 130XE hardware boot/photo remains unverified (no physical
   machine).
-- Next: expand Stage 0's per-function code buffer and symbol table so
-  the seed can build the loader K0 directly; then land layer 2 (and
-  later layers) as real overlays.
+- Next: land layer 2 (and later layers) as real overlays, then add
+  final-stage showcase programs beyond Tetris.
