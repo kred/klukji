@@ -1324,3 +1324,62 @@ Probe: body sums `0+1+2+3`, termination adds 100, result 106.
 
 Layer 7 status: `define-macro` host expansion (with map) is covered by
 `run-stage6c-map-macro.py`; self-hosted macro expansion is still open.
+
+## Layer 7: self-hosted macro template expansion
+
+The bank-2 lifter now consumes a raw `define-macro` form before K0 sees
+it.  K0 truncates the name to eight characters (`define-m`), which the
+lifter matches.  It stores one active macro in bank-0 compile memory:
+
+- name sid, parameter sids, template length at `$0F00-$0F0B`;
+- template token type/lo/hi at `$1000/$1100/$1200`;
+- argument ranges at `$0F20/$0F28`.
+
+A later form containing `(<macro> args...)` is expanded by copying the
+template and replacing parameter tokens with the corresponding argument
+token ranges.  Expansion is repeated up to eight rounds.  The
+`define-macro` form itself is replaced by a literal `0`, so K0 compiles
+a no-op.
+
+```text
+python3 selfhost/k0/run-selfmacro.py
+self-hosted macro probe 90 bytes, $0900 = 42 (want 42)
+PASS: bank-2 define-macro template expansion
+```
+
+Probe source is fed directly to K0, without `lower-map.py`:
+
+```scheme
+(define-macro add (a b) (+ a b))
+(poke 2304 (add 20 (add 10 12)))
+(while (= 1 1) 0)
+```
+
+The nested call exercises two parameters and a second expansion
+round.
+
+Limits: one active macro at a time; the template is a plain form with
+parameter substitution (no quasiquote/unquote or `,@`); no hygiene; the
+8-character K0 name truncation means the keyword is matched as
+`define-m`.  The host `lower-map.py` quasiquote macro path remains the
+full-syntax path.
+
+Lifter image: 7,125 bytes (`$4000-$5BD4`), still below the bank-2 queue
+at `$6000`.
+
+Regression:
+
+```text
+run-bank-lift.py: NESTED 12, LETSTAR 22, LET 15, NAMED 14
+run-bank-queue.py: queued $0900=9, current $0901=7
+run-stage6e: [7,1,4,5,6,7,8,9]
+run-stage8-do: 106
+run-stage3i: 8
+m4-tests: 34/34
+K0M4_LOADER self-compile: cmp IDENTICAL
+TETRIS.XEX 23,993 bytes, cmp IDENTICAL
+
+DOS 2.5 final POKEY frame [42, 0, 2, 0, 0, 0, 0, 0, 40]
+DOS-built OUT.XEX sha256 e7f0c933...
+PASS: DOS-built TETRIS.XEX is byte-identical to the host build
+```

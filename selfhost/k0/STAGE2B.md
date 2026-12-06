@@ -494,3 +494,17 @@ Layer-2 overlay probe remains `[5,5,10,7]`.
 `run-stage8-do.py` lowers `do` to K0 define/set!/while/if and returns
 106.  Layer 7 host-expanded macros remain covered by layer 6c;
 self-hosted macro expansion is open.
+
+
+## Layer 7 self-hosted templates
+
+```text
+python3 selfhost/k0/run-selfmacro.py
+self-hosted macro probe 90 bytes, $0900 = 42 (want 42)
+PASS: bank-2 define-macro template expansion
+```
+
+The bank-2 lifter stores one `define-macro` template and substitutes
+parameter tokens in later calls.  Raw source is fed to K0 without
+`lower-map.py`.  One active macro; plain template substitution; no
+quasiquote/`,@`; host lowerer remains for the full syntax.
