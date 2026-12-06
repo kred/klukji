@@ -411,3 +411,16 @@ PASS: quasiquote splicing + runtime unquote through K0
 
 Constant `,@(list ...)` splices flatten; runtime-length splicing,
 map/for-each, and macros remain.
+
+
+## Layer 6c status: macros and map
+
+```text
+python3 selfhost/k0/run-stage6c-map-macro.py
+layer6c map-macro probe 529 bytes
+$0900..$0903 = [3, 2, 3, 4]
+PASS: define-macro + map over data vector through K0
+```
+
+Quasiquote macros expand in the lowerer; map runs over data vectors
+with dlen/dref/dset.  for-each and runtime splicing remain.

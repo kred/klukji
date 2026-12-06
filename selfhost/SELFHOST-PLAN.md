@@ -205,8 +205,10 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   (`run-stage6-quasiquote.py`: `$0900..$0903 = [3,1,3,30]`).
 - Layer 6b: constant `,@(list ...)` splicing flattens into the data
   vector (`run-stage6b-quasiquote-splice.py`: `[4,1,4,5,30]`).
-  Runtime splicing, map/for-each, macros, K0-native lifting, and later
-  layers remain.
+- Layer 6c: `define-macro` quasiquote expansion and `map` over a data
+  vector lower through `lower-map.py`
+  (`run-stage6c-map-macro.py`: `[3,2,3,4]`).  Runtime splicing,
+  for-each, K0-native lifting, and later layers remain.
 - Final-stage showcase: `run-showcase-screen.py` builds
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the

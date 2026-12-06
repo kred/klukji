@@ -1,0 +1,8 @@
+(define-macro (inc x) `(+ ,x 1))
+(define vin #(1 2 3))
+(define vout (map (lambda (x) (inc x)) vin))
+(poke 2304 (dlen vout))
+(poke 2305 (dref vout 0))
+(poke 2306 (dref vout 1))
+(poke 2307 (dref vout 2))
+(while (= 1 1) 0)

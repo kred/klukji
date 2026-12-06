@@ -939,3 +939,18 @@ PASS: quasiquote splicing + runtime unquote through K0
 
 `(1 ,@(list 4 5) ,x)` becomes `[1,4,5,30]`.  Runtime-length splicing,
 map/for-each, and macros remain.
+
+## Layer 6c: macros and map
+
+`lower-map.py` expands `define-macro` quasiquote templates and lowers
+`map` over a data vector into a K0 loop using `dlen`/`dref`/`dset`.
+
+```text
+python3 selfhost/k0/run-stage6c-map-macro.py
+layer6c map-macro probe 529 bytes
+$0900..$0903 = [3, 2, 3, 4]
+PASS: define-macro + map over data vector through K0
+```
+
+Probe: `(map (lambda (x) (inc x)) #(1 2 3))` with `inc` macro -> `[2,3,4]`.
+Runtime-length splicing and for-each remain.
