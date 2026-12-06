@@ -1,8 +1,18 @@
 ;;; screen.s0 -- final-stage showcase built by K0SELF + the $8000 overlay.
 ;;; Draws a border on rows 0 and 4 and the word SCHEME on row 2.
-;;; Uses `when` so the layer-1 overlay performs the expansion.
+;;; Uses `when` so the layer-1 overlay performs the expansion, and
+;;; separate procedures so the defun-skip layout is exercised.
 (define i 0)
-(defun main () (begin
+(defun word () (begin
+(when (= 1 1)
+(aset! 32768 82 19)
+(aset! 32768 83 3)
+(aset! 32768 84 8)
+(aset! 32768 85 5)
+(aset! 32768 86 13)
+(aset! 32768 87 5))
+0))
+(defun border () (begin
 (set! i 0)
 (while (< i 40)
 (aset! 32768 i 3)
@@ -12,13 +22,7 @@
 (aset! 32768 39 1)
 (aset! 32768 160 1)
 (aset! 32768 199 1)
-(when (= 1 1)
-(aset! 32768 82 19)
-(aset! 32768 83 3)
-(aset! 32768 84 8)
-(aset! 32768 85 5)
-(aset! 32768 86 13)
-(aset! 32768 87 5))
 0))
+(defun main () (begin (word) (border) 0))
 (main)
 (while (= 1 1) 0)

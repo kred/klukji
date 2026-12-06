@@ -106,21 +106,21 @@ python3 selfhost/k0/build-layer1.py
 layer1.bin 3243 bytes (origin $8000, limit $A000)
 
 python3 selfhost/k0/run-stage2b-layer1-overlay.py
-layer1 overlay probe 499 bytes, $0900 = 42 (want 42)
+layer1 overlay probe 504 bytes, $0900 = 42 (want 42)
 PASS: when/unless/cond/case + multi-form body + nesting through $8000
 
-K0M4_LOADER.XEX 18,513 bytes
+K0M4_LOADER.XEX 18,632 bytes
 self-host cmp: IDENTICAL
 sha256 d4e7c3c91122c2cd3529561fb359bbd4b87a40093e63b25cab5527c9f37a008a
-m4-tests: 33/33 passed
-TETRIS.XEX 23,683 bytes, $2000-$7C76
-sha256 03fc575f2e18dc9fa3f32b0e8b6788b9d1dc7141d42169f7440e02d3e52dd3af
+m4-tests: 34/34 passed
+TETRIS.XEX 23,993 bytes, $2000-$7DAC
+sha256 e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
 cmp with host TETRIS.XEX: IDENTICAL
 DOS 2.5 compile: same TETRIS.XEX byte-identical
 ```
 
 Stage 0 stays deliberately minimal: it builds the 18,044-byte base
-K0, and that base K0 builds the 18,513-byte loader K0.  Expanding
+K0, and that base K0 builds the 18,632-byte loader K0.  Expanding
 Stage 0 to compile the loader image directly is not a goal; Tetris is
 a Stage 2 regression target, not a Stage 0 target.
 

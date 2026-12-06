@@ -272,7 +272,7 @@ Evidence (current images):
 
 ```text
 python3 selfhost/k0/run-m4-tests.py atari/tests/tmp/k4/K0M4_STAGE2.XEX
-m4-tests: 33/33 passed
+m4-tests: 34/34 passed
 
 K0M4_STAGE2.XEX (Stage 0 build): 18,719 bytes
 K0SELF.XEX (K0-built):       18,044 bytes (stack-staged calls)
@@ -285,7 +285,7 @@ Tetris lowering: 229 forms, 222 symbols, max 242 tokens.  Build:
 ```text
 ./selfhost/k0/build-tetris.sh
 OK: .../build/OUT.XEX 22587 bytes, steps 100000000
-TETRIS.XEX 23683 bytes, segment $2000-$7C76
+TETRIS.XEX 23993 bytes, segment $2000-$7DAC
 PASS: code fits below $8000
 ```
 
@@ -448,7 +448,7 @@ code buffer.  `lower-to-s0.py` now estimates emitted bytes (including
 5 bytes per staged argument) and splits only forms above an 800-byte
 budget, keeping the first chunk in the original symbol and adding one
 helper per additional chunk.  The regenerated Tetris uses 224 forms and
-217 symbols; TETRIS.XEX is 23,683 bytes and still fits below `$8000`.
+217 symbols; TETRIS.XEX is 23,993 bytes and still fits below `$8000`.
 
 Evidence:
 
@@ -457,10 +457,10 @@ python3 selfhost/k0/run-stage2b-layer2.py
 layer2 probe 479 bytes, $0900..$0903 = [5, 5, 10, 7]
 PASS: let* + letrec + named let + internal define
 
-33/33 K0 tests
+34/34 K0 tests
 K0SELF 18,044 bytes, cmp IDENTICAL
 sha256 d89720a5957b9b844ae2e618a7824da8af2aef7a04b4b6df7fb13b199419e264
-fresh TETRIS.XEX 23,683 bytes, segment $2000-$7C76
+fresh TETRIS.XEX 23,993 bytes, segment $2000-$7DAC
 full 27/27 game probes rerun with the stack-staged compiler (selfstage1):
 bounds [0,1,0,1,1,0], clear-two [30,2,0,0,0], gravity-curve
 [30,28,26,20,12,10,1,30], next-preview [0,6,1], lock-slide
@@ -476,8 +476,8 @@ under emulated DOS 2.5:
 
 ```text
 DOS 2.5 marker 42
-D1:OUT.XEX 23,683 bytes (load $2000-$7C76)
-sha256 03fc575f2e18dc9fa3f32b0e8b6788b9d1dc7141d42169f7440e02d3e52dd3af
+D1:OUT.XEX 23,993 bytes (load $2000-$7DAC)
+sha256 e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
 cmp with host TETRIS.XEX: IDENTICAL
 ```
 
@@ -510,21 +510,21 @@ python3 selfhost/k0/build-layer1.py
 layer1.bin 3243 bytes (origin $8000, limit $A000)
 
 python3 selfhost/k0/run-stage2b-layer1-overlay.py
-layer1 overlay probe 499 bytes, $0900 = 42 (want 42)
+layer1 overlay probe 504 bytes, $0900 = 42 (want 42)
 PASS: when/unless/cond/case + multi-form body + nesting through $8000
 
-K0M4_LOADER.XEX 18,513 bytes
+K0M4_LOADER.XEX 18,632 bytes
 self-host cmp: IDENTICAL
 sha256 d4e7c3c91122c2cd3529561fb359bbd4b87a40093e63b25cab5527c9f37a008a
-m4-tests: 33/33 passed
-TETRIS.XEX 23,683 bytes, segment $2000-$7C76
-sha256 03fc575f2e18dc9fa3f32b0e8b6788b9d1dc7141d42169f7440e02d3e52dd3af
+m4-tests: 34/34 passed
+TETRIS.XEX 23,993 bytes, segment $2000-$7DAC
+sha256 e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
 cmp with host TETRIS.XEX: IDENTICAL
 DOS 2.5 compile: same TETRIS.XEX byte-identical
 ```
 
 Stage 0 remains minimal by design: it builds the 18,044-byte base K0,
-which then builds the 18,513-byte loader K0.  Stage 0 is not expected
+which then builds the 18,632-byte loader K0.  Stage 0 is not expected
 to build the overlay image or Tetris.
 
 ## Host compiler: macro bodies and local word assignments
@@ -559,16 +559,17 @@ condition to draw a border and `SCHEME` on screen.
 
 ```text
 python3 selfhost/k0/run-showcase-screen.py
-showcase 242 bytes
+showcase 263 bytes
 row0 [1, 3, ..., 3, 1]
 row4 [1, 3, ..., 3, 1]
 row2 [19, 3, 8, 5, 13, 5]
 PASS: K0SELF + $8000 overlay drew border and SCHEME
 ```
 
-Known K0 limitation found by the showcase: a procedure containing a
-`while` followed by another called procedure can get a wrong symbol
-address, so the later procedure is skipped or entered at the wrong
-byte.  The showcase keeps the loop and the `when` in one `main`
-procedure.  This is a K0 codegen bug to fix next; it does not affect
-the verified Tetris build or the 27/27 probes.
+The showcase also exposed a defun-layout bug: a top-level `define`
+before later `defun`s started the body early, so control fell through
+procedure code.  K0 now emits a jump over each defun compiled after
+the body start and records the procedure entry after that jump
+(`cll+cp`).  Regression `m4-defskip.s0` checks a `define` before a
+`while`-bearing `a` followed by `b`; the suite is now 34/34.  Tetris
+grows to 23,993 bytes (`$2000-$7DAC`) but still fits and passes 27/27.

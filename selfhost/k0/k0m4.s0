@@ -135,7 +135,8 @@ mh))) (set! tp (+ tp 2)) (set! eb 173) (emit) (set! eb ml) (emit) (set! eb mh) (
 (defun kwf () (begin (if (= (abyte 29184 1) 1) (begin (stbody) (set! tp 2) (definef)) (begin (stbody) (stat))) 0))
 (defun callf2 () (begin (stbody) (stat) 0))
 (defun compf () (begin (set! fl 0) (set! lbl 0) (set! cp 0) (set! tp 0) (if (= (abyte 28672 0) 1) (if (= (abyte 28672 1) 5) (if (= (abyte 29184 1) 24)
-(begin (set! tp 2) (dfa1) (dfa2) (dfb1) (dfb2) (stat) (set! tp (1+ tp)) (set! eb 96) (emit)) (comp2)) (comp2)) (comp2)) (fin1) (fin2) 0))
+(begin (if (= bd 1) (begin (newlab) (set! bn nlab) (aset! 46085 0 nlab) (jmp))) (set! tp 2) (dfa1) (dfa2) (dfb1) (dfb2) (stat) (set! tp (1+ tp)) (set! eb 96) (emit) (if (= bd 1) (begin (set! pl (abyte
+46085 0)) (place)))) (comp2)) (comp2)) (comp2)) (fin1) (fin2) 0))
 (defun xhdr1 () (begin (aset! 44096 0 255) (aset! 44096 1 255) (aset! 44096 2 0) (aset! 44096 3 32) 0))
 (defun xhdr2 () (begin (aset! 44096 4 (- cll 1)) (set! k 0) (if (= cll 0) (set! k 1)) (aset! 44096 5 (+ 32 clh)) (if (= k 1) (aset! 44096 5 (+ 31 clh)))
 0))
@@ -211,9 +212,9 @@ npc (1+ npc)) (aset! 44800 npc (abyte 29184 tp)) (set! tp (1+ tp))) (set! tp (1+
 (aset! 43424 sid npc) 0))
 (defun dfa2b () (begin (if (= (abyte 42752 sid) 0) (ec 3)) (if (not (= (abyte 43424 sid) npc)) (ec 4)) 0))
 (defun dfa2 () (begin (if (= pass 1) (dfa2a) (dfa2b)) 0))
-(defun dfb1a () (begin (if (= pass 1) (begin (aset! 43648 sid ps) (aset! 43872 sid 179) (set! ps (+ ps npc)) (aset! 42976 sid cll) (aset! 43200 sid (+ clh
+(defun dfb1a () (begin (if (= pass 1) (begin (aset! 43648 sid ps) (aset! 43872 sid 179) (set! ps (+ ps npc)) (aset! 42976 sid (+ cll cp)) (aset! 43200 sid (+ clh
 32)))) 0))
-(defun dfb1b () (begin (if (= pass 2) (begin (set! ps (+ ps npc)) (if (not (= (abyte 42976 sid) cll)) (ec 5)) (if (not (= (abyte 43200 sid) (+ clh 32)))
+(defun dfb1b () (begin (if (= pass 2) (begin (set! ps (+ ps npc)) (if (not (= (abyte 42976 sid) (+ cll cp))) (ec 5)) (if (not (= (abyte 43200 sid) (+ clh 32)))
 (ec 12)))) 0))
 (defun dfb1 () (begin (dfb1a) (dfb1b) 0))
 (defun dfb2 () (begin (set! k 1) (while (< k (+ npc 1)) (aset! 44808 k (+ (abyte 43648 sid) (- k 1))) (set! k (1+ k))) (set! cid sid) 0))

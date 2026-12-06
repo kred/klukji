@@ -54,6 +54,7 @@ TESTS = [
     ("m4-elsebegin.s0", 2304, 9),
     ("m4-begincalls.s0", 2304, 9),
     ("m4-thenbegin.s0", 2304, 9),
+    ("m4-defskip.s0", 2304, 11),
 ]
 
 

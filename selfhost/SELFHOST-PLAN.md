@@ -131,24 +131,24 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   base Stage 1 K0, which then builds the loader/overlay K0.  Stage 0 is
   not required to build the overlay image or Tetris.
 - Base K0: `selfhost/k0/k0m4.s0`, 224 symbols, built by Stage 0 to an
-  18,044-byte K0SELF (sha256 `d89720a5...`); 33/33 tests; stack-staged
+  18,044-byte K0SELF (sha256 `d89720a5...`); 34/34 tests; stack-staged
   call arguments; 1 KB code buffer; tables at `$A000-$B3FF`, tokens
   `$7000-$75FF`, code buffer `$7600-$79FF`.
-- Loader K0: 18,513 bytes, built by the base K0SELF.  At startup it
+- Loader K0: 18,632 bytes, built by the base K0SELF.  At startup it
   loads `D1:LAYER1.BIN` into `$8000` and calls it before each form via
   the `$B500` trampoline and the `$B401` token-count interface.  It
-  self-hosts byte-identically (sha256 `d4e7c3c9...`, `cmp` IDENTICAL)
-  and passes 33/33.
+  self-hosts byte-identically (sha256 `2a1e118b...`, `cmp` IDENTICAL)
+  and passes 34/34.
 - Layer 1 overlay: `selfhost/k0/layer1.scm`, host-compiled at origin
   `$8000`, 3,243 bytes.  Expands `when`/`unless`/`cond`/`case` into
   `if`/`begin`/`and`/`or`/`=`; scratch tokens at `$B600-$B8FF`.
-  `run-stage2b-layer1-overlay.py`: probe 499 bytes, `$0900 = 42`.
-- Tetris: 229 forms, 222 symbols, max 242 tokens; `TETRIS.XEX` 23,683
-  bytes, segment `$2000-$7C76`, sha256 `03fc575f...`; 27/27 non-music
+  `run-stage2b-layer1-overlay.py`: probe 504 bytes, `$0900 = 42`.
+- Tetris: 229 forms, 222 symbols, max 242 tokens; `TETRIS.XEX` 23,993
+  bytes, segment `$2000-$7DAC`, sha256 `e7f0c933...`; 27/27 non-music
   game probes pass.  `build-tetris.sh` reproduces it.
 - DOS 2.5: the full lowered Tetris source compiles under DOS 2.5 with
   the loader K0 and `LAYER1.BIN` to a byte-identical `D1:OUT.XEX`
-  (`03fc575f...`); `run-dos25-tetris.sh` reproduces it.
+  (`e7f0c933...`); `run-dos25-tetris.sh` reproduces it.
 - Host Stage 2 path is green again: `make test` 52/52,
   `make test-emulator` game 30/30 and hardware 28/28.  Macro bodies are
   preserved from target lowering, and local `set-word!` bindings are no
@@ -158,10 +158,12 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the
   multi-token `when`/`unless` condition bug.
-- Known K0 limitation: a procedure with a `while` followed by another
-  called procedure can get a wrong symbol address; the showcase keeps
-  the loop and `when` in one `main`.  This needs a K0 codegen fix.
+- K0 defun layout is fixed: a `define` before later `defun`s no longer
+  lets control fall through procedure code.  Each post-body defun gets
+  a jump over its code, and `cll+cp` records the real entry; regression
+  `m4-defskip.s0` passes (34/34 K0 tests).  Tetris is 23,993 bytes,
+  `$2000-$7DAC`, with 27/27 probes and a byte-identical DOS build.
 - Real 130XE hardware boot/photo remains unverified (no physical
   machine).
-- Next: fix the K0 multi-procedure/while address bug, then land layer 2
-  (and later layers) as real overlays.
+- Next: land layer 2 (let*/letrec/named let/internal define) as real
+  K0 lowering/overlay, then later layers and more showcases.

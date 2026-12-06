@@ -1,0 +1,7 @@
+;;; A top-level define before defuns must not make the body fall into
+;;; procedure code.  a() contains a while loop and is followed by b().
+(define i 0)
+(defun a () (begin (set! i 0) (while (< i 3) (set! i (1+ i))) (poke 2308 9) 0))
+(defun b () (begin (poke 2309 2) 0))
+(defun main () (begin (a) (b) (poke 2304 (abyte 2308 0)) (poke 2304 (+ (abyte 2304 0) (abyte 2309 0))) 0))
+(main)
