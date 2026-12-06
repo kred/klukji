@@ -565,8 +565,7 @@
           (aset! 29696 (+ p 1) 0)
           (delete-token (+ p 2))
           (set! go 1))
-        (if (and (= (abyte 28672 fnstart) 4)
-                 (= fnend close))
+        (if (= (abyte 28672 fnstart) 4)
             (begin
               (set! j 0)
               (set! an 0)
@@ -578,7 +577,7 @@
                       (o-emit 4 (abyte 29184 fnstart) 0)
                       (o-emit 3 j 0)
                       (o-emit 2 0 0)
-                      (o-emit 1 0 0) (o-emit 4 j 0) (o-emit 2 0 0)
+                      (o-emit 1 0 0) (o-emit 4 j 0) (copy-range fnend close) (o-emit 2 0 0)
                       (set! an (+ an 1))))
                 (set! j (+ j 1)))
               (o-emit 3 0 0)
