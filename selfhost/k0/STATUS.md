@@ -908,3 +908,19 @@ of headroom.  A full token-level lambda lifter still needs more than
 that.  Moving lifting into the compiler therefore needs a second
 banked overlay (or retiring more layer-1/2 behavior), not just this
 trim.  The external `lift-closures.py` remains the working path.
+
+## Layer 6a: quasiquote with runtime unquote
+
+`lower-quasi.py` parses backquote/comma, allocates a data vector,
+stores constant fields at load, and fills unquoted fields at runtime
+with K0 expressions.
+
+```text
+python3 selfhost/k0/run-stage6-quasiquote.py
+layer6 quasiquote probe 315 bytes
+$0900..$0903 = [3, 1, 3, 30]
+PASS: quasiquote with runtime unquote through K0
+```
+
+`(1 ,(+ 1 2) ,x)` becomes `[1,3,x]`.  Splicing, map/for-each, and
+macros remain.

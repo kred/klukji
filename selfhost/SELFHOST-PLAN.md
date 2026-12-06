@@ -200,8 +200,10 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 - Layer 5b: strings, vectors, quoted lists, and quoted symbols lower
   to data ids/blobs through `lower-data.py`
   (`run-stage5b-data-literals.py`: `$0900..$0907 =
-  [3,66,3,30,3,7,3,102]`).  K0-native lifting, quasiquote/macros, and
-  layers 6-8 remain.
+  [3,66,3,30,3,7,3,102]`).
+- Layer 6a: quasiquote with runtime unquote lowers to a data vector
+  (`run-stage6-quasiquote.py`: `$0900..$0903 = [3,1,3,30]`).  Splicing,
+  map/for-each, macros, K0-native lifting, and later layers remain.
 - Final-stage showcase: `run-showcase-screen.py` builds
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the

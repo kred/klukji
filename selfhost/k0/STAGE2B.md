@@ -385,3 +385,16 @@ PASS: string/vector/quoted data ids through K0
 
 Strings, vectors, quoted lists, and symbols lower to data ids and
 blobs; the lowerer remains external.
+
+
+## Layer 6a status: quasiquote
+
+```text
+python3 selfhost/k0/run-stage6-quasiquote.py
+layer6 quasiquote probe 315 bytes
+$0900..$0903 = [3, 1, 3, 30]
+PASS: quasiquote with runtime unquote through K0
+```
+
+Backquote/comma lowers to a data vector with runtime fills.  Splicing,
+map/for-each, and macros remain.
