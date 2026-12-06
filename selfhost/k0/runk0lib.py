@@ -71,8 +71,10 @@ class CioFiles:
             cpu.mem[base + 8] = length & 0xFF
             cpu.mem[base + 9] = length >> 8
         elif cmd == 12:  # CLOSE
-            item = self.files.pop(x)
-            if item[0] == "out":
+            item = self.files.pop(x, None)
+            if item is None:
+                status = 1
+            elif item[0] == "out":
                 data = bytes(item[1])
                 name = item[2]
                 self.named[name] = data

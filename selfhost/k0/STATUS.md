@@ -403,3 +403,26 @@ The earlier failure was not just the table overlap: `set!` tokens were
 split because the address relocation lengthened some source lines past
 the 200-character reader limit.  The K0 source is now wrapped at 200
 columns.
+
+
+## Stage 2b layer 1 (cond/case/when/unless, begin, and/or)
+
+The current lowering front end covers all layer-1 surface forms:
+`cond`, `when`, `unless`, `case` (single/multi datum plus `else`),
+multi-form bodies wrapped in `begin`, and `and`/`or`.
+
+```text
+python3 selfhost/k0/run-stage2b-layer1.py
+layer1 probe 623 bytes, $0900..$0903 = [20, 7, 9, 1]
+PASS: cond/when/unless/case + multi-form begin + and/or
+```
+
+Regression: K0SELF still self-hosts byte-identically (18,031 bytes,
+sha256 `5b53e0b4...`); the Tetris lowering is unchanged (229 forms,
+222 symbols) and the core probes pass.
+
+The banked <=8 KB overlay packaging is still open.  A resident IOCB3
+loader prototype for a `$8000` module was attempted but exceeded
+Stage 0's 224-symbol/256-byte per-function limits and broke startup, so
+it was reverted.  The next step is the true overlay module/trampoline
+with a host-built expander.

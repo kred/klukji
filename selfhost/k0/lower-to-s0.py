@@ -20,7 +20,7 @@ import re
 import sys
 
 BUILTINS = set("""
-define define-word define-abs define-abs-word let let-word if cond else while
+define define-word define-abs define-abs-word let let-word if cond case else while
 begin when unless and or return return-word return-t set! set-word! poke peek
 aset! abyte mem-read mem-write screen! screen-page! call call-word jsr ldx ldy
 stx sty label goto lambda funcall quote quasiquote unquote unquote-splicing
@@ -105,6 +105,26 @@ def band_expr(x, mask):
     return out
 
 
+def lower_case(form, env):
+    key = lower(form[1], env)
+
+    def expand(clauses):
+        if not clauses:
+            return 0
+        c = clauses[0]
+        if not isinstance(c, list) or not c:
+            return 0
+        if c[0] == 'else':
+            return ['begin'] + [lower(x, env) for x in c[1:]]
+        datums = c[0] if isinstance(c[0], list) else [c[0]]
+        tests = [['=', key, lower(d, env)] for d in datums]
+        test = tests[0] if len(tests) == 1 else ['or'] + tests
+        body = ['begin'] + [lower(x, env) for x in c[1:]]
+        return ['if', test, body, expand(clauses[1:])]
+
+    return expand(form[2:])
+
+
 def lower(form, env):
     if isinstance(form, int):
         return form
@@ -138,6 +158,8 @@ def lower(form, env):
                 ['begin'] + [lower(x, env) for x in form[2:]]]
     if h == 'cond':
         return lower_cond(form[1:], env)
+    if h == 'case':
+        return lower_case(form, env)
     if h in ('let', 'let*'):
         return lower_let(form, env)
     if h == 'zero?':

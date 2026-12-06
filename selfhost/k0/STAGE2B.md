@@ -60,3 +60,29 @@ module boundary leaves it movable to a banked/8 KB overlay once the
 resident approaches the 32 KB budget.  A true banked overlay requires
 the resident/trampoline split and a loaded-module format; that work is
 tracked separately so it does not regress the proven compiler.
+
+## Status (landed)
+
+Layer 1's surface forms are now covered by the lowering front end:
+`cond`, `when`, `unless`, `case` (single/multi datum plus `else`),
+multi-form bodies wrapped in `begin`, and `and`/`or` left to K0's
+short-circuit expression code.
+
+Evidence:
+
+```text
+python3 selfhost/k0/run-stage2b-layer1.py
+layer1 probe 623 bytes, $0900..$0903 = [20, 7, 9, 1]
+PASS: cond/when/unless/case + multi-form begin + and/or
+```
+
+K0SELF self-host remains byte-identical (18,031 bytes, sha256
+`5b53e0b4...`), and the Tetris lowering is unchanged (229 forms, 222
+symbols); the core game probes pass.
+
+The banked <=8 KB overlay packaging is not yet landed.  A resident
+IOCB3 loader prototype for a `$8000` module was attempted; it exceeded
+Stage 0's 224-symbol/256-byte per-function limits and broke the
+compiler startup return path, so it was reverted.  The next step is the
+separate overlay module/trampoline (bank 2 or non-banked `$8000`) with
+a host-built token expander, loaded by K0.
