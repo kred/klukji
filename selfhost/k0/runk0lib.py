@@ -7,6 +7,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ATARI = os.path.join(ROOT, "atari")
 sys.path.insert(0, os.path.join(ATARI, "tests"))
+OVERLAY = os.path.join(ROOT, "selfhost", "k0", "layer1.bin")
 
 
 class CioFiles:
@@ -15,6 +16,7 @@ class CioFiles:
         self.workdir = workdir
         self.files = {}
         self.named = {}
+        self.overlay = open(OVERLAY, "rb").read() if os.path.exists(OVERLAY) else None
         self.total_read = 0
 
     def _name(self, cpu, addr):
@@ -50,6 +52,8 @@ class CioFiles:
             if mode == 4:
                 if name.endswith("IN.S0"):
                     self.files[x] = ("in", open(self.input_path, "rb"))
+                elif name.endswith("LAYER1.BIN") and self.overlay is not None:
+                    self.files[x] = ("in", io.BytesIO(self.overlay))
                 elif name in self.named:
                     self.files[x] = ("in", io.BytesIO(self.named[name]))
                 else:

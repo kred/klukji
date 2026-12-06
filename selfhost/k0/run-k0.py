@@ -14,6 +14,7 @@ ATARI = os.path.join(ROOT, "atari")
 WORK = os.path.join(ATARI, "tests", "tmp", "k0")
 TESTS = os.path.join(ROOT, "selfhost", "k0", "s0-tests")
 sys.path.insert(0, os.path.join(ATARI, "tests"))
+OVERLAY = os.path.join(ROOT, "selfhost", "k0", "layer1.bin")
 from emu6502 import CPU, load_xex  # noqa: E402
 
 
@@ -23,6 +24,7 @@ class CioFiles:
         self.workdir = workdir
         self.files = {}
         self.named = {}
+        self.overlay = open(OVERLAY, "rb").read() if os.path.exists(OVERLAY) else None
 
     def _name(self, cpu, addr):
         out = bytearray()
@@ -47,6 +49,8 @@ class CioFiles:
             if mode == 4:
                 if name.endswith("IN.S0"):
                     self.files[x] = ("in", open(self.input_path, "rb"))
+                elif name.endswith("LAYER1.BIN") and self.overlay is not None:
+                    self.files[x] = ("in", io.BytesIO(self.overlay))
                 elif name in self.named:
                     self.files[x] = ("in", io.BytesIO(self.named[name]))
                 else:

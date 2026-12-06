@@ -126,45 +126,31 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 ## Status on k0-boot (evidence)
 
 - Stage 0: `atari/basic/S0BAS.LST`, 224 symbols, 8/8 S0 cases
-  (`python3 selfhost/k0/run-s0-tests.py`). DOS 2.5 fit is not yet
-  boot-tested.
-- K0M4: `selfhost/k0/k0m4.s0`, 16,517 bytes, 222 symbols, built by
-  Stage 0.  Supports procedures/two-pass, if/else, while/begin,
-  multi-line forms, aset!/abyte/jsr/ldx.  26/26 tests
-  (`python3 selfhost/k0/run-m4-tests.py`).
-- Self-host: K0M4 compiles `k0m4.s0` to a 16,550-byte K0SELF; K0SELF
-  passes the same 26/26 suite.  K0SELF recompiling `k0m4.s0` is
-  byte-identical (`sha256 042d585f…`, `cmp` IDENTICAL).
-- Tetris: the host-expanded `selfhost/tetris-native.scm` has 154
-  top-level forms and 183 unique symbols, so K0's 224-symbol table is
-  sufficient.  `selfhost/k0/lower-to-s0.py` now does define-shorthand /
-  call / when / cond / let / comparison / literal-peek / label lowering
-  and splits no-return functions.  First pass: 181 forms, 230 generated
-  symbols, 9 forms still >150 tokens.
-- Remaining Tetris blockers, measured: return-aware splitting for
-  `u0073`/`u0013`, K0 primitives `define-abs` (51 uses), `mem-write`
-  (44), `return` (72), `return-t` (12), `band` (25; masks are
-  15/63/255 so modulo lowering works), and the single word-op function
-  `u0076` (`set-word!`/`w+`/`wshl`/`wbytes`/`wlow`/`whigh`).
-- Done: K0 primitives `mw/ret/rt`, 512-token arrays, and the full
-  mechanical lowering (including `u0076`, expression `if`s, band/arith
-  helpers).  Lowered Tetris is 225 forms/218 symbols/max 242 tokens;
-  K0SELF compiles it to an 11,943-byte TETRIS.XEX.
-- Done: K0 has a four-page 1 KB code buffer at `$7600-$79FF`, 16-bit
-  code/fixup/label positions, 64-entry tables, long conditional
-  branches plus short `brs` expression branches, and literal
-  `aset!`/`abyte` absolute addressing.  `misw`'s hidden BRK and the
-  lowerer's `while`-body truncation are fixed.  K0: 32/32 tests; Stage-0
-  image 18,671 bytes; self-host fixpoint 18,016 bytes (sha256
-  `d89720a5...`, `cmp` identical; 33/33 tests).
-- Tetris is built end-to-end: 229 forms, 222 symbols, max 242 tokens;
-  `TETRIS.XEX` 22,587 bytes, segment `$2000-$782E`, below the `$8000`
-  screen.  `build-tetris.sh` reproduces it.
-- K0-built native game probes pass: `bounds` POKEY
-  `[0,1,0,1,1,0]`, `clear-two` `[30,2,0,0,0]`, and all 27 non-music
-  probes; the title screen
-  renders its block-code wordmark.  Real CIOV now uses the correct
-  `X=IOCB byte offset` (16/32); K0SELF compiles under atari800's real OS
-  via `H1:` and sets the target `$0900=7`.  Next: DOS 2.5 (K0's tables
-  at `$0800-$1BE0` overwrite DOS; relocate them above `$2000`), then
-  Stage 2b layers.
+  (`python3 selfhost/k0/run-s0-tests.py`).  DOS 2.5 boot with a tiny
+  input is verified.  Stage 0 cannot yet build the loader K0 directly:
+  its per-function code buffer is 256 bytes (error 3) and the resident
+  is at 224 symbols.
+- Base K0: `selfhost/k0/k0m4.s0`, 224 symbols, built by Stage 0 to an
+  18,044-byte K0SELF (sha256 `d89720a5...`); 33/33 tests; stack-staged
+  call arguments; 1 KB code buffer; tables at `$A000-$B3FF`, tokens
+  `$7000-$75FF`, code buffer `$7600-$79FF`.
+- Loader K0: 18,513 bytes, built by the base K0SELF.  At startup it
+  loads `D1:LAYER1.BIN` into `$8000` and calls it before each form via
+  the `$B500` trampoline and the `$B401` token-count interface.  It
+  self-hosts byte-identically (sha256 `d4e7c3c9...`, `cmp` IDENTICAL)
+  and passes 33/33.
+- Layer 1 overlay: `selfhost/k0/layer1.scm`, host-compiled at origin
+  `$8000`, 3,159 bytes.  Expands `when`/`unless`/`cond`/`case` into
+  `if`/`begin`/`and`/`or`/`=`; scratch tokens at `$B600-$B8FF`.
+  `run-stage2b-layer1-overlay.py`: probe 499 bytes, `$0900 = 42`.
+- Tetris: 229 forms, 222 symbols, max 242 tokens; `TETRIS.XEX` 23,683
+  bytes, segment `$2000-$7C76`, sha256 `03fc575f...`; 27/27 non-music
+  game probes pass.  `build-tetris.sh` reproduces it.
+- DOS 2.5: the full lowered Tetris source compiles under DOS 2.5 with
+  the loader K0 and `LAYER1.BIN` to a byte-identical `D1:OUT.XEX`
+  (`03fc575f...`); `run-dos25-tetris.sh` reproduces it.
+- Real 130XE hardware boot/photo remains unverified (no physical
+  machine).
+- Next: expand Stage 0's per-function code buffer and symbol table so
+  the seed can build the loader K0 directly; then land layer 2 (and
+  later layers) as real overlays.

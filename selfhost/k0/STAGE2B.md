@@ -80,12 +80,51 @@ K0SELF self-host remains byte-identical (18,031 bytes, sha256
 `5b53e0b4...`), and the Tetris lowering is unchanged (229 forms, 222
 symbols); the core game probes pass.
 
-The banked <=8 KB overlay packaging is not yet landed.  A resident
-IOCB3 loader prototype for a `$8000` module was attempted; it exceeded
-Stage 0's 224-symbol/256-byte per-function limits and broke the
-compiler startup return path, so it was reverted.  The next step is the
-separate overlay module/trampoline (bank 2 or non-banked `$8000`) with
-a host-built token expander, loaded by K0.
+## Layer 1 `$8000` overlay (landed)
+
+The resident now loads and calls a real overlay module:
+
+- At startup K0 opens `D1:LAYER1.BIN` on IOCB2 and copies it to
+  `$8000`.  The copy trampoline is four bytes at `$B500`
+  (`STA $8000; RTS`); the loader patches only the destination operand.
+  It cannot live at `$0500` because K0 clears globals `$0400-$05FF`.
+- Before each `compf`, K0 writes the current token count to `$B401`,
+  calls `JSR $8000`, and reads the updated count back.  The token
+  arrays are the existing `$7000/$7200/$7400` pages.
+- `layer1.scm` is compiled by the host compiler at origin `$8000`
+  (`build-game -o 32768 -l 40960`), and `build-layer1.py` extracts the
+  raw image to `layer1.bin`.  The module is **3,159 bytes**, well under
+  the 8 KB overlay budget, with scratch tokens at `$B600-$B8FF`.
+- It rewrites `when`, `unless`, `cond`, and `case` into K0's existing
+  `if`/`begin`/`and`/`or`/`=` primitives, including multi-form bodies,
+  nesting, complex `case` keys, and `cond` without `else`.
+
+Evidence:
+
+```text
+python3 selfhost/k0/build-layer1.py
+layer1.bin 3159 bytes (origin $8000, limit $A000)
+
+python3 selfhost/k0/run-stage2b-layer1-overlay.py
+layer1 overlay probe 499 bytes, $0900 = 42 (want 42)
+PASS: when/unless/cond/case + multi-form body + nesting through $8000
+
+K0M4_LOADER.XEX 18,513 bytes
+self-host cmp: IDENTICAL
+sha256 d4e7c3c91122c2cd3529561fb359bbd4b87a40093e63b25cab5527c9f37a008a
+m4-tests: 33/33 passed
+TETRIS.XEX 23,683 bytes, $2000-$7C76
+sha256 03fc575f2e18dc9fa3f32b0e8b6788b9d1dc7141d42169f7440e02d3e52dd3af
+cmp with host TETRIS.XEX: IDENTICAL
+DOS 2.5 compile: same TETRIS.XEX byte-identical
+```
+
+The bootstrap chain is now Stage 0 -> 18,044-byte base K0 ->
+18,513-byte loader K0.  Stage 0 still cannot build the loader K0
+directly: the expanded `ovl`/`ovl3`/`runpass` exceed its 256-byte
+per-function code limit (error 3), and the resident is at 224 symbols.
+Expanding Stage 0's per-function code buffer and symbol table is the
+next capacity task; the overlay itself is not the blocker.
 
 
 ## Layer 2 status
@@ -106,6 +145,6 @@ oversized data initializers under the 1 KB form buffer.  The full
 27/27 game-probe suite passes with this compiler, and the complete
 Tetris source compiles under DOS 2.5 to a byte-identical TETRIS.XEX.
 
-The banked <=8 KB overlay packaging remains open; see the layer-1
-status above.  The language front end continues to grow incrementally
-while the overlay/Stage-0 capacity work is tracked separately.
+Layer 1 now runs through the real `$8000` overlay described above;
+layers 2+ still enter through the host lowering front end until their
+overlay modules are written.

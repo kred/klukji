@@ -10,6 +10,7 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 ATR=${ATR:-"$ROOT/.opencode/tmp/atari-tools/atr"}
 K0SELF=${1:-"$ROOT/atari/tests/tmp/selfstage1/OUT.XEX"}
 SRC=${2:-"$ROOT/atari/tests/tmp/tetris/tetris.s0"}
+OVERLAY=${3:-"$ROOT/selfhost/k0/layer1.bin"}
 WORK="$ROOT/atari/tests/tmp/dos25tetris"
 DOS="$ROOT/selfhost/dos25.atr"
 
@@ -28,6 +29,9 @@ for f in setup.com diskfix.com copy32.com ramdisk.com; do
 done
 "$ATR" "$WORK/dos.atr" put "$K0SELF" AUTORUN.SYS
 "$ATR" "$WORK/dos.atr" put -l "$SRC" IN.S0
+if [ -f "$OVERLAY" ]; then
+    "$ATR" "$WORK/dos.atr" put "$OVERLAY" LAYER1.BIN
+fi
 rm -f "$WORK/pokey.dat" "$WORK/OUT.XEX"
 
 cd "$ROOT/atari"

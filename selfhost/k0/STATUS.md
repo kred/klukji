@@ -489,3 +489,41 @@ run.
 Real 130XE hardware boot/photo remains unverified: no physical machine
 is available in this environment.  The emulated DOS 2.5 path is
 byte-identical to the host build.
+
+
+## Stage 2b layer 1: real `$8000` overlay
+
+K0 now loads `D1:LAYER1.BIN` into `$8000` at startup and calls it before
+each form.  The four-byte trampoline lives at `$B500` because K0 clears
+globals at `$0400-$05FF`; the loader patches the trampoline's operand.
+The overlay receives the token count at `$B401` and rewrites the token
+pages `$7000/$7200/$7400`.
+
+`layer1.scm` is host-compiled at origin `$8000` with
+`build-game -l 40960 -o 32768`; `build-layer1.py` extracts
+`layer1.bin`.  It is 3,159 bytes and implements `when`, `unless`,
+`cond`, and `case` (multi-form bodies, nesting, complex `case` keys,
+and `cond` without `else`).  Scratch tokens use `$B600-$B8FF`.
+
+```text
+python3 selfhost/k0/build-layer1.py
+layer1.bin 3159 bytes (origin $8000, limit $A000)
+
+python3 selfhost/k0/run-stage2b-layer1-overlay.py
+layer1 overlay probe 499 bytes, $0900 = 42 (want 42)
+PASS: when/unless/cond/case + multi-form body + nesting through $8000
+
+K0M4_LOADER.XEX 18,513 bytes
+self-host cmp: IDENTICAL
+sha256 d4e7c3c91122c2cd3529561fb359bbd4b87a40093e63b25cab5527c9f37a008a
+m4-tests: 33/33 passed
+TETRIS.XEX 23,683 bytes, segment $2000-$7C76
+sha256 03fc575f2e18dc9fa3f32b0e8b6788b9d1dc7141d42169f7440e02d3e52dd3af
+cmp with host TETRIS.XEX: IDENTICAL
+DOS 2.5 compile: same TETRIS.XEX byte-identical
+```
+
+Stage 0 still cannot build this loader K0 directly: the expanded
+`ovl`/`ovl3`/`runpass` exceed its 256-byte per-function code buffer
+(error 3), and the resident is at 224 symbols.  The working bootstrap
+chain is Stage 0 -> 18,044-byte base K0 -> 18,513-byte loader K0.
