@@ -140,7 +140,7 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   self-hosts byte-identically (sha256 `beb735ad...`, `cmp` IDENTICAL)
   and passes 34/34.
 - Layer 1+2 overlay: `selfhost/k0/layer1.scm`, host-compiled at origin
-  `$8000`, 6,099 bytes.  Expands `when`/`unless`/`cond`/`case` into
+  `$8000`, 6,601 bytes.  Expands `when`/`unless`/`cond`/`case` into
   `if`/`begin`/`and`/`or`/`=`; lowers `let*`/`letrec`/named `let` and
   internal `define` to `set!`/`while`; scratch tokens at `$B600-$B8FF`.
   `run-stage2b-layer1-overlay.py`: probe 504 bytes, `$0900 = 42`;
@@ -157,10 +157,13 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   preserved from target lowering, and local `set-word!` bindings are no
   longer inferred as globals.  Host TETRIS builds to 20,129 bytes with
   73/75 zero-page bytes used.
-- Layer 3a: `funcall` on named procedures is lowered by the overlay.
-  `run-stage3-funcall-overlay.py` checks dynamic dispatch through a
-  procedure-id variable (`$0900..$0901 = [7,9]`).  Zero-argument named
-  procedures only; `lambda`, captures, and the closure table remain.
+- Layer 3a/b: `funcall` on named procedures and a named-lambda slice
+  are lowered by the overlay.  `run-stage3-funcall-overlay.py` checks
+  dynamic dispatch through a procedure-id variable (`$0900..$0901 =
+  [7,9]`); `run-stage3b-lambda-overlay.py` checks
+  `(define f (lambda ...))` plus `(funcall f arg)` (`$0900 = 7`).
+  Anonymous lambdas, captures, argument-carrying dynamic `funcall`, and
+  the `$0B00` closure table remain.
 - Final-stage showcase: `run-showcase-screen.py` builds
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the
@@ -172,5 +175,6 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   `$2000-$7DAC`, with 27/27 probes and a byte-identical DOS build.
 - Real 130XE hardware boot/photo remains unverified (no physical
   machine).
-- Next: layer 3b `lambda` lifting, captures, argument-carrying
-  `funcall`, and the `$0B00` closure table/runtime; then layers 4-8.
+- Next: full closure layer: anonymous lambda lifting, captures,
+  argument-carrying dynamic `funcall`, and the `$0B00` closure
+  table/runtime; then layers 4-8.

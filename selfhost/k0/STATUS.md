@@ -501,13 +501,13 @@ pages `$7000/$7200/$7400`.
 
 `layer1.scm` is host-compiled at origin `$8000` with
 `build-game -l 40960 -o 32768`; `build-layer1.py` extracts
-`layer1.bin`.  It is 6,099 bytes and implements `when`, `unless`,
+`layer1.bin`.  It is 6,601 bytes and implements `when`, `unless`,
 `cond`, and `case` (multi-form bodies, nesting, complex `case` keys,
 and `cond` without `else`).  Scratch tokens use `$B600-$B8FF`.
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 6099 bytes (origin $8000, limit $A000)
+layer1.bin 6601 bytes (origin $8000, limit $A000)
 
 python3 selfhost/k0/run-stage2b-layer1-overlay.py
 layer1 overlay probe 504 bytes, $0900 = 42 (want 42)
@@ -601,7 +601,7 @@ K0 tests 34/34; game probes 27/27
 Limitations of this first layer-2 lowering: bindings are globals, not
 lexical locals (closures are layer 3), and named `let` supports the
 tail-recursive `if`/base shape with updates applied in reverse binding
-order.  The combined layer-1/2 overlay is 6,099 bytes, under 8 KB.
+order.  The combined layer-1/2 overlay is 6,601 bytes, under 8 KB.
 
 ## Layer 3a: first-class named procedures / funcall
 
@@ -627,5 +627,23 @@ layer1 probe 42; layer2 probe [5,5,10,7]
 
 This is deliberately a first slice: no `lambda`, no captures, no
 arguments, and no dynamic closure allocation yet.  The combined
-layer-1/2/3a overlay is 6,099 bytes.  Lambda lifting and the closure
+layer-1/2/3a overlay is 6,601 bytes.  Lambda lifting and the closure
 table/runtime are the next step.
+
+## Layer 3b: named lambda slice
+
+The overlay also rewrites a top-level `(define name (lambda (params)
+body...))` into `(defun name (params) body...)`, and a direct
+`(funcall name arg...)` into `(name arg...)`.  This adds lambda syntax
+and argument-carrying direct calls without a closure table yet.
+
+```text
+python3 selfhost/k0/run-stage3b-lambda-overlay.py
+layer3b lambda probe 89 bytes, $0900 = 7 (want 7)
+PASS: (define f (lambda ...)) + (funcall f arg) through the overlay
+```
+
+Still missing for full layer 3: anonymous lambdas in arbitrary
+expression positions, lexical captures, argument-carrying dynamic
+`funcall`, and the `$0B00` closure table/runtime.  The combined
+overlay is 6,601 bytes.
