@@ -986,3 +986,17 @@ PASS: D1:LAYER2.BIN loaded into bank 2 via CIO
 
 The loaded module is still the 6-byte proof module; the lambda-lifting
 module and DOS ATR boot test remain.
+
+### Bank-2 loader under DOS 2.5
+
+The loader-enabled K0 image was copied to a DOS 2.5 ATR with
+`LAYER1.BIN`, `LAYER2.BIN`, and `IN.S0`.  It boots and produces
+`D1:OUT.XEX`:
+
+```text
+DOS 2.5 final POKEY frame [42, 0, 2, ...]
+D1:OUT.XEX 66 bytes; target $0900 = 7
+```
+
+The bank-2 module is still the 6-byte proof marker; the lambda lifter
+module remains.

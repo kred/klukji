@@ -238,6 +238,7 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 
 - Layer 3 bank-2 CIO loader: a separate K0 image loads
   `D1:LAYER2.BIN` through IOCB2 into bank 2, restores bank 0, and calls
-  the module (`run-bank-loader.py`: marker 42, target 7).  The loaded
-  module is still a proof marker; the lambda lifter and DOS ATR test
-  remain.
+  the module (`run-bank-loader.py`: marker 42, target 7).  The same
+  image boots under DOS 2.5 with `LAYER1.BIN`/`LAYER2.BIN` and produces
+  a 66-byte `OUT.XEX` whose target sets `$0900=7`.  The loaded module
+  is still a proof marker; the lambda lifter remains.
