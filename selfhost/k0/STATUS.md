@@ -721,3 +721,20 @@ The closure source form is explicit `(closure id proc arity capture...)`
 and the dispatcher is specialized to one argument/one capture.
 Anonymous `lambda` lifting and general argument/capture blocks remain.
 The combined overlay is 8,023 bytes, under 8,192.
+
+## Layer 3i: anonymous lambda lifting
+
+`lift-closures.py` mechanically lifts anonymous lambdas into hidden
+defuns and explicit `(closure id proc arity captures...)` entries.  A
+nested make-adder probe now runs with real lambda syntax:
+
+```text
+python3 selfhost/k0/run-stage3i-lambda-syntax.py
+layer3i lambda-syntax probe 691 bytes, $0900 = 8 (want 8)
+PASS: anonymous lambda + nested capture through K0 closures
+```
+
+The generated S0 uses hidden `defun`s, compiler-generated `$0B00`
+entries, and the one-argument/one-capture dispatcher.  The lifter is
+mechanical; general multi-argument/multi-capture dispatch and full
+generalization remain.  The overlay stays at 8,023 bytes.

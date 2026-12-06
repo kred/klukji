@@ -249,3 +249,19 @@ PASS: nested closure capture/dispatch through generated $0B00 entries
 
 Anonymous lambda lowering and general multi-argument/multi-capture
 dispatch remain.
+
+
+## Layer 3i status: anonymous lambda lifting
+
+`lift-closures.py` lifts `lambda` forms to hidden defuns plus
+`(closure id proc arity captures...)` entries.
+
+```text
+python3 selfhost/k0/run-stage3i-lambda-syntax.py
+layer3i lambda-syntax probe 691 bytes, $0900 = 8
+PASS: anonymous lambda + nested capture through K0 closures
+```
+
+The probe is a nested make-adder `((make-adder 5) 3)`, exercising
+anonymous lambdas, capture creation, and closure dispatch.  General
+multi-argument/multi-capture dispatch remains.

@@ -171,8 +171,11 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   back the capture (`run-stage3g-closure-generated.py`: entry
   `[3,32,0,1,1,7]`, `$0900..$0902 = [8,9,7]`).  Nested closures with
   explicit ids work (`run-stage3h-nested-closure.py`: outer entry
-  `[3,32,0,1,0]`, inner `[37,32,1,1,1,5]`, `$0900=8`).  Anonymous
-  lambda lifting and general multi-argument/capture dispatch remain.
+  `[3,32,0,1,0]`, inner `[37,32,1,1,1,5]`, `$0900=8`).
+- Layer 3i: `lift-closures.py` lifts anonymous lambdas to hidden
+  defuns and explicit closure entries.  `run-stage3i-lambda-syntax.py`
+  runs a nested make-adder with real lambda syntax (`$0900=8`).
+  General multi-argument/multi-capture dispatch remains.
 - Final-stage showcase: `run-showcase-screen.py` builds
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the
