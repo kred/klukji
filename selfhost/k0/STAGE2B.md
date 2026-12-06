@@ -523,3 +523,16 @@ PASS: character literals through K0
 
 The host lowerers translate character literals to bytes; K0 expression
 `if` remains unreliable, so the probe uses a statement `if`.
+
+
+## Layer 8 exact-arity case-lambda
+
+```text
+python3 selfhost/k0/run-stage8-case-lambda.py
+layer8 case-lambda probe 325 bytes, $0900..$0901 = [42, 42]
+PASS: exact-arity case-lambda through K0
+```
+
+Clauses become `<name>0`, `<name>1`, ... defuns; direct calls are
+rewritten by arity.  Rest/varargs clauses and indirect calls remain
+unsupported.

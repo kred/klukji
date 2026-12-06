@@ -334,3 +334,9 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   `#\Return`, `#\Backspace`, `#\Escape`, `#\Delete` to byte integers.
   `run-stage8-chars.py`: `[65,1,32]` (306-byte target).  K0 expression
   `if` still returns the condition operand, so statement `if` is used.
+
+- Layer 8 exact-arity `case-lambda`: `lower-map.py` splits clauses into
+  `<name>0`, `<name>1`, ... defuns and rewrites direct calls by argument
+  count.  `run-stage8-case-lambda.py`: `(f 41)` and `(f 20 22)` both
+  return 42 (325-byte target).  Limits: exact formals only, no rest
+  clauses, direct literal calls only, generated names <= 8 chars.

@@ -1401,3 +1401,38 @@ PASS: character literals through K0
 
 The probe uses a statement `if` because K0's expression-position `if`
 still returns the condition operand in this context.
+
+## Layer 8: exact-arity case-lambda
+
+`lower-map.py` lowers `case-lambda` definitions with exact formal lists:
+
+- each clause becomes a separate K0 `defun` named `<name>0`,
+  `<name>1`, ...;
+- direct calls are rewritten to the clause whose arity matches the
+  actual argument count.
+
+```text
+python3 selfhost/k0/run-stage8-case-lambda.py
+layer8 case-lambda probe 325 bytes, $0900..$0901 = [42, 42] (want [42, 42])
+PASS: exact-arity case-lambda through K0
+```
+
+Probe:
+
+```scheme
+(define f
+  (case-lambda
+    ((x) (+ x 1))
+    ((x y) (+ x y))))
+(poke 2304 (f 41))
+(poke 2305 (f 20 22))
+```
+
+becomes `(defun f0 (x) ...)`, `(defun f1 (x y) ...)`, `(f0 41)`, and
+`(f1 20 22)`.
+
+Limits: exact formal lists only (no rest/varargs clauses); calls are
+rewritten only where the callee is the literal `case-lambda` name;
+using the name as a value or through `funcall` is unsupported; the
+generated names must fit eight characters and may collide with source
+names.

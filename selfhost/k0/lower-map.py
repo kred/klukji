@@ -76,6 +76,48 @@ def expand(x, macros):
     return [expand(y, macros) for y in x]
 
 
+def rewrite_case_calls(x, table):
+    if not isinstance(x, list) or not x:
+        return x
+    if isinstance(x[0], str) and x[0] in table:
+        for arity, dname in table[x[0]]:
+            if arity == len(x) - 1:
+                return [dname] + [rewrite_case_calls(y, table) for y in x[1:]]
+    return [rewrite_case_calls(y, table) for y in x]
+
+
+def lower_case_lambdas(forms):
+    table = {}
+    for f in forms:
+        if head(f) == 'define' and len(f) == 3 and head(f[2]) == 'case-lambda':
+            name = f[1]
+            entries = []
+            for i, cl in enumerate(f[2][1:]):
+                formals = cl[0]
+                body = cl[1:]
+                if (not isinstance(formals, list)
+                        or not all(isinstance(v, str) for v in formals)):
+                    raise SystemExit('case-lambda: exact formal lists only')
+                dname = name + str(i)
+                if len(dname) > 8:
+                    raise SystemExit('case-lambda: generated name too long: ' + dname)
+                entries.append((len(formals), dname))
+            table[name] = entries
+    out = []
+    for f in forms:
+        if head(f) == 'define' and len(f) == 3 and head(f[2]) == 'case-lambda':
+            name = f[1]
+            for i, cl in enumerate(f[2][1:]):
+                formals = cl[0]
+                body = cl[1:]
+                dname = table[name][i][1]
+                out.append(['defun', dname, formals,
+                            ['begin'] + [rewrite_case_calls(y, table) for y in body]])
+        else:
+            out.append(rewrite_case_calls(f, table))
+    return out
+
+
 def main():
     forms = parse(open(sys.argv[1]).read())
     macros = {}
@@ -84,6 +126,7 @@ def main():
             sig = f[1]
             macros[sig[0]] = (sig[1:], f[2])
     forms = [expand(f, macros) for f in forms if head(f) != 'define-macro']
+    forms = lower_case_lambdas(forms)
 
     data = []       # list of byte lists
     data_len = {}
