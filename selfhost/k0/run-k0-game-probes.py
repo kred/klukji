@@ -23,8 +23,9 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ATARI = os.path.join(ROOT, "atari")
 K0 = os.path.join(ROOT, "selfhost", "k0")
-K0SELF = os.environ.get(
-    "K0SELF", os.path.join(ATARI, "tests", "tmp", "selfstage1", "OUT.XEX"))
+_LOADER = os.path.join(ATARI, "tests", "tmp", "k0loader", "K0M4_LOADER.XEX")
+_BASE = os.path.join(ATARI, "tests", "tmp", "selfstage1", "OUT.XEX")
+K0SELF = os.environ.get("K0SELF", _LOADER if os.path.exists(_LOADER) else _BASE)
 EXPANDED = os.path.join(ROOT, "selfhost", "tetris-expanded.scm")
 WORK = os.path.join(ATARI, "tests", "tmp", "k0probes")
 
