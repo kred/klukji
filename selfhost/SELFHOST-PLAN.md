@@ -178,8 +178,11 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 - Layer 3j: the dispatcher loops over arity/capture count and
   `call1..call4` evaluate arguments once.  `run-stage3j-multi-closure.py`
   runs `((make-adder2 5 10) 1 2)` -> 18 with two captures.
-  Lambda lifting still lives in the mechanical Python lifter; moving it
-  into K0 remains.
+  Lambda lifting still lives in the mechanical Python lifter.
+- Layer 4a: explicit 16-bit word arithmetic/compare works in
+  K0-compiled S0 (`run-stage4-word.py`: 0x1234 + 0x0BCD = 0x1E01,
+  `$0900..$0902 = [1,30,1]`).  `define-word`/`return-word` surface forms
+  and word locals remain.
 - Final-stage showcase: `run-showcase-screen.py` builds
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the

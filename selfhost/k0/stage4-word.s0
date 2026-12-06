@@ -1,0 +1,30 @@
+;;; stage4-word.s0 -- explicit 16-bit word arithmetic/compare in K0.
+;;; 0x1234 + 0x0BCD = 0x1E01; 0x1234 > 0x0BCD.
+(define al 52)
+(define ah 18)
+(define bl 205)
+(define bh 11)
+(define rl 0)
+(define rh 0)
+(define cmp 0)
+(defun wadd () (begin
+(set! rl (+ al bl))
+(set! rh (+ ah bh))
+(if (< rl al) (set! rh (1+ rh)))
+0))
+(defun wcmp () (begin
+(set! cmp 0)
+(if (> ah bh) (set! cmp 1))
+(if (< ah bh) (set! cmp 255))
+(if (= ah bh)
+(begin
+(if (> al bl) (set! cmp 1))
+(if (< al bl) (set! cmp 255))
+(if (= al bl) (set! cmp 0))))
+0))
+(wadd)
+(wcmp)
+(poke 2304 rl)
+(poke 2305 rh)
+(poke 2306 cmp)
+(while (= 1 1) 0)

@@ -281,3 +281,17 @@ PASS: two args + two captures through generated $0B00 entries
 
 `((make-adder2 5 10) 1 2) = 18`.  Lambda lifting is still external
 `lift-closures.py`; moving it into K0 remains.
+
+
+## Layer 4a status: word arithmetic/compare
+
+```text
+python3 selfhost/k0/run-stage4-word.py
+layer4 word probe 449 bytes
+$0900..$0902 = [1, 30, 1]
+PASS: 16-bit word add/compare in K0-compiled S0
+```
+
+Explicit byte pairs add/compare correctly (`0x1234 + 0x0BCD = 0x1E01`).
+The `define-word`/`return-word` surface forms and word locals are still
+open.

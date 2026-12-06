@@ -756,3 +756,20 @@ PASS: two args + two captures through generated $0B00 entries
 Probe: `((make-adder2 5 10) 1 2) = 18`, with captures 5 and 10.
 Lambda lifting is still the mechanical `lift-closures.py`; moving it
 into K0 and layers 4-8 remain.
+
+## Layer 4a: explicit 16-bit word arithmetic/compare
+
+K0-compiled S0 now has a word runtime probe using explicit byte pairs
+for low/high halves.  It computes 0x1234 + 0x0BCD = 0x1E01 and compares
+the operands.
+
+```text
+python3 selfhost/k0/run-stage4-word.py
+layer4 word probe 449 bytes
+$0900..$0902 = [1, 30, 1]
+PASS: 16-bit word add/compare in K0-compiled S0
+```
+
+This validates the word arithmetic/compare runtime.  The source-level
+`define-word`/`return-word` forms and word-typed locals are still to be
+lowered; the overlay remains at 8,023 bytes.
