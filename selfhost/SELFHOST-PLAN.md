@@ -328,3 +328,9 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   without host macro lowering.  Limits: spaced backtick/comma only,
   no `,@`, unquote only a parameter symbol, 8 macros/256 tokens, no
   hygiene.  Host `lower-map.py` remains for standard syntax.
+
+- Layer 8 character literals: `lower-map.py`/`lower-quasi.py`/
+  `lower-data.py` translate `#\A`, `#\Space`, `#\Newline`, `#\Tab`,
+  `#\Return`, `#\Backspace`, `#\Escape`, `#\Delete` to byte integers.
+  `run-stage8-chars.py`: `[65,1,32]` (306-byte target).  K0 expression
+  `if` still returns the condition operand, so statement `if` is used.

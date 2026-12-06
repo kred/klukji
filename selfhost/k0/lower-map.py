@@ -34,6 +34,10 @@ def parse(text):
             return ['unquote', datum()]
         if t.startswith('"'):
             return ('string', t[1:-1])
+        if t.startswith('#\\'):
+            names = {'Space': 32, 'Newline': 10, 'Tab': 9, 'Return': 13,
+                     'Backspace': 8, 'Escape': 27, 'Delete': 127}
+            return ord(t[2:]) if len(t) == 3 else names.get(t[2:], 0)
         return int(t) if re.fullmatch(r'-?\d+', t) else t
 
     out = []

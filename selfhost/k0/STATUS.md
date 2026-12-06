@@ -1383,3 +1383,21 @@ K0M4_LOADER self-compile: cmp IDENTICAL
 TETRIS.XEX 23,993 bytes, cmp IDENTICAL
 DOS 2.5 POKEY frame 42; DOS-built OUT.XEX byte-identical
 ```
+
+## Layer 8: character literals
+
+`lower-map.py`, `lower-quasi.py`, and `lower-data.py` translate
+character literals to byte integers before K0:
+
+- `#\A` -> 65, `#\Space` -> 32, `#\Newline` -> 10, `#\Tab` -> 9,
+  `#\Return` -> 13, `#\Backspace` -> 8, `#\Escape` -> 27,
+  `#\Delete` -> 127.
+
+```text
+python3 selfhost/k0/run-stage8-chars.py
+layer8 chars probe 306 bytes, $0900..$0902 = [65, 1, 32] (want [65, 1, 32])
+PASS: character literals through K0
+```
+
+The probe uses a statement `if` because K0's expression-position `if`
+still returns the condition operand in this context.

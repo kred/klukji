@@ -511,3 +511,15 @@ macros and a nested call: `(dbl (inc 20))` -> 42; the lifter is
 7,714 bytes (`$4000-$5E21`).  Limits: spaced
 markers required, no `,@`, unquote only a parameter symbol, 8
 macros/256 template tokens, no hygiene.
+
+
+## Layer 8 character literals
+
+```text
+python3 selfhost/k0/run-stage8-chars.py
+layer8 chars probe 306 bytes, $0900..$0902 = [65, 1, 32]
+PASS: character literals through K0
+```
+
+The host lowerers translate character literals to bytes; K0 expression
+`if` remains unreliable, so the probe uses a statement `if`.
