@@ -738,3 +738,21 @@ The generated S0 uses hidden `defun`s, compiler-generated `$0B00`
 entries, and the one-argument/one-capture dispatcher.  The lifter is
 mechanical; general multi-argument/multi-capture dispatch and full
 generalization remain.  The overlay stays at 8,023 bytes.
+
+## Layer 3j: multi-argument/multi-capture dispatch
+
+The generated dispatcher now loops over the entry arity and capture
+count instead of copying exactly one argument/capture.  The lifter
+emits `call1..call4` helpers so dynamic arguments are evaluated once
+into the `$0AE0` block.
+
+```text
+python3 selfhost/k0/run-stage3j-multi-closure.py
+layer3j multi-closure probe 1054 bytes
+entry0 [3,32,0,2,2,5,10,0], entry1 [43,32,4,2,0,0], $0900 = 18
+PASS: two args + two captures through generated $0B00 entries
+```
+
+Probe: `((make-adder2 5 10) 1 2) = 18`, with captures 5 and 10.
+Lambda lifting is still the mechanical `lift-closures.py`; moving it
+into K0 and layers 4-8 remain.

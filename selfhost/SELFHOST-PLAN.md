@@ -175,7 +175,11 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 - Layer 3i: `lift-closures.py` lifts anonymous lambdas to hidden
   defuns and explicit closure entries.  `run-stage3i-lambda-syntax.py`
   runs a nested make-adder with real lambda syntax (`$0900=8`).
-  General multi-argument/multi-capture dispatch remains.
+- Layer 3j: the dispatcher loops over arity/capture count and
+  `call1..call4` evaluate arguments once.  `run-stage3j-multi-closure.py`
+  runs `((make-adder2 5 10) 1 2)` -> 18 with two captures.
+  Lambda lifting still lives in the mechanical Python lifter; moving it
+  into K0 remains.
 - Final-stage showcase: `run-showcase-screen.py` builds
   `selfhost/k0/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the

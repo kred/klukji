@@ -265,3 +265,19 @@ PASS: anonymous lambda + nested capture through K0 closures
 The probe is a nested make-adder `((make-adder 5) 3)`, exercising
 anonymous lambdas, capture creation, and closure dispatch.  General
 multi-argument/multi-capture dispatch remains.
+
+
+## Layer 3j status: multi-argument/multi-capture dispatch
+
+The dispatcher loops over arity and capture count; `call1..call4`
+helpers store evaluated arguments once in `$0AE0`.
+
+```text
+python3 selfhost/k0/run-stage3j-multi-closure.py
+layer3j multi-closure probe 1054 bytes
+entry0 [3,32,0,2,2,5,10,0], entry1 [43,32,4,2,0,0], $0900 = 18
+PASS: two args + two captures through generated $0B00 entries
+```
+
+`((make-adder2 5 10) 1 2) = 18`.  Lambda lifting is still external
+`lift-closures.py`; moving it into K0 remains.
