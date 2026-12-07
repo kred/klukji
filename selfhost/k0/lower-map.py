@@ -80,9 +80,14 @@ def rewrite_case_calls(x, table):
     if not isinstance(x, list) or not x:
         return x
     if isinstance(x[0], str) and x[0] in table:
-        for arity, dname in table[x[0]]:
-            if arity == len(x) - 1:
-                return [dname] + [rewrite_case_calls(y, table) for y in x[1:]]
+        n = len(x) - 1
+        chosen = None
+        for lo, hi, dname in table[x[0]]:
+            if (hi is None and n >= lo) or (hi is not None and lo <= n <= hi):
+                chosen = dname
+                break
+        if chosen is not None:
+            return [chosen] + [rewrite_case_calls(y, table) for y in x[1:]]
     return [rewrite_case_calls(y, table) for y in x]
 
 
@@ -94,14 +99,25 @@ def lower_case_lambdas(forms):
             entries = []
             for i, cl in enumerate(f[2][1:]):
                 formals = cl[0]
-                body = cl[1:]
-                if (not isinstance(formals, list)
-                        or not all(isinstance(v, str) for v in formals)):
-                    raise SystemExit('case-lambda: exact formal lists only')
+                if not isinstance(formals, list):
+                    raise SystemExit('case-lambda: formal list expected')
+                if '.' in formals:
+                    dot = formals.index('.')
+                    if (dot != len(formals) - 2
+                            or not isinstance(formals[dot + 1], str)):
+                        raise SystemExit('case-lambda: one rest formal expected')
+                    required = formals[:dot]
+                    if not all(isinstance(v, str) for v in required):
+                        raise SystemExit('case-lambda: symbol formals expected')
+                    arity = (len(required), None)
+                else:
+                    if not all(isinstance(v, str) for v in formals):
+                        raise SystemExit('case-lambda: symbol formals expected')
+                    arity = (len(formals), len(formals))
                 dname = name + str(i)
                 if len(dname) > 8:
                     raise SystemExit('case-lambda: generated name too long: ' + dname)
-                entries.append((len(formals), dname))
+                entries.append((arity[0], arity[1], dname))
             table[name] = entries
     out = []
     for f in forms:
@@ -110,12 +126,153 @@ def lower_case_lambdas(forms):
             for i, cl in enumerate(f[2][1:]):
                 formals = cl[0]
                 body = cl[1:]
-                dname = table[name][i][1]
+                dname = table[name][i][2]
                 out.append(['defun', dname, formals,
                             ['begin'] + [rewrite_case_calls(y, table) for y in body]])
         else:
             out.append(rewrite_case_calls(f, table))
     return out
+
+
+def split_formals(formals):
+    if not isinstance(formals, list):
+        raise SystemExit('varargs: formal list expected')
+    if '.' in formals:
+        i = formals.index('.')
+        if i != len(formals) - 2 or not isinstance(formals[i + 1], str):
+            raise SystemExit('varargs: exactly one rest parameter expected')
+        required = formals[:i]
+        if not all(isinstance(v, str) for v in required):
+            raise SystemExit('varargs: symbol formals expected')
+        return required, formals[i + 1]
+    if not all(isinstance(v, str) for v in formals):
+        raise SystemExit('varargs: symbol formals expected')
+    return list(formals), None
+
+
+def lower_varargs(forms, data):
+    """Lower dotted formals and direct calls to them.
+
+    A varargs procedure takes its required parameters plus one data id.
+    Each direct call site gets a hidden helper that copies the extra
+    arguments into a static data blob and passes that blob's id.  Inside
+    the body, (length rest), (list-ref rest i), (vector-length rest),
+    (vector-ref rest i), (null? rest), and (car rest) are rewritten to
+    the data runtime.
+    """
+    sigs = {}
+    symbols = set()
+
+    def collect(x):
+        if isinstance(x, str):
+            symbols.add(x)
+        elif isinstance(x, list):
+            for y in x:
+                collect(y)
+
+    for f in forms:
+        collect(f)
+    if '.' not in symbols:
+        return forms
+
+    def note(name, formals):
+        required, rest = split_formals(formals)
+        if rest is not None:
+            sigs[name] = (required, rest)
+
+    for f in forms:
+        h = head(f)
+        if h == 'defun' and len(f) >= 4:
+            note(f[1], f[2])
+        elif h == 'define' and len(f) >= 3 and isinstance(f[1], list):
+            note(f[1][0], f[1][1:])
+        elif (h == 'define' and len(f) == 3 and isinstance(f[1], str)
+              and head(f[2]) == 'lambda' and len(f[2]) >= 3):
+            note(f[1], f[2][1])
+    if not sigs:
+        return forms
+
+    used = set(symbols)
+    counter = [0]
+
+    def fresh():
+        while True:
+            name = 'v%d' % counter[0]
+            counter[0] += 1
+            if name not in used:
+                used.add(name)
+                return name
+
+    helpers = []
+
+    def rewrite_rest(x, rest):
+        if not isinstance(x, list) or not x:
+            return x
+        h = head(x)
+        if h == 'quote':
+            return x
+        if h in ('length', 'vector-length') and len(x) == 2 and x[1] == rest:
+            return ['dlen', rest]
+        if h in ('list-ref', 'vector-ref') and len(x) == 3 and x[1] == rest:
+            return ['dref', rest, rewrite_rest(x[2], rest)]
+        if h == 'null?' and len(x) == 2 and x[1] == rest:
+            return ['=', ['dlen', rest], 0]
+        if h == 'pair?' and len(x) == 2 and x[1] == rest:
+            return ['>', ['dlen', rest], 0]
+        if h == 'car' and len(x) == 2 and x[1] == rest:
+            return ['dref', rest, 0]
+        return [rewrite_rest(y, rest) for y in x]
+
+    def rewrite_calls(x):
+        if not isinstance(x, list) or not x:
+            return x
+        h = x[0] if isinstance(x[0], str) else None
+        if h in sigs:
+            required, _rest = sigs[h]
+            args = [rewrite_calls(y) for y in x[1:]]
+            if len(args) < len(required):
+                raise SystemExit('varargs: too few arguments to ' + h)
+            ident = len(data)
+            extra = args[len(required):]
+            data.append([0] * len(extra))
+            base = 7680 + ident * 32
+            params = [fresh() for _ in args]
+            setup = [['aset!', base, 0, len(extra)]]
+            for j, v in enumerate(extra):
+                setup.append(['aset!', base, j + 1, v])
+            helper = fresh()
+            helpers.append(['defun', helper, params,
+                            ['begin'] + setup +
+                            [[h] + params[:len(required)] + [ident]]])
+            return [helper] + args
+        return [rewrite_calls(y) for y in x]
+
+    out = []
+    for f in forms:
+        h = head(f)
+        name = None
+        formals = None
+        body = None
+        if h == 'defun' and len(f) >= 4:
+            name, formals, body = f[1], f[2], f[3:]
+        elif h == 'define' and len(f) >= 3 and isinstance(f[1], list):
+            name, formals, body = f[1][0], f[1][1:], f[2:]
+        elif (h == 'define' and len(f) == 3 and isinstance(f[1], str)
+              and head(f[2]) == 'lambda' and len(f[2]) >= 3):
+            name, formals, body = f[1], f[2][1], f[2][2:]
+        if name is not None:
+            required, rest = split_formals(formals)
+            if rest is not None:
+                body = [rewrite_calls(rewrite_rest(y, rest)) for y in body]
+                bodyexpr = body[0] if len(body) == 1 else ['begin'] + body
+                out.append(['defun', name, required + [rest], bodyexpr])
+            else:
+                body = [rewrite_calls(y) for y in body]
+                bodyexpr = body[0] if len(body) == 1 else ['begin'] + body
+                out.append(['defun', name, required, bodyexpr])
+            continue
+        out.append(rewrite_calls(f))
+    return helpers + out
 
 
 def main():
@@ -129,6 +286,7 @@ def main():
     forms = lower_case_lambdas(forms)
 
     data = []       # list of byte lists
+    forms = lower_varargs(forms, data)
     data_len = {}
     defines = []
     body = []

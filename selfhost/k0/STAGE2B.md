@@ -534,5 +534,24 @@ PASS: exact-arity case-lambda through K0
 ```
 
 Clauses become `<name>0`, `<name>1`, ... defuns; direct calls are
-rewritten by arity.  Rest/varargs clauses and indirect calls remain
-unsupported.
+rewritten to the first clause whose arity matches.  Rest clauses are routed through the varargs
+lowering below; indirect calls remain unsupported.
+
+## Layer 8 varargs
+
+```text
+python3 selfhost/k0/run-stage8-varargs.py
+layer8 varargs probe 658 bytes, $0900..$0902 = [42, 7, 5]
+PASS: varargs rest lists through K0
+
+python3 selfhost/k0/run-stage8-case-varargs.py
+layer8 case-lambda rest probe 441 bytes, $0900..$0902 = [42, 42, 42]
+PASS: case-lambda rest clause through K0
+```
+
+Dotted formals become fixed procedures with a data-id rest parameter;
+each direct call site packs its extra arguments into a static data blob.
+`length`/`list-ref`/`null?`/`car` on the rest parameter lower to
+`dlen`/`dref`.  Limits: static per-call-site blob (no re-entrant use of
+one call site), rest is not a first-class list, no `apply`/`cdr`, and
+`lower-to-s0.py` does not yet lower dotted formals.

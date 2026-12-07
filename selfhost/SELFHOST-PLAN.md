@@ -338,5 +338,17 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 - Layer 8 exact-arity `case-lambda`: `lower-map.py` splits clauses into
   `<name>0`, `<name>1`, ... defuns and rewrites direct calls by argument
   count.  `run-stage8-case-lambda.py`: `(f 41)` and `(f 20 22)` both
-  return 42 (325-byte target).  Limits: exact formals only, no rest
-  clauses, direct literal calls only, generated names <= 8 chars.
+  return 42 (325-byte target).  Limits: direct literal calls only,
+  generated names <= 8 chars.
+
+- Layer 8 varargs: `lower-map.py` lowers dotted formals to fixed K0
+  procedures with a data-id rest parameter.  Each direct call site gets
+  a helper that packs extra arguments into a static data blob; body
+  uses of `length`/`list-ref`/`vector-length`/`vector-ref`/`null?`/
+  `pair?`/`car` on rest lower to `dlen`/`dref`.  `case-lambda` rest
+  clauses dispatch through the same path.  `run-stage8-varargs.py`:
+  `[42,7,5]` (658-byte target); `run-stage8-case-varargs.py`:
+  `[42,42,42]` (441-byte target).  Limits: static per-call-site blob
+  (no re-entrant use of one call site), rest is not a first-class list,
+  no `apply`/`cdr`, and `lower-to-s0.py` does not yet lower dotted
+  formals.

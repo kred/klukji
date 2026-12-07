@@ -1408,8 +1408,9 @@ still returns the condition operand in this context.
 
 - each clause becomes a separate K0 `defun` named `<name>0`,
   `<name>1`, ...;
-- direct calls are rewritten to the clause whose arity matches the
-  actual argument count.
+- direct calls are rewritten to the first clause whose arity matches
+  the actual argument count; a rest clause matches every argument count
+  at or above its required count.
 
 ```text
 python3 selfhost/k0/run-stage8-case-lambda.py
@@ -1431,8 +1432,38 @@ Probe:
 becomes `(defun f0 (x) ...)`, `(defun f1 (x y) ...)`, `(f0 41)`, and
 `(f1 20 22)`.
 
-Limits: exact formal lists only (no rest/varargs clauses); calls are
-rewritten only where the callee is the literal `case-lambda` name;
-using the name as a value or through `funcall` is unsupported; the
-generated names must fit eight characters and may collide with source
-names.
+Limits: calls are rewritten only where the callee is the literal
+`case-lambda` name; using the name as a value or through `funcall` is
+unsupported; the generated names must fit eight characters and may
+collide with source names.
+
+## Layer 8: varargs and case-lambda rest clauses
+
+`lower-map.py` now lowers dotted formals to a fixed K0 procedure whose
+last parameter is a data id.  A direct call site gets a hidden helper
+that copies the extra arguments into a static data blob and passes its
+id.  Inside the body, `length`, `list-ref`, `vector-length`,
+`vector-ref`, `null?`, `pair?`, and `car` on the rest parameter are
+rewritten to `dlen`/`dref`.  `case-lambda` rest clauses use the same
+path after arity dispatch.
+
+```text
+python3 selfhost/k0/run-stage8-varargs.py
+layer8 varargs probe 658 bytes, $0900..$0902 = [42, 7, 5] (want [42, 7, 5])
+PASS: varargs rest lists through K0
+
+python3 selfhost/k0/run-stage8-case-varargs.py
+layer8 case-lambda rest probe 441 bytes, $0900..$0902 = [42, 42, 42] (want [42, 42, 42])
+PASS: case-lambda rest clause through K0
+```
+
+The varargs probe defines `(sum first . rest)` and `(count . xs)`:
+`(sum 10 20 12)` = 42, `(sum 7)` = 7 with an empty rest list, and
+`(count 1 2 3 4 5)` = 5.  The case-lambda probe dispatches `(f 41)`
+and `(f 20 22)` to exact clauses and `(f 40 1 2)` to the rest clause.
+
+Limits: each call site has one static 32-byte rest blob, so a call site
+must not be re-entered before its rest list is consumed; rest is a data
+id, not a first-class Scheme list; `apply` and `cdr` are unsupported.
+Dotted formals require `lower-map.py`; the Tetris pipeline
+(`lower-to-s0.py`) does not yet handle them.
