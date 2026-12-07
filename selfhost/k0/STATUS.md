@@ -1289,11 +1289,15 @@ Verified:
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 8113 bytes (origin $8000, limit $A000; 79 bytes free)
+layer1.bin 8167 bytes (origin $8000, limit $A000; 25 bytes free)
 
 python3 selfhost/k0/run-stage2b-layer2-overlay.py
 layer2 overlay probe 223 bytes, $0900..$0903 = [5, 5, 10, 7]
 PASS: let* + letrec + named let + internal define through $8000
+
+python3 selfhost/k0/run-stage2b-layer2b-named.py
+layer2 overlay probe 134 bytes, $0900 = [10] (want [10])
+PASS: named let begin branch through $8000
 
 python3 selfhost/k0/run-bank-lift.py
 NESTED: $0900 = 12
@@ -1304,9 +1308,20 @@ PASS: bank-2 lifter injects runtime, handles let, let*, named let
 ```
 
 Plain `let` still lowers through the sequential `set!` path, so
-initializers that refer to earlier bindings get `let*` semantics.  A
-recursive named let whose body does not match the supported `if` shape
-is not handled.
+initializers that refer to earlier bindings get `let*` semantics.  The
+recursive branch may now be a `begin` with statements before the
+`(loop args...)` call:
+
+```scheme
+(let loop ((i 0))
+  (if (< i 5)
+      (begin (set! acc (+ acc i)) (loop (1+ i)))
+      0))
+```
+
+Other recursive shapes (a body `begin` with prelude before the `if`,
+`cond`/`and` tests, or a recursive call that is not the last form) are
+still unsupported.
 
 ## Layer 8: do
 
