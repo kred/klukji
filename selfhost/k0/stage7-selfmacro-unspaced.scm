@@ -1,0 +1,8 @@
+(define-macro callf (f xs) `(,f ,@xs))
+(define-macro add2 (a b) `(+ ,a ,b))
+(define-macro callg (f xs) `(, f ,@ xs))
+(defun add3 (a b c) (begin (+ a (+ b c))))
+(poke 2304 (callf add3 (10 20 12)))
+(poke 2305 (add2 20 22))
+(poke 2306 (callg add3 (1 2 39)))
+(while (= 1 1) 0)

@@ -500,17 +500,22 @@ self-hosted macro expansion is open.
 
 ```text
 python3 selfhost/k0/run-selfmacro.py
-self-hosted macro probe 103 bytes, $0900 = 42 (want 42)
+self-hosted macro probe 103 bytes, $0900 = 42
 PASS: bank-2 define-macro template expansion
+
+python3 selfhost/k0/run-selfmacro-unspaced.py
+self-hosted macro probe 168 bytes, $0900..$0902 = [42, 42, 42]
+PASS: bank-2 unspaced quasiquote and ,@ splicing
 ```
 
-The bank-2 lifter stores up to eight macros and expands calls by
-substituting argument token ranges for parameters and spaced `, param`
-markers; a leading spaced backtick is skipped.  The probe uses two
-macros and a nested call: `(dbl (inc 20))` -> 42; the lifter is
-7,714 bytes (`$4000-$5E21`).  Limits: spaced
-markers required, no `,@`, unquote only a parameter symbol, 8
-macros/256 template tokens, no hygiene.
+The lifter skips the leading backtick at store time and rewrites
+unquoted parameters to markers: type 6 substitutes an argument token
+range, type 7 splices it.  Spaced and glued forms are supported:
+`,x`, `,@x`, `, x`, `,@ x`.  The second probe uses all four and
+expands to `(add3 10 20 12)`, `(+ 20 22)`, and `(add3 1 2 39)`, each
+42.  Limits: eight macros/256 tokens, unquote only a parameter symbol,
+no plain substitution without `,`, textual splicing, no hygiene.
+Lifter: 8,190 bytes (`$4000-$5FFD`), two bytes below the 8 KB limit.
 
 
 ## Layer 8 character literals
@@ -555,3 +560,22 @@ each direct call site packs its extra arguments into a static data blob.
 `dlen`/`dref`.  Limits: static per-call-site blob (no re-entrant use of
 one call site), rest is not a first-class list, no `apply`/`cdr`, and
 `lower-to-s0.py` does not yet lower dotted formals.
+
+
+## Layer 8 software binary floats
+
+```text
+python3 selfhost/k0/run-stage8-floats.py
+layer8 floats probe 6364 bytes, $0900..$0919 = [224, 65, 176, 65, 64, 65, 128, 63, 1, 1, 3, 128, 62, 32, 193, 0, 0, 1, 1, 1, 0, 128, 65]
+PASS: software binary floats through K0
+```
+
+`lower-floats.py` uses a two-byte binary float (8-bit mantissa, sign +
+7-bit biased exponent) and a self-contained S0 runtime with add, sub,
+mul, div, negate, comparisons, and int conversions.  It supports
+`define-float` variables/functions, `set-float!`, `let-float`, and
+`return-float`.  The probe covers exact fractional results, negative
+values, zero, function parameters, and a `let-float` binding.  Limits:
+about 2-3 decimal digits, no NaN/inf/subnormals, untrapped overflow,
+reserved helper/scratch names, and the layer is standalone from the
+Tetris pipeline.

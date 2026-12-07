@@ -27,6 +27,7 @@ FINISH_ADDR = 0x7F90
 PREP_SRC = os.path.join(K0, "bank-lift-prep.bin")
 FINISH_SRC = os.path.join(K0, "bank-lift-finish.bin")
 FINISH_LEN = 65
+NAME_TABLE = 0x7800
 
 
 def main():
@@ -57,6 +58,12 @@ def main():
     data = bytearray(prog)
     data.extend(b"\x00" * (DISPATCHER_ADDR - ORG - len(data)))
     data.extend(dispatcher)
+    # Symbol-name column table for the macro matcher at $7800.
+    lows = [0, 224, 192, 160, 128, 96, 64, 32]
+    highs = [0, 0, 1, 2, 3, 4, 5, 6]
+    for i in range(8):
+        data[NAME_TABLE - ORG + i] = lows[i]
+        data[NAME_TABLE - ORG + 8 + i] = highs[i]
     data.extend(b"\x00" * (PREP_ADDR - ORG - len(data)))
     data.extend(prep)
     data.extend(b"\x00" * (FINISH_ADDR - ORG - len(data)))

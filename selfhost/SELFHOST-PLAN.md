@@ -321,13 +321,18 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 
 - Layer 7 self-hosted templates: `lifter.scm` consumes raw
   `define-macro` forms and stores up to eight macros in bank-0
-  `$0F00-$12FF` (256 template tokens).  Later calls substitute argument
-  token ranges for parameters and spaced `, param` unquotes; a leading
-  spaced backtick is skipped.  `run-selfmacro.py`: two macros
-  `inc`/`dbl`, `(dbl (inc 20))` -> 42, 103-byte target, raw source
-  without host macro lowering.  Limits: spaced backtick/comma only,
-  no `,@`, unquote only a parameter symbol, 8 macros/256 tokens, no
-  hygiene.  Host `lower-map.py` remains for standard syntax.
+  `$0F00-$12FF` (256 template tokens).  At store time it skips the
+  leading backtick and rewrites unquoted parameter references to
+  internal markers: type 6 substitutes an argument token range, type 7
+  splices it (stripping the outer parentheses of a list-shaped
+  argument).  Spaced `, x`/`,@ x` and glued `,x`/`,@x` are both
+  supported; glued names are matched with the `$7800` symbol-column
+  table.  `run-selfmacro.py`: `inc`/`dbl` -> 42.  `run-selfmacro-unspaced.py`:
+  glued `,f`, glued `,@xs`, unspaced `,a`, spaced `, f`, spaced
+  `,@ xs` -> `[42,42,42]` (168-byte target).  Limits: 8 macros/256
+  tokens, unquote only a parameter symbol, no plain substitution
+  without `,`, textual splicing, no hygiene.  Lifter: 8,190 bytes
+  (`$4000-$5FFD`), two bytes below the 8 KB bank-2 limit.
 
 - Layer 8 character literals: `lower-map.py`/`lower-quasi.py`/
   `lower-data.py` translate `#\A`, `#\Space`, `#\Newline`, `#\Tab`,
@@ -352,3 +357,15 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   (no re-entrant use of one call site), rest is not a first-class list,
   no `apply`/`cdr`, and `lower-to-s0.py` does not yet lower dotted
   formals.
+
+- Layer 8 software binary floats: `lower-floats.py` implements a
+  self-contained two-byte float format (8-bit mantissa, sign + 7-bit
+  biased exponent) in 21 S0 helper defuns, with `f+ f- f* f/ fneg`,
+  `f= f< f> f<= f>= f<>`, `int->f`, `f->int`, `define-float` variables
+  and functions, `set-float!`, `let-float`, and `return-float`.
+  `run-stage8-floats.py`: 6,364-byte target, 23 result bytes covering
+  add/sub/mul/div, comparisons, conversion, functions, `let-float`,
+  negatives, zero.  Limits: 8-bit mantissa, no NaN/inf/subnormals,
+  exponent 1..127, overflow untrapped, division by zero returns zero;
+  standalone (Tetris pipeline unchanged).  K0's 255-token form limit
+  forced `fadd`/`fmul`/`fdiv`/`flt` to be split.

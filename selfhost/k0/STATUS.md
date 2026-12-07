@@ -1337,38 +1337,63 @@ lifter matches.  Up to eight macros are stored in bank-0 compile memory:
 - template start/length at `$0F60/$0F68`;
 - template token type/lo/hi at `$1000/$1100/$1200` (256 tokens total).
 
-A later form containing `(<macro> args...)` is expanded by copying the
-template and replacing parameter tokens, or spaced `, <param>` markers,
-with the corresponding argument token ranges.  A leading spaced
-backtick marker is skipped.  Expansion repeats up to eight rounds.
+At store time a leading spaced backtick is skipped, and unquoted
+parameter references are rewritten to internal marker types:
+
+- type 6: substitute the argument token range;
+- type 7: splice the argument token range, stripping the outer
+  parentheses when the argument is a list form.
+
+Both spaced markers (`, x`, `,@ x`) and glued markers (`,x`, `,@x`)
+are recognized.  A glued marker is matched against the stored
+parameter names with the `$7800` symbol-column table and the combined
+`param-match` matcher.
 
 ```text
 python3 selfhost/k0/run-selfmacro.py
 self-hosted macro probe 103 bytes, $0900 = 42 (want 42)
 PASS: bank-2 define-macro template expansion
+
+python3 selfhost/k0/run-selfmacro-unspaced.py
+self-hosted macro probe 168 bytes, $0900..$0902 = [42, 42, 42] (want [42, 42, 42])
+PASS: bank-2 unspaced quasiquote and ,@ splicing
 ```
 
-Probe source is fed directly to K0, without `lower-map.py`:
+The second probe is fed directly to K0, without `lower-map.py`:
 
 ```scheme
-(define-macro inc (x) ` (+ , x 1))
-(define-macro dbl (x) ` (+ , x , x))
-(poke 2304 (dbl (inc 20)))
-(while (= 1 1) 0)
+(define-macro callf (f xs) `(,f ,@xs))
+(define-macro add2 (a b) `(+ ,a ,b))
+(define-macro callg (f xs) `(, f ,@ xs))
+(defun add3 (a b c) (begin (+ a (+ b c))))
+(poke 2304 (callf add3 (10 20 12)))
+(poke 2305 (add2 20 22))
+(poke 2306 (callg add3 (1 2 39)))
 ```
 
-The call becomes `(+ (inc 20) (inc 20))`, then
-`(+ (+ 20 1) (+ 20 1))` = 42.  It covers two macros, unquote
-substitution, and nested expansion rounds.
+It covers glued `,f`, glued `,@xs`, unspaced `,a`/`,b`, spaced `, f`,
+and spaced `,@ xs`; all three results are 42.  `,@xs` expands
+`(10 20 12)` to `10 20 12` before copying.
 
-Limits: at most eight macros and 256 template tokens; the quasiquote
-and unquote markers must be space-separated because K0's tokenizer does
-not split backtick/comma; `,@` is not supported; unquote only accepts a
-parameter symbol (not an arbitrary expression); no hygiene.  The host
-`lower-map.py` quasiquote macro path remains for standard syntax.
+Limits: at most eight macros and 256 template tokens; unquote only
+accepts a parameter symbol (not an arbitrary expression); plain
+parameters without `,` are stored literally; splicing is textual and
+expects a list-shaped argument; no hygiene.  The host `lower-map.py`
+quasiquote macro path remains for standard syntax.
 
-Lifter image: 7,714 bytes (`$4000-$5E21`), still below the bank-2 queue
-at `$6000`.
+Lifter image: 8,190 bytes (`$4000-$5FFD`), two bytes below the 8 KB
+bank-2 limit / queue at `$6000`.  Any further macro feature needs code
+to be moved or another bank.
+
+Lifter regression:
+
+```text
+run-bank-lift.py: NESTED 12, LETSTAR 22, LET 15, NAMED 14
+run-bank-queue.py: queued $0900=9, current $0901=7
+run-stage6e: [7,1,4,5,6,7,8,9]
+run-stage8-do: 106
+run-stage3i: 8
+```
 
 Regression:
 
@@ -1467,3 +1492,54 @@ must not be re-entered before its rest list is consumed; rest is a data
 id, not a first-class Scheme list; `apply` and `cdr` are unsupported.
 Dotted formals require `lower-map.py`; the Tetris pipeline
 (`lower-to-s0.py`) does not yet handle them.
+
+## Layer 8: software binary floats
+
+`lower-floats.py` is a self-contained S0 floating-point layer; it does
+not call the Atari OS FP ROM.  A float is two bytes:
+
+- low byte: 8-bit mantissa fraction;
+- high byte: bit 7 sign, bits 6..0 biased exponent.
+
+A nonzero value is `(256 + low) / 256 * 2 ** (exponent - 64)`; zero is
+two zero bytes.  Float values pass low byte first; arithmetic returns
+the low byte in A and the high byte in global `frh`.
+
+Supported forms:
+
+- `f+ f- f* f/ fneg`
+- `f= f< f> f<= f>= f<>`
+- `int->f`, `f->int`
+- `define-float` variables and functions, `set-float!`, `let-float`,
+  `return-float`.
+
+```text
+python3 selfhost/k0/run-stage8-floats.py
+layer8 floats probe 6364 bytes, $0900..$0919 = [224, 65, 176, 65, 64, 65, 128, 63, 1, 1, 3, 128, 62, 32, 193, 0, 0, 1, 1, 1, 0, 128, 65]
+PASS: software binary floats through K0
+```
+
+The probe covers:
+
+- `1.5 + 2.25 = 3.75` -> `224,65`
+- `1.5 * 2.25 = 3.375` -> `176,65`
+- `3.75 / 1.5 = 2.5` -> `64,65`
+- `2.25 - 1.5 = 0.75` -> `128,63`
+- comparisons -> `1,1,1,0`
+- `f->int 3.375` -> `3`
+- a float function `favg` -> `0.375` (`128,62`)
+- `fneg 2.25` -> `-2.25` (`32,193`)
+- `0.0 + 0.0` -> `0,0`
+- `let-float` + `fscale` -> `3.0` (`128,65`)
+
+The runtime uses 21 small S0 defuns.  K0 limits a form to 255 tokens
+and 1 KB of code, so `fadd`, `fmul`, `fdiv`, and `flt` are split into
+smaller helpers; `lower-floats.py` rejects any emitted form above 255
+tokens.
+
+Limits: 8-bit mantissa (about 2-3 decimal digits), no NaN/infinity/
+subnormal support, exponent range 1..127; overflow is not trapped and
+division by zero returns zero.  The runtime reserves the helper names
+(`fadd`, `fmul`, ...) and scratch globals (`frh`, `fmaL`, `p0`, ...);
+user code must not reuse them.  The layer is standalone:
+`lower-to-s0.py`/Tetris do not use floats yet.
