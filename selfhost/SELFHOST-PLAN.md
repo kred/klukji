@@ -310,9 +310,11 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   dispatches binding-list `let` to `expand-letstar i 0`, and retries an
   unsupported named let as a plain let when the loop name is unused.
   Named `let` also accepts a `begin`-wrapped then branch with statements
-  before the recursive call.  `layer1.bin` 8,167 bytes (25 free);
-  layer-2 probe `[5,5,10,7]`; new
-  `run-stage2b-layer2b-named.py` begin-branch probe `[10]`;
+  before the recursive call, and a base-less `when` body.
+  `layer1.bin` 8,184 bytes (8 free);
+  layer-2 probe `[5,5,10,7]`; begin-branch probe `[10]`
+  (`run-stage2b-layer2b-named.py`) and `when`-body probe `[10]`
+  (`run-stage2b-layer2c-when.py`);
   `run-bank-lift.py` LET 15, NAMED 14.  Plain let uses sequential
   set! semantics, so dependent initializers behave like let*.
 

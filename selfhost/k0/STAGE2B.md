@@ -139,11 +139,13 @@ PASS: let* + letrec + named let + internal define through $8000
 Bindings lower to globals (`set!`); `letrec` zero-initializes first;
 internal `define` becomes `set!`; named `let` lowers the standard
 `(if test (loop args) base)` shape, including a `begin`-wrapped then
-branch with statements before the recursive call, to a `while` with
+branch with statements before the recursive call and a base-less
+`when` body, to a `while` with
 reverse-order updates.  This is enough for the layer-2 probes but not
 lexical scoping; closures are layer 3.  The combined layer-1/2 overlay
-is 8,167 bytes.  `run-stage2b-layer2b-named.py` checks the begin
-branch: `$0900 = 10`.
+is 8,184 bytes.  `run-stage2b-layer2b-named.py` checks the begin
+branch and `run-stage2b-layer2c-when.py` the base-less `when` body;
+both give `$0900 = 10`.
 
 K0 now stages call arguments on the stack and pops them into the
 callee's slots in reverse, fixing recursive multi-argument calls
