@@ -358,6 +358,25 @@
     0))
 
 ;; ---- environment / capture analysis ----------------------------
+(define (add-params off lim)
+  (begin
+    (set! c2 (find-close p))
+    (if (> c2 lim)
+        (begin
+          (set! q (+ p off))
+          (if (= (tt q) 1)
+              (begin
+                (set! qc (find-close q))
+                (set! q (+ q 1))
+                (while (< q qc)
+                  (if (= (tt q) 4)
+                      (begin (aset! 31872 ne (tl q)) (set! ne (+ ne 1)))
+                      0)
+                  (set! q (+ q 1))))
+              0))
+        0)
+    0))
+
 (define (build-env limit)
   (begin
     (set! ne 0)
@@ -365,55 +384,9 @@
     (while (< p limit)
       (if (= (tt p) 1)
           (begin
-            (if (sym-lambda (+ p 1))
-                (begin
-                  (set! c2 (find-close p))
-                  (if (> c2 limit)
-                      (begin
-                        (set! q (+ p 2))
-                        (if (= (tt q) 1)
-                            (begin
-                              (set! qc (find-close q))
-                              (set! q (+ q 1))
-                              (while (< q qc)
-                                (if (= (tt q) 4)
-                                    (begin
-                                      (aset! 31872 ne (tl q))
-                                      (set! ne (+ ne 1)))
-                                    0)
-                                (set! q (+ q 1)))
-                              0)
-                            0)
-                        0)
-                      0)
-                  0)
-                0)
+            (if (sym-lambda (+ p 1)) (add-params 2 limit) 0)
             ;; Enclosing defun parameters are lexical too.
-            (if (= (tt (+ p 1)) 5)
-                (if (= (tl (+ p 1)) 24)
-                    (begin
-                      (set! c2 (find-close p))
-                      (if (> c2 limit)
-                          (begin
-                            (set! q (+ p 3))
-                            (if (= (tt q) 1)
-                                (begin
-                                  (set! qc (find-close q))
-                                  (set! q (+ q 1))
-                                  (while (< q qc)
-                                    (if (= (tt q) 4)
-                                        (begin
-                                          (aset! 31872 ne (tl q))
-                                          (set! ne (+ ne 1)))
-                                        0)
-                                    (set! q (+ q 1)))
-                                  0)
-                                0)
-                            0)
-                          0)
-                      0)
-                    0)
-                0)
+            (if (and (= (tt (+ p 1)) 5) (= (tl (+ p 1)) 24)) (add-params 3 limit) 0)
             ;; Enclosing let/let* bindings are lexical too.
             (if (> (sym-let (+ p 1)) 0)
                 (begin
@@ -770,22 +743,27 @@
     (aset! 42528 217 0)
     0))
 
+
+
+
 (define (reset-pass)
   (begin
     (aset! 46128 0 0)
     (aset! 46129 0 0)
     (aset! 46130 0 0)
     (aset! 46131 0 0)
-    (aset! 46132 0 0)                 ; runtime not queued
-    (aset! 46133 0 (abyte 53762 0))   ; pass
-    (aset! 46136 0 218)               ; next hidden id
-    (aset! 46137 0 0)                 ; next closure id
+    (aset! 46132 0 0)
+    (aset! 46133 0 (abyte 53762 0))
+    (aset! 46136 0 218)
+    (aset! 46137 0 0)
     (aset! 3840 0 0)
     (aset! 3841 0 0)
     (aset! 46086 0 0)
     (aset! 46093 0 0)
     (write-name)
     0))
+
+
 
 ;; ---- queue -> $BC00/$BD00/$BE00 -------------------------------
 (define (copy-queue)

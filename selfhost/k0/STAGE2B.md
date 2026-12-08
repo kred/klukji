@@ -528,7 +528,7 @@ expands to `(add3 10 20 12)`, `(+ 20 22)`, and `(add3 1 2 39)`, each
 no plain substitution without `,`, textual splicing, no self-hosted
 hygiene (the host path is hygienic: `run-stage7-macro-hygiene.py`
 renames template-bound names per expansion, `[42,64]`).
-Lifter: 7,907 bytes (`$4000-$5EE2`), 285 bytes below the 8 KB limit.
+Lifter: 7,751 bytes (`$4000-$5E46`), 441 bytes below the 8 KB limit.
 
 
 ## Layer 8 character literals

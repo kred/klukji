@@ -1462,13 +1462,16 @@ renaming there needs fresh-symbol allocation in K0's tables plus code
 space in the lifter (a store-time renaming implementation was tried
 after compacting the lifter to 7,934 bytes), but it compiled to
 ~9.5 KB and was reverted.  Further compaction (shared sym-match7
-matcher, zero-page global merges) brings the lifter to 7,907 bytes
-with 285 free and zero-page 70/75, still roughly 1.3 KB short of
-fitting the renaming implementation, so self-hosted hygiene remains
-a documented limitation.  Free template identifiers and named-let loop
+matcher, zero-page global merges, and factoring build-env's two
+parameter-collection blocks into add-params) brings the lifter to
+7,751 bytes with 441 free and zero-page 70/75.  A second, leaner
+hygiene implementation (form-array reuse, scan-max allocation)
+compiled to 9,590 bytes, i.e. 1,398 over the limit, so self-hosted
+hygiene remains a documented limitation blocked on substantially
+more compaction.  Free template identifiers and named-let loop
 names are not renamed in either path.
 
-Lifter image: 7,907 bytes (`$4000-$5EE2`), 285 bytes below the 8 KB
+Lifter image: 7,751 bytes (`$4000-$5E46`), 441 bytes below the 8 KB
 bank-2 limit / queue at `$6000`.
 
 Lifter regression:
