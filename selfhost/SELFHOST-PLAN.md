@@ -342,7 +342,7 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   tokens, unquote only a parameter symbol, no plain substitution
   without `,`, textual splicing, no self-hosted hygiene (host path
   hygienic, see below).  Lifter: 8,190 bytes
-  (`$4000-$5FFD`), two bytes below the 8 KB bank-2 limit.
+  (`$4000-$5FFD`), 258 bytes below the 8 KB bank-2 limit.
 
 - Layer 8 character literals: `lower-map.py`/`lower-quasi.py`/
   `lower-data.py` translate `#\A`, `#\Space`, `#\Newline`, `#\Tab`,

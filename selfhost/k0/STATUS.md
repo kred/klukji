@@ -1459,13 +1459,13 @@ Probe: `(let ((t 10)) (poke addr (+ t <caller t>)))` with caller
 `t=32` gives 42 (naive expansion: 20); `(let ((t <val>)) (poke addr
 (+ t t)))` gives 64.  The bank-2 self-hosted path has no hygiene yet:
 renaming there needs fresh-symbol allocation in K0's tables plus code
-space in the 8,190-byte lifter (2 bytes free), so it remains a
-documented limitation.  Free template identifiers and named-let loop
+space in the lifter (a store-time renaming implementation was tried
+after compacting the lifter to 7,934 bytes, but it compiled to ~9.5 KB
+and was reverted), so it remains a documented limitation.  Free template identifiers and named-let loop
 names are not renamed in either path.
 
-Lifter image: 8,190 bytes (`$4000-$5FFD`), two bytes below the 8 KB
-bank-2 limit / queue at `$6000`.  Any further macro feature needs code
-to be moved or another bank.
+Lifter image: 7,934 bytes (`$4000-$5EFD`), 258 bytes below the 8 KB
+bank-2 limit / queue at `$6000`.
 
 Lifter regression:
 

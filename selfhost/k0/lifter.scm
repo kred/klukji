@@ -119,39 +119,24 @@
       0))
 
 ;; Array base 31616: params +0, captures +128, env +256.
-(define (in-params x n)
+(define (in-arr hi lo x n)
   (begin
     (set! k 0) (set! found 0)
     (while (< k n)
-      (if (= (abyte 31616 k) x)
-          (begin (set! found 1) (set! k (+ n 1))) 0)
-      (set! k (+ k 1)))
-    found))
-(define (in-caps x n)
-  (begin
-    (set! k 0) (set! found 0)
-    (while (< k n)
-      (if (= (abyte 31744 k) x)
-          (begin (set! found 1) (set! k (+ n 1))) 0)
-      (set! k (+ k 1)))
-    found))
-(define (in-env x n)
-  (begin
-    (set! k 0) (set! found 0)
-    (while (< k n)
-      (if (= (abyte 31872 k) x)
+      (if (= (mem-read hi (+ lo k)) x)
           (begin (set! found 1) (set! k (+ n 1))) 0)
       (set! k (+ k 1)))
     found))
 
-(define (in-let x n)
-  (begin
-    (set! k 0) (set! found 0)
-    (while (< k n)
-      (if (= (abyte 32000 k) x)
-          (begin (set! found 1) (set! k (+ n 1))) 0)
-      (set! k (+ k 1)))
-    found))
+(define (in-params x n) (in-arr 123 128 x n))
+
+(define (in-caps x n) (in-arr 124 0 x n))
+
+(define (in-env x n) (in-arr 124 128 x n))
+
+
+(define (in-let x n) (in-arr 125 0 x n))
+
 
 (define (sym-let p0)
   (if (= (tt p0) 4)
@@ -169,14 +154,17 @@
 
 ;; Add the bindings of the let/let* form at p to env (which=1) or
 ;; to the let-bound list (which=0).
+(define (add-name x which)
+  (if (= which 1)
+      (begin (aset! 31872 ne x) (set! ne (+ ne 1)))
+      (begin (aset! 32000 nlet x) (set! nlet (+ nlet 1)))))
+
 (define (add-let p which)
   (begin
     (set! q (+ p 2))
     (if (= (tt q) 4)
         (begin
-          (if (= which 1)
-              (begin (aset! 31872 ne (tl q)) (set! ne (+ ne 1)))
-              (begin (aset! 32000 nlet (tl q)) (set! nlet (+ nlet 1))))
+          (add-name (tl q) which)
           (set! q (+ q 1)))
         0)
     (if (= (tt q) 1)
@@ -186,16 +174,13 @@
           (while (< q qc)
             (if (= (tt q) 1)
                 (begin
-                  (if (= (tt (+ q 1)) 4)
-                      (if (= which 1)
-                          (begin (aset! 31872 ne (tl (+ q 1))) (set! ne (+ ne 1)))
-                          (begin (aset! 32000 nlet (tl (+ q 1))) (set! nlet (+ nlet 1))))
-                      0)
+                  (if (= (tt (+ q 1)) 4) (add-name (tl (+ q 1)) which) 0)
                   (set! q (+ (find-close q) 1)))
                 (set! q (+ q 1))))
           0)
         0)
     0))
+
 
 (define (collect-lets bc c)
   (begin
@@ -282,13 +267,18 @@
 
 ;; call<n> takes f plus n arguments.  Parameter slots: 211=f,
 ;; 212..=arguments.  Body writes $0AE0/$0AE1.. then jsr $1B40.
-(define (queue-call n sid)
+(define (qdefun hid)
   (begin
     (qstart)
     (qput 1 0 0)
-    (qput 5 24 0)                     ; defun
-    (qput 4 sid 0)
+    (qput 5 24 0)
+    (qput 4 hid 0)
     (qput 1 0 0)
+    0))
+
+(define (queue-call n sid)
+  (begin
+    (qdefun sid)
     (qput 4 211 0)                    ; f
     (set! i 0)
     (while (< i n)
@@ -332,18 +322,12 @@
 ;; ---- hidden defuns --------------------------------------------
 (define (build-hidden hid np nc bc c)
   (begin
-    (qstart)
-    (qput 1 0 0)
-    (qput 5 24 0)                     ; defun
-    (qput 4 hid 0)
-    (qput 1 0 0)
+    (qdefun hid)
     (set! p 0)
-    (while (< p np)
-      (qput 4 (abyte 31616 p) 0)
-      (set! p (+ p 1)))
-    (set! p 0)
-    (while (< p nc)
-      (qput 4 (abyte 31744 p) 0)
+    (while (< p (+ np nc))
+      (if (< p np)
+          (qput 4 (abyte 31616 p) 0)
+          (qput 4 (abyte 31744 (- p np)) 0))
       (set! p (+ p 1)))
     (qput 2 0 0)
     (qput 1 0 0)
@@ -686,10 +670,7 @@
 (define (copy-arg a b)
   (begin
     (while (not (> a b))
-      (aset! 31232 tn (tt a))
-      (aset! 31360 tn (tl a))
-      (aset! 31488 tn (th a))
-      (set! tn (+ tn 1))
+      (nput (tt a) (tl a) (th a))
       (set! a (+ a 1)))
     0))
 
@@ -735,11 +716,7 @@
             (set! mact 1))
           0)
       (if (= mact 0)
-          (begin
-            (aset! 31232 tn (abyte 4096 (+ mstart q)))
-            (aset! 31360 tn (abyte 4352 (+ mstart q)))
-            (aset! 31488 tn (abyte 4608 (+ mstart q)))
-            (set! tn (+ tn 1)))
+          (nput (abyte 4096 (+ mstart q)) (abyte 4352 (+ mstart q)) (abyte 4608 (+ mstart q)))
           0)
       (set! q (+ q 1)))
     (replace-range start c tn)
