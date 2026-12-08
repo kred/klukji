@@ -29,7 +29,7 @@
 (define q 0)
 (define c 0)
 (define c2 0)
-(define pc 0)
+(define b 0)
 (define pclose 0)
 (define qc 0)
 (define bc 0)
@@ -44,22 +44,22 @@
 (define k 0)
 (define hid 0)
 (define cid 0)
-(define olen 0)
+(define cid 0)
 (define sh 0)
 (define found 0)
-(define done 0)
+(define changed 0)
 (define qcount 0)
-(define hdrlo 0)
-(define hdrhi 0)
+(define rl 0)
+(define rh 0)
 (define wl 0)
 (define wh 0)
 (define rl 0)
 (define rh 0)
 (define il 0)
 (define ih 0)
-(define cnt 0)
+(define found 0)
 (define rt 0)
-(define skip 0)
+(define changed 0)
 (define rounds 0)
 (define changed 0)
 (define mtlen 0)
@@ -99,24 +99,15 @@
       (set! j (+ j 1)))
     (- j 1)))
 
+(define (sym-match7 sid a b c d e f g)
+  (if (and (= (abyte 40960 sid) a) (= (abyte 41184 sid) b)
+           (= (abyte 41408 sid) c) (= (abyte 41632 sid) d)
+           (= (abyte 41856 sid) e) (= (abyte 42080 sid) f)
+           (= (abyte 42304 sid) g)) 1 0))
+
 (define (sym-lambda p0)
-  (if (= (tt p0) 4)
-      (begin
-        (set! sid (tl p0))
-        (if (= (abyte 40960 sid) 108)
-            (if (= (abyte 41184 sid) 97)
-                (if (= (abyte 41408 sid) 109)
-                    (if (= (abyte 41632 sid) 98)
-                        (if (= (abyte 41856 sid) 100)
-                            (if (= (abyte 42080 sid) 97)
-                                (if (= (abyte 42304 sid) 0) 1 0)
-                                0)
-                            0)
-                        0)
-                    0)
-                0)
-            0))
-      0))
+  (if (= (tt p0) 4) (sym-match7 (tl p0) 108 97 109 98 100 97 0) 0))
+
 
 ;; Array base 31616: params +0, captures +128, env +256.
 (define (in-arr hi lo x n)
@@ -140,17 +131,10 @@
 
 (define (sym-let p0)
   (if (= (tt p0) 4)
-      (begin
-        (set! sid (tl p0))
-        (if (= (abyte 40960 sid) 108)
-            (if (= (abyte 41184 sid) 101)
-                (if (= (abyte 41408 sid) 116)
-                    (if (= (abyte 41632 sid) 0) 1
-                        (if (= (abyte 41632 sid) 42) 2 0))
-                    0)
-                0)
-            0))
+      (if (= (sym-match7 (tl p0) 108 101 116 0 0 0 0) 1) 1
+          (if (= (sym-match7 (tl p0) 108 101 116 42 0 0 0) 1) 2 0))
       0))
+
 
 ;; Add the bindings of the let/let* form at p to env (which=1) or
 ;; to the let-bound list (which=0).
@@ -224,15 +208,15 @@
 
 (define (qstart)
   (begin
-    (set! hdrlo (abyte 46130 0))
-    (set! hdrhi (abyte 46131 0))
-    (qtype! hdrhi hdrlo 0)
+    (set! rl (abyte 46130 0))
+    (set! rh (abyte 46131 0))
+    (qtype! rh rl 0)
     (winc)
     (set! qcount 0)
     0))
 
 (define (qend)
-  (begin (qtype! hdrhi hdrlo qcount) 0))
+  (begin (qtype! rh rl qcount) 0))
 
 (define (queue-aset blo bhi idx val)
   (begin
@@ -250,20 +234,17 @@
 (define (call-number sid)
   (begin
     (set! k 0)
-    (if (= (abyte 40960 sid) 99)
-        (if (= (abyte 41184 sid) 97)
-            (if (= (abyte 41408 sid) 108)
-                (if (= (abyte 41632 sid) 108)
-                    (begin
-                      (if (= (abyte 41856 sid) 49) (set! k 1) 0)
-                      (if (= (abyte 41856 sid) 50) (set! k 2) 0)
-                      (if (= (abyte 41856 sid) 51) (set! k 3) 0)
-                      (if (= (abyte 41856 sid) 52) (set! k 4) 0))
-                    0)
-                0)
-            0)
+    (if (and (= (nchar sid 0) 99) (= (nchar sid 1) 97)
+             (= (nchar sid 2) 108) (= (nchar sid 3) 108))
+        (begin
+          (set! nca (nchar sid 4))
+          (if (= nca 49) (set! k 1) 0)
+          (if (= nca 50) (set! k 2) 0)
+          (if (= nca 51) (set! k 3) 0)
+          (if (= nca 52) (set! k 4) 0))
         0)
     k))
+
 
 ;; call<n> takes f plus n arguments.  Parameter slots: 211=f,
 ;; 212..=arguments.  Body writes $0AE0/$0AE1.. then jsr $1B40.
@@ -305,7 +286,7 @@
 
 (define (queue-runtime)
   (begin
-    (aset! 46132 0 1)                 ; runtime done
+    (aset! 46132 0 1)                 ; runtime changed
     (queue-call 1 206)
     (queue-call 2 207)
     (queue-call 3 208)
@@ -352,18 +333,18 @@
 
 (define (replace-range start c nn)
   (begin
-    (set! olen (+ (- c start) 1))
-    (if (< nn olen)
+    (set! cid (+ (- c start) 1))
+    (if (< nn cid)
         (begin
-          (set! sh (- olen nn))
+          (set! sh (- cid nn))
           (set! j (+ c 1))
           (while (< j nt)
             (put (- j sh) (tt j) (tl j) (th j))
             (set! j (+ j 1)))
           (set! nt (- nt sh)))
-        (if (> nn olen)
+        (if (> nn cid)
             (begin
-              (set! sh (- nn olen))
+              (set! sh (- nn cid))
               (set! j (- nt 1))
               (while (> j c)
                 (put (+ j sh) (tt j) (tl j) (th j))
@@ -450,14 +431,14 @@
     (set! c (find-close start))
     (if (< c nt)
         (begin
-          (set! pc (+ start 2))
-          (if (= (tt pc) 1)
+          (set! b (+ start 2))
+          (if (= (tt b) 1)
               (begin
-                (set! pclose (find-close pc))
+                (set! pclose (find-close b))
                 (if (< pclose c)
                     (begin
                       (set! np 0)
-                      (set! p (+ pc 1))
+                      (set! p (+ b 1))
                       (while (< p pclose)
                         (if (= (tt p) 4)
                             (begin
@@ -528,33 +509,12 @@
 (define (define-macro-form)
   (begin
     (set! found 0)
-    (if (> nt 1)
-        (if (= (tt 0) 1)
-            (if (= (tt 1) 4)
-                (begin
-                  (set! mact (tl 1))
-                  (if (= (abyte 40960 mact) 100)
-                      (if (= (abyte 41184 mact) 101)
-                          (if (= (abyte 41408 mact) 102)
-                              (if (= (abyte 41632 mact) 105)
-                                  (if (= (abyte 41856 mact) 110)
-                                      (if (= (abyte 42080 mact) 101)
-                                          (if (= (abyte 42304 mact) 45)
-                                              (if (= (abyte 42528 mact) 109)
-                                                  (set! found 1)
-                                                  0)
-                                              0)
-                                          0)
-                                      0)
-                                  0)
-                              0)
-                          0)
-                      0)
-                  0)
-                0)
-            0)
+    (if (and (> nt 1) (= (tt 0) 1) (= (tt 1) 4))
+        (if (and (= (sym-match7 (tl 1) 100 101 102 105 110 101 45) 1)
+                 (= (abyte 42528 (tl 1)) 109)) (set! found 1) 0)
         0)
     found))
+
 
 (define (store-macro)
   (begin
@@ -756,11 +716,11 @@
     (aset! 46131 0 0)
     (aset! 46086 0 0)
     (set! nt (abyte 46081 0))
-    (set! skip 0)
+    (set! changed 0)
     (if (define-macro-form)
-        (begin (store-macro) (set! skip 1))
+        (begin (store-macro) (set! changed 1))
         0)
-    (if (= skip 0)
+    (if (= changed 0)
         (begin
           (set! rounds 0)
           (set! changed 1)
@@ -780,15 +740,15 @@
               0
               (begin
                 (set! i (- nt 2))
-                (set! done 0)
-                (while (= done 0)
+                (set! changed 0)
+                (while (= changed 0)
                   (if (= (tt i) 1)
                       (if (sym-lambda (+ i 1))
                           (if (< (find-close i) nt) (lift-at i) 0)
                           0)
                       0)
                   (if (= i 0)
-                      (set! done 1)
+                      (set! changed 1)
                       (set! i (- i 1)))))))
         0)
     (aset! 46081 0 nt)
@@ -837,13 +797,13 @@
     (if (and (= rl wl) (= rh wh))
         (begin (aset! 46088 0 0) (aset! 46086 0 0))
         (begin
-          (set! cnt (qtype-at rh rl))
+          (set! found (qtype-at rh rl))
           (set! il rl)
           (set! ih rh)
           (set! il (+ il 1))
           (if (= il 0) (set! ih (+ ih 1)) 0)
           (set! i 0)
-          (while (< i cnt)
+          (while (< i found)
             (aset! 48128 i (qtype-at ih il))
             (aset! 48384 i (qlo-at ih il))
             (aset! 48640 i (qhi-at ih il))
@@ -852,7 +812,7 @@
             (set! i (+ i 1)))
           (aset! 46128 0 il)
           (aset! 46129 0 ih)
-          (aset! 46088 0 cnt)
+          (aset! 46088 0 found)
           (if (and (= il wl) (= ih wh))
               (aset! 46086 0 0)
               (aset! 46086 0 1))))

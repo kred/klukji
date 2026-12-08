@@ -1460,11 +1460,15 @@ Probe: `(let ((t 10)) (poke addr (+ t <caller t>)))` with caller
 (+ t t)))` gives 64.  The bank-2 self-hosted path has no hygiene yet:
 renaming there needs fresh-symbol allocation in K0's tables plus code
 space in the lifter (a store-time renaming implementation was tried
-after compacting the lifter to 7,934 bytes, but it compiled to ~9.5 KB
-and was reverted), so it remains a documented limitation.  Free template identifiers and named-let loop
+after compacting the lifter to 7,934 bytes), but it compiled to
+~9.5 KB and was reverted.  Further compaction (shared sym-match7
+matcher, zero-page global merges) brings the lifter to 7,907 bytes
+with 285 free and zero-page 70/75, still roughly 1.3 KB short of
+fitting the renaming implementation, so self-hosted hygiene remains
+a documented limitation.  Free template identifiers and named-let loop
 names are not renamed in either path.
 
-Lifter image: 7,934 bytes (`$4000-$5EFD`), 258 bytes below the 8 KB
+Lifter image: 7,907 bytes (`$4000-$5EE2`), 285 bytes below the 8 KB
 bank-2 limit / queue at `$6000`.
 
 Lifter regression:
