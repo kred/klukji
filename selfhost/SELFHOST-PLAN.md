@@ -309,12 +309,13 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 - Layer 2 plain let + named-let fallback: the `$8000` overlay now
   dispatches binding-list `let` to `expand-letstar i 0`, and retries an
   unsupported named let as a plain let when the loop name is unused.
-  Named `let` also accepts a `begin`-wrapped then branch with statements
-  before the recursive call, and a base-less `when` body.
-  `layer1.bin` 8,184 bytes (8 free);
-  layer-2 probe `[5,5,10,7]`; begin-branch probe `[10]`
-  (`run-stage2b-layer2b-named.py`) and `when`-body probe `[10]`
-  (`run-stage2b-layer2c-when.py`);
+  Named `let` accepts a `begin`-wrapped then branch, a base-less
+  `when` or inverted `unless` body, and a body `begin` prelude before
+  the if/when/unless (prelude runs before the test each iteration).
+  The eleven exact symbol matchers were compacted into one
+  `sym-match` helper.  `layer1.bin` 7,530 bytes (662 free);
+  layer-2 probe `[5,5,10,7]`; begin-branch `[10]`, `when` `[10]`,
+  `unless` `[10]`, prelude `[15,15]` probes.
   `run-bank-lift.py` LET 15, NAMED 14.  Plain let uses sequential
   set! semantics, so dependent initializers behave like let*.
 
