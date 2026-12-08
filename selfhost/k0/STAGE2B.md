@@ -525,7 +525,9 @@ range, type 7 splices it.  Spaced and glued forms are supported:
 `,x`, `,@x`, `, x`, `,@ x`.  The second probe uses all four and
 expands to `(add3 10 20 12)`, `(+ 20 22)`, and `(add3 1 2 39)`, each
 42.  Limits: eight macros/256 tokens, unquote only a parameter symbol,
-no plain substitution without `,`, textual splicing, no hygiene.
+no plain substitution without `,`, textual splicing, no self-hosted
+hygiene (the host path is hygienic: `run-stage7-macro-hygiene.py`
+renames template-bound names per expansion, `[42,64]`).
 Lifter: 8,190 bytes (`$4000-$5FFD`), two bytes below the 8 KB limit.
 
 

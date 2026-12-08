@@ -340,7 +340,8 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   glued `,f`, glued `,@xs`, unspaced `,a`, spaced `, f`, spaced
   `,@ xs` -> `[42,42,42]` (168-byte target).  Limits: 8 macros/256
   tokens, unquote only a parameter symbol, no plain substitution
-  without `,`, textual splicing, no hygiene.  Lifter: 8,190 bytes
+  without `,`, textual splicing, no self-hosted hygiene (host path
+  hygienic, see below).  Lifter: 8,190 bytes
   (`$4000-$5FFD`), two bytes below the 8 KB bank-2 limit.
 
 - Layer 8 character literals: `lower-map.py`/`lower-quasi.py`/
@@ -378,3 +379,12 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   exponent 1..127, overflow untrapped, division by zero returns zero;
   standalone (Tetris pipeline unchanged).  K0's 255-token form limit
   forced `fadd`/`fmul`/`fdiv`/`flt` to be split.
+
+- Layer 7 host macro hygiene: `lower-map.py` renames template-bound
+  `let`/`let*`/`lambda` names to fresh per-expansion symbols before
+  substitution; caller arguments are untouched.
+  `run-stage7-macro-hygiene.py`: `[42,64]` (307-byte target; naive
+  would capture and give 20).  Self-hosted bank-2 macros remain
+  unhygienic (needs fresh-symbol allocation for K0's tables and lifter
+  code space).  Free template identifiers and named-let loop names are
+  not renamed.

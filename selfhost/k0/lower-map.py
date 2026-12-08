@@ -50,6 +50,61 @@ def head(x):
     return x[0] if isinstance(x, list) and x else None
 
 
+HYG = {'n': 0, 'used': set()}
+
+
+def fresh_name(name):
+    while True:
+        HYG['n'] += 1
+        suffix = '$h' + str(HYG['n'])
+        cand = name[:max(1, 8 - len(suffix))] + suffix
+        if cand not in HYG['used']:
+            HYG['used'].add(cand)
+            return cand
+
+
+def hygienize(x, env=None):
+    """Rename template-bound let/let*/lambda names to fresh symbols."""
+    if env is None:
+        env = {}
+    if isinstance(x, str):
+        return env.get(x, x)
+    if not isinstance(x, list) or not x:
+        return x
+    h = head(x)
+    if h == 'quote':
+        return x
+    if h == 'let' and len(x) >= 3 and isinstance(x[1], list):
+        renames = {}
+        newbindings = []
+        for b in x[1]:
+            nb = fresh_name(b[0])
+            renames[b[0]] = nb
+            newbindings.append([nb] + [hygienize(y, env) for y in b[1:]])
+        env2 = dict(env)
+        env2.update(renames)
+        return ['let', newbindings] + [hygienize(y, env2) for y in x[2:]]
+    if h == 'let*' and len(x) >= 3 and isinstance(x[1], list):
+        env2 = dict(env)
+        newbindings = []
+        for b in x[1]:
+            nb = fresh_name(b[0])
+            newbindings.append([nb] + [hygienize(y, env2) for y in b[1:]])
+            env2[b[0]] = nb
+        return ['let*', newbindings] + [hygienize(y, env2) for y in x[2:]]
+    if h == 'lambda' and len(x) >= 3 and isinstance(x[1], list):
+        renames = {}
+        newparams = []
+        for p0 in x[1]:
+            np0 = fresh_name(p0)
+            renames[p0] = np0
+            newparams.append(np0)
+        env2 = dict(env)
+        env2.update(renames)
+        return ['lambda', newparams] + [hygienize(y, env2) for y in x[2:]]
+    return [hygienize(y, env) for y in x]
+
+
 def subst(x, env):
     if isinstance(x, str):
         return env.get(x, x)
@@ -70,7 +125,7 @@ def expand(x, macros):
     if isinstance(x[0], str) and x[0] in macros:
         params, body = macros[x[0]]
         env = dict(zip(params, x[1:]))
-        return expand(subst(body, env), macros)
+        return expand(subst(hygienize(body), env), macros)
     if head(x) == 'define-macro':
         return x
     return [expand(y, macros) for y in x]
@@ -282,6 +337,15 @@ def main():
         if head(f) == 'define-macro':
             sig = f[1]
             macros[sig[0]] = (sig[1:], f[2])
+    def collect_used(x):
+        if isinstance(x, str):
+            HYG['used'].add(x)
+        elif isinstance(x, list):
+            for y in x:
+                collect_used(y)
+
+    for f in forms:
+        collect_used(f)
     forms = [expand(f, macros) for f in forms if head(f) != 'define-macro']
     forms = lower_case_lambdas(forms)
 

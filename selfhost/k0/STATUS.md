@@ -1437,8 +1437,31 @@ and spaced `,@ xs`; all three results are 42.  `,@xs` expands
 Limits: at most eight macros and 256 template tokens; unquote only
 accepts a parameter symbol (not an arbitrary expression); plain
 parameters without `,` are stored literally; splicing is textual and
-expects a list-shaped argument; no hygiene.  The host `lower-map.py`
-quasiquote macro path remains for standard syntax.
+expects a list-shaped argument; no hygiene in the self-hosted path.
+The host `lower-map.py` quasiquote macro path remains for standard
+syntax and does hygienic renaming (see below).
+
+## Layer 7: host macro hygiene
+
+`lower-map.py` renames template-bound `let`/`let*`/`lambda` names to
+fresh per-expansion symbols (`name$hN`, unique in the file, ≤8 chars)
+before substitution.  Caller argument tokens are untouched, so an
+argument that mentions a caller variable with the same name as a
+template temporary is no longer captured.
+
+```text
+python3 selfhost/k0/run-stage7-macro-hygiene.py
+layer7 hygiene probe 307 bytes, $0900..$0901 = [42, 64] (want [42, 64])
+PASS: host macro hygiene (bound template names renamed)
+```
+
+Probe: `(let ((t 10)) (poke addr (+ t <caller t>)))` with caller
+`t=32` gives 42 (naive expansion: 20); `(let ((t <val>)) (poke addr
+(+ t t)))` gives 64.  The bank-2 self-hosted path has no hygiene yet:
+renaming there needs fresh-symbol allocation in K0's tables plus code
+space in the 8,190-byte lifter (2 bytes free), so it remains a
+documented limitation.  Free template identifiers and named-let loop
+names are not renamed in either path.
 
 Lifter image: 8,190 bytes (`$4000-$5FFD`), two bytes below the 8 KB
 bank-2 limit / queue at `$6000`.  Any further macro feature needs code
