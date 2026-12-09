@@ -1,5 +1,10 @@
 # Native self-hosting compiler core
 
+> Historical note (2026-12-09): the `bcomp` partitioner described below is
+> the earlier generation. The current self-hosting compiler is K0 in
+> [`k0/`](k0/); see [`SELFHOST-PLAN.md`](SELFHOST-PLAN.md) and
+> [`k0/STATUS.md`](k0/STATUS.md).
+
 The Atari side is a **scoped** compiler for the core language, not a build of
 the full 1.1 MB host compiler.  See `ATARI-SCOPE.md` for the supported forms,
 runtime preludes, limitations, and verification targets.

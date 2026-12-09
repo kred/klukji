@@ -257,7 +257,8 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 - Layer 3 pending-form queue: `run-bank-queue.py` extends the bridge with
   `bank-queue.s`/`bank-queue.bin` (bank-2 module at `$4000`) and the
   `$BB00` prep/`$BB80` finish services in `bank-drain-prep.*` and
-  `bank-drain-finish.*`.  The bank-2 module relocates the drain service,
+  `bank-drain-finish.*` (since removed; superseded by
+  `bank-lift-prep.bin`/`bank-lift-finish.bin`).  The bank-2 module relocates the drain service,
   arms `$B406` when it sees the probe form, and the inline `runpass`
   drain compiles the queued tokens through the overlay + `compf` before
   the current form.  Probe: input `(poke 2305 7)`, queued

@@ -1043,11 +1043,13 @@ Runtime-length splicing remains.
 The token bridge now feeds a pending-form queue.  A bank-2 module at
 `$4000` (`bank-queue.s`, 219 bytes) relocates the bank-0 drain service
 to `$BB00/$BB80`, inspects the mirrored tokens, and sets `$B406` when it
-sees the probe form.  `bank-drain-prep.s` saves the current tokens
+sees the probe form.  `bank-drain-prep.s` (removed; superseded by
+`bank-lift-prep.bin`) saved the current tokens
 (`$7000/$7200/$7400` to `$5A00/$5B00/$5C00`) plus `nt/tp/sn`, loads the
 queued tokens from `$5000/$5100/$5200`, and replaces `$B401` with the
 queued `nt` from `$B408`.  The small inline `runpass` drain then calls
-the overlay at `$8000` and `compf`, and `bank-drain-finish.s` restores
+the overlay at `$8000` and `compf`, and `bank-drain-finish.s` (likewise
+removed) restored
 the current form before its normal compile.
 
 Two K0 ceilings shaped the design:

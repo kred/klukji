@@ -24,38 +24,17 @@ Klukji is a self-contained 8-bit development stack:
   ghost piece, hold/next previews, NES-inspired gravity, a 31-second classical score, sound effects,
   a black playfield well driven by PMG sprites, and an automated emulator
   test suite.
-- **A native bootstrap**: `selfhost/` contains the portable compiler core that
-  runs under DOS 2.5 on a 130XE, compiles itself byte-identically, and builds
-  Tetris natively. It uses the 130XE extended banks for compiler tables, map
-  metadata, and executable overlays. A real code-generation pass (`s-cond`)
-  now runs from bank 2 and the partitioned compiler still reproduces stage 3
-  byte-for-byte. The partitioner now removes moved procedure bodies and
-  compacts the resident image. Native lowerings of the main compiler's relative, absolute,
-  and byte-fixup passes run both resident and from bank 2, as does a
-  symbol-id lowerings of the branch-inversion and conditional-branch helpers,
-  a runtime-interned symbol/name table, a tagged source-value layer and native
-  streaming DOS-backed reader with strings, quotes, vectors, characters, and
-  hex, an interned symbol table that owns its names,
-  mechanically lowered `expand-cond`, `expand-quote`, and `emit!`/`emit2!`
-  passes over unchanged compiler forms, lifted `map`/`for-each` lambdas with
-  read-only captures, native closure values with mutable capture boxes and
-  dynamic funcall over the real `filter-list` pass, a multi-pass native image
-  linking `expand-cond`, `filter-list`, and `emit!`, a file-backed bank-2
-  overlay loader for the reader/cond/quote front end and a hardware-safe
-  structural digest, a two-bank overlay linker, a fixed-size bank-2 page
-  loader, a native platform bitwise
-  subset, a
-  native DOS output port, an
-  interned
-  opcode list in the conditional-branch helper, correct word equality, and a
-  named-let lowering of
-  `fixup-position-map`; native `case` works there too.  The full compiler now
-  preserves caller frames across non-tail `funcall` and fixes word-parameter
-  spacing for static and captured predicate closures. The full optimizing compiler with
-  macros, closures, strings, lists, vectors, floats, and banks remains the
-  host tool; see
-  [selfhost/README.md](selfhost/README.md) for the architecture, verified
-  hashes, and the remaining gap.
+- **A native bootstrap**: `selfhost/k0/` holds K0, a small Scheme compiler
+  that runs on the 130XE under DOS 2.5: it compiles itself byte-identically
+  and builds the full Tetris game (23,993 bytes) from
+  `selfhost/tetris-native.scm`, byte-identical to the host build. Scheme
+  layers (an overlay expander at `$8000` and a bank-2 lambda/macro lifter)
+  add `let*`/`letrec`/named `let`, closures, quasiquote, hygienic macros,
+  `do`, software floats, and `case-lambda`, within an 8 KB budget per
+  overlay. The earlier `bcomp` partitioner experiments remain in
+  `selfhost/` as history. See
+  [selfhost/SELFHOST-PLAN.md](selfhost/SELFHOST-PLAN.md) for the plan and
+  [selfhost/k0/STATUS.md](selfhost/k0/STATUS.md) for layer-by-layer evidence.
 - **A book and a reference manual** that explain the machine, the language,
   the library, the compiler, and the game from first principles.
 

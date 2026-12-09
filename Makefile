@@ -23,6 +23,7 @@ test-all: test test-emulator test-mutation
 dist: build
 	mkdir -p dist
 	cp atari/tetris-atari.xex dist/tetris-atari.xex
+	cd dist && shasum -a 256 tetris-atari.xex > SHA256SUMS
 
 clean:
 	$(MAKE) -C atari clean
