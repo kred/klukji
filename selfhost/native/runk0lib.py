@@ -7,7 +7,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ATARI = os.path.join(ROOT, "atari")
 sys.path.insert(0, os.path.join(ATARI, "tests"))
-OVERLAY = os.path.join(ROOT, "selfhost", "native", "layer1.bin")
+OVERLAY = os.path.join(ROOT, "selfhost", "native", "expander.bin")
 
 
 class CioFiles:

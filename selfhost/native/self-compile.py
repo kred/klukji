@@ -18,7 +18,7 @@ def main():
     compiler = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
         ATARI, "tests", "tmp", "k4", "K0M4.XEX")
     source = sys.argv[2] if len(sys.argv) > 2 else os.path.join(
-        ROOT, "selfhost", "native", "k0m4.s0")
+        ROOT, "selfhost", "native", "compiler.s0")
     workdir = sys.argv[3] if len(sys.argv) > 3 else os.path.join(
         ATARI, "tests", "tmp", "self")
     max_steps = int(sys.argv[4]) if len(sys.argv) > 4 else 400_000_000

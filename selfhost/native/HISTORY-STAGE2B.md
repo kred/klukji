@@ -53,7 +53,7 @@ the expander wraps them in `begin`.
 4. Probes: `stage2b-when.s0`, `stage2b-cond.s0`, `stage2b-case.s0`,
    each poking a result to `$0900`; run under the K0 emulator and
    K0SELF.
-5. Self-host: K0SELF recompiles `k0m4.s0` byte-identically.
+5. Self-host: K0SELF recompiles `compiler.s0` byte-identically.
 6. Tetris: rebuild `TETRIS.XEX` and rerun the 27 game probes.
 
 ## Overlay note
@@ -75,7 +75,7 @@ short-circuit expression code.
 Evidence:
 
 ```text
-python3 selfhost/native/run-stage2b-layer1.py
+python3 selfhost/native/tests/run-stage2b-layer1.py
 layer1 probe 623 bytes, $0900..$0903 = [20, 7, 9, 1]
 PASS: cond/when/unless/case + multi-form begin + and/or
 ```
@@ -95,9 +95,9 @@ The resident now loads and calls a real overlay module:
 - Before each `compf`, K0 writes the current token count to `$B401`,
   calls `JSR $8000`, and reads the updated count back.  The token
   arrays are the existing `$7000/$7200/$7400` pages.
-- `layer1.scm` is compiled by the host compiler at origin `$8000`
-  (`build-game -o 32768 -l 40960`), and `build-layer1.py` extracts the
-  raw image to `layer1.bin`.  The module is **8,023 bytes**, well under
+- `expander.scm` is compiled by the host compiler at origin `$8000`
+  (`build-game -o 32768 -l 40960`), and `build-expander.py` extracts the
+  raw image to `expander.bin`.  The module is **8,023 bytes**, well under
   the 8 KB overlay budget, with scratch tokens at `$B600-$B8FF`.
 - It rewrites `when`, `unless`, `cond`, and `case` into K0's existing
   `if`/`begin`/`and`/`or`/`=` primitives, including multi-form bodies,
@@ -106,10 +106,10 @@ The resident now loads and calls a real overlay module:
 Evidence:
 
 ```text
-python3 selfhost/native/build-layer1.py
-layer1.bin 8023 bytes (origin $8000, limit $A000)
+python3 selfhost/native/build-expander.py
+expander.bin 8023 bytes (origin $8000, limit $A000)
 
-python3 selfhost/native/run-stage2b-layer1-overlay.py
+python3 selfhost/native/tests/run-stage2b-layer1-overlay.py
 layer1 overlay probe 504 bytes, $0900 = 42 (want 42)
 PASS: when/unless/cond/case + multi-form body + nesting through $8000
 
@@ -135,7 +135,7 @@ a Stage 2 regression target, not a Stage 0 target.
 the real `$8000` overlay as well as by the host front end:
 
 ```text
-python3 selfhost/native/run-stage2b-layer2-overlay.py
+python3 selfhost/native/tests/run-stage2b-layer2-overlay.py
 layer2 overlay probe 223 bytes, $0900..$0903 = [5, 5, 10, 7]
 PASS: let* + letrec + named let + internal define through $8000
 ```
@@ -178,7 +178,7 @@ procedure symbol id becomes a static dispatch chain over the known
 defuns.
 
 ```text
-python3 selfhost/native/run-stage3-funcall-overlay.py
+python3 selfhost/native/tests/run-stage3-funcall-overlay.py
 layer3a funcall probe 153 bytes, $0900..$0901 = [7, 9]
 PASS: dynamic named-procedure funcall through the overlay
 ```
@@ -195,7 +195,7 @@ A top-level `(define name (lambda (params) body...))` is rewritten to
 rewritten to `(name arg...)`.
 
 ```text
-python3 selfhost/native/run-stage3b-lambda-overlay.py
+python3 selfhost/native/tests/run-stage3b-lambda-overlay.py
 layer3b lambda probe 89 bytes, $0900 = 7
 PASS: (define f (lambda ...)) + (funcall f arg) through the overlay
 ```
@@ -211,7 +211,7 @@ The overlay now passes arguments through the dispatch chain for a
 variable holding a procedure id.
 
 ```text
-python3 selfhost/native/run-stage3c-funcall-args-overlay.py
+python3 selfhost/native/tests/run-stage3c-funcall-args-overlay.py
 layer3c funcall-args probe 188 bytes, $0900 = 7
 PASS: dynamic funcall with arguments through the overlay
 ```
@@ -225,7 +225,7 @@ anonymous lambdas, captures, and the closure table remain open.
 A hand-written `$0B00` closure entry plus dispatcher is verified:
 
 ```text
-python3 selfhost/native/run-stage3d-closure-abi.py
+python3 selfhost/native/tests/run-stage3d-closure-abi.py
 layer3d closure ABI probe 269 bytes
 entry $0B00 = [0, 27, 0, 1, 0], $0900 = 7
 PASS: $0B00 code/PB/arity + argument dispatch + return
@@ -242,7 +242,7 @@ real `$0B00` entry (code address, PB base, arity, capture count,
 captures) and returns a static id.
 
 ```text
-python3 selfhost/native/run-stage3g-closure-generated.py
+python3 selfhost/native/tests/run-stage3g-closure-generated.py
 layer3g closure-generated probe 646 bytes
 entry $0B00 = [3,32,0,1,1,7], $0900..$0902 = [8,9,7]
 PASS: compiler-generated $0B00 entry + argument + capture writeback
@@ -257,7 +257,7 @@ multi-capture/argument dispatch remain.
 Explicit closure ids make nested closures distinct:
 
 ```text
-python3 selfhost/native/run-stage3h-nested-closure.py
+python3 selfhost/native/tests/run-stage3h-nested-closure.py
 layer3h nested-closure probe 678 bytes
 entry0 [3,32,0,1,0], entry1 [37,32,1,1,1,5], $0900 = 8
 PASS: nested closure capture/dispatch through generated $0B00 entries
@@ -273,7 +273,7 @@ dispatch remain.
 `(closure id proc arity captures...)` entries.
 
 ```text
-python3 selfhost/native/run-stage3i-lambda-syntax.py
+python3 selfhost/native/tests/run-stage3i-lambda-syntax.py
 layer3i lambda-syntax probe 691 bytes, $0900 = 8
 PASS: anonymous lambda + nested capture through K0 closures
 ```
@@ -289,7 +289,7 @@ The dispatcher loops over arity and capture count; `call1..call4`
 helpers store evaluated arguments once in `$0AE0`.
 
 ```text
-python3 selfhost/native/run-stage3j-multi-closure.py
+python3 selfhost/native/tests/run-stage3j-multi-closure.py
 layer3j multi-closure probe 1054 bytes
 entry0 [3,32,0,2,2,5,10,0], entry1 [43,32,4,2,0,0], $0900 = 18
 PASS: two args + two captures through generated $0B00 entries
@@ -302,7 +302,7 @@ PASS: two args + two captures through generated $0B00 entries
 ## Layer 4a status: word arithmetic/compare
 
 ```text
-python3 selfhost/native/run-stage4-word.py
+python3 selfhost/native/tests/run-stage4-word.py
 layer4 word probe 449 bytes
 $0900..$0902 = [1, 30, 1]
 PASS: 16-bit word add/compare in K0-compiled S0
@@ -316,7 +316,7 @@ open.
 ## Layer 4b status: define-word and return-word
 
 ```text
-python3 selfhost/native/run-stage4b-word-define.py
+python3 selfhost/native/tests/run-stage4b-word-define.py
 layer4b define-word probe 210 bytes
 $0900..$0901 = [1, 30]
 PASS: word params + w+ + return-word through K0
@@ -330,7 +330,7 @@ the rest of the word library remain.
 ## Layer 4c status: let-word locals
 
 ```text
-python3 selfhost/native/run-stage4c-word-local.py
+python3 selfhost/native/tests/run-stage4c-word-local.py
 layer4c word-local probe 309 bytes
 $0900..$0901 = [2, 30]
 PASS: word-typed let-word locals through K0
@@ -343,7 +343,7 @@ under K0's 200-character limit.  The full word library remains.
 ## Layer 4d status: word calls and comparisons
 
 ```text
-python3 selfhost/native/run-stage4d-word-calls.py
+python3 selfhost/native/tests/run-stage4d-word-calls.py
 layer4d word-calls probe 749 bytes
 $0900..$0903 = [0, 30, 1, 30]
 PASS: word calls, subtraction, comparison, let-word through K0
@@ -355,7 +355,7 @@ PASS: word calls, subtraction, comparison, let-word through K0
 ## Layer 4e status: word multiply/shifts
 
 ```text
-python3 selfhost/native/run-stage4e-word-mul.py
+python3 selfhost/native/tests/run-stage4e-word-mul.py
 layer4e word-mul probe 934 bytes
 $0900..$0901 = [104, 36]
 PASS: w* + wshl + wshr through K0 word lowering
@@ -367,7 +367,7 @@ PASS: w* + wshl + wshr through K0 word lowering
 ## Layer 4f status: word division/modulo
 
 ```text
-python3 selfhost/native/run-stage4f-word-div.py
+python3 selfhost/native/tests/run-stage4f-word-div.py
 layer4f word-div probe 999 bytes
 $0900..$0903 = [18, 0, 52, 0]
 PASS: w/ and wmod through K0 word lowering
@@ -380,7 +380,7 @@ word locals are now covered.
 ## Layer 5a status: data runtime
 
 ```text
-python3 selfhost/native/run-stage5-data.py
+python3 selfhost/native/tests/run-stage5-data.py
 layer5 data probe 303 bytes
 $0900..$0903 = [6, 3, 3, 20]
 PASS: string/vector length/ref through K0 data runtime
@@ -393,7 +393,7 @@ Compiler literals, quoted constants, and symbols remain.
 ## Layer 5b status: data literals
 
 ```text
-python3 selfhost/native/run-stage5b-data-literals.py
+python3 selfhost/native/tests/run-stage5b-data-literals.py
 layer5b data-literals probe 456 bytes
 $0900..$0907 = [3, 66, 3, 30, 3, 7, 3, 102]
 PASS: string/vector/quoted data ids through K0
@@ -406,7 +406,7 @@ blobs; the lowerer remains external.
 ## Layer 6a status: quasiquote
 
 ```text
-python3 selfhost/native/run-stage6-quasiquote.py
+python3 selfhost/native/tests/run-stage6-quasiquote.py
 layer6 quasiquote probe 315 bytes
 $0900..$0903 = [3, 1, 3, 30]
 PASS: quasiquote with runtime unquote through K0
@@ -419,7 +419,7 @@ map/for-each, and macros remain.
 ## Layer 6b status: quasiquote splicing
 
 ```text
-python3 selfhost/native/run-stage6b-quasiquote-splice.py
+python3 selfhost/native/tests/run-stage6b-quasiquote-splice.py
 layer6b quasiquote-splice probe 325 bytes
 $0900..$0904 = [4, 1, 4, 5, 30]
 PASS: quasiquote splicing + runtime unquote through K0
@@ -432,7 +432,7 @@ map/for-each, and macros remain.
 ## Layer 6c status: macros and map
 
 ```text
-python3 selfhost/native/run-stage6c-map-macro.py
+python3 selfhost/native/tests/run-stage6c-map-macro.py
 layer6c map-macro probe 529 bytes
 $0900..$0903 = [3, 2, 3, 4]
 PASS: define-macro + map over data vector through K0
@@ -445,7 +445,7 @@ with dlen/dref/dset.  for-each and runtime splicing remain.
 ## Layer 6d status: for-each
 
 ```text
-python3 selfhost/native/run-stage6d-for-each.py
+python3 selfhost/native/tests/run-stage6d-for-each.py
 layer6d for-each probe 408 bytes
 $0900 = 6
 PASS: for-each over data vector through K0
@@ -457,7 +457,7 @@ for-each shares the map dlen/dref loop; runtime-length splicing remains.
 ## Layer 3 pending-form queue
 
 ```text
-python3 selfhost/native/run-bank-queue.py
+python3 selfhost/native/tests/run-bank-queue.py
 bank-2 pending-form queue: drained=1, queued $0900=9, current $0901=7
 PASS: bank-2 arms a queued form; K0 compiles it before the current form
 ```
@@ -472,7 +472,7 @@ remains.
 ## Layer 3 bank-2 lambda lifter
 
 ```text
-python3 selfhost/native/run-bank-lift.py
+python3 selfhost/native/tests/run-bank-lift.py
 NESTED: OUT.XEX 1057 bytes, $0900 = 12 (want 12)
 LETSTAR: OUT.XEX 1046 bytes, $0900 = 22 (want 22)
 PASS: bank-2 lifter injects runtime, handles captures and let*
@@ -502,7 +502,7 @@ gaps; splicing capacity is one 32-byte data blob.
 
 ## Layer 2 plain let, layer 8 do
 
-`layer1.bin` 8,113 bytes (79 free).  Plain `let` now dispatches to the
+`expander.bin` 8,113 bytes (79 free).  Plain `let` now dispatches to the
 let* expander; a named let whose loop name is unused falls back to plain
 let.  `run-bank-lift.py`: NESTED 12, LETSTAR 22, LET 15, NAMED 14.
 Layer-2 overlay probe remains `[5,5,10,7]`.
@@ -515,11 +515,11 @@ self-hosted macro expansion is open.
 ## Layer 7 self-hosted templates
 
 ```text
-python3 selfhost/native/run-selfmacro.py
+python3 selfhost/native/tests/run-selfmacro.py
 self-hosted macro probe 103 bytes, $0900 = 42
 PASS: bank-2 define-macro template expansion
 
-python3 selfhost/native/run-selfmacro-unspaced.py
+python3 selfhost/native/tests/run-selfmacro-unspaced.py
 self-hosted macro probe 168 bytes, $0900..$0902 = [42, 42, 42]
 PASS: bank-2 unspaced quasiquote and ,@ splicing
 ```
@@ -541,7 +541,7 @@ Lifter: 8,155 bytes (`$4000-$5FDA`), 37 bytes below the 8 KB limit.
 ## Layer 8 character literals
 
 ```text
-python3 selfhost/native/run-stage8-chars.py
+python3 selfhost/native/tests/run-stage8-chars.py
 layer8 chars probe 306 bytes, $0900..$0902 = [65, 1, 32]
 PASS: character literals through K0
 ```
@@ -553,7 +553,7 @@ The host lowerers translate character literals to bytes; K0 expression
 ## Layer 8 exact-arity case-lambda
 
 ```text
-python3 selfhost/native/run-stage8-case-lambda.py
+python3 selfhost/native/tests/run-stage8-case-lambda.py
 layer8 case-lambda probe 325 bytes, $0900..$0901 = [42, 42]
 PASS: exact-arity case-lambda through K0
 ```
@@ -565,11 +565,11 @@ lowering below; indirect calls remain unsupported.
 ## Layer 8 varargs
 
 ```text
-python3 selfhost/native/run-stage8-varargs.py
+python3 selfhost/native/tests/run-stage8-varargs.py
 layer8 varargs probe 658 bytes, $0900..$0902 = [42, 7, 5]
 PASS: varargs rest lists through K0
 
-python3 selfhost/native/run-stage8-case-varargs.py
+python3 selfhost/native/tests/run-stage8-case-varargs.py
 layer8 case-lambda rest probe 441 bytes, $0900..$0902 = [42, 42, 42]
 PASS: case-lambda rest clause through K0
 ```
@@ -585,7 +585,7 @@ one call site), rest is not a first-class list, no `apply`/`cdr`, and
 ## Layer 8 software binary floats
 
 ```text
-python3 selfhost/native/run-stage8-floats.py
+python3 selfhost/native/tests/run-stage8-floats.py
 layer8 floats probe 6364 bytes, $0900..$0919 = [224, 65, 176, 65, 64, 65, 128, 63, 1, 1, 3, 128, 62, 32, 193, 0, 0, 1, 1, 1, 0, 128, 65]
 PASS: software binary floats through K0
 ```

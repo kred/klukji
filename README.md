@@ -34,7 +34,9 @@ Klukji is a self-contained 8-bit development stack:
   overlay. The earlier `bcomp` partitioner experiments remain in
   `selfhost/` as history. See
   [selfhost/SELFHOST-PLAN.md](selfhost/SELFHOST-PLAN.md) for the plan and
-  [selfhost/native/STATUS.md](selfhost/native/STATUS.md) for layer-by-layer evidence.
+  [selfhost/native/STATUS.md](selfhost/native/STATUS.md) for the current state
+  and [selfhost/native/HISTORY.md](selfhost/native/HISTORY.md) for the
+  layer-by-layer record.
 - **A book and a reference manual** that explain the machine, the language,
   the library, the compiler, and the game from first principles.
 

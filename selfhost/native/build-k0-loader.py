@@ -13,7 +13,7 @@ from runk0lib import CioFiles  # noqa: E402
 K0SELF = os.path.join(ROOT, "atari", "tests", "tmp", "selfstage1", "OUT.XEX")
 OUT = os.path.join(ROOT, "atari", "tests", "tmp", "k0loader", "K0M4_LOADER.XEX")
 WORK = os.path.join(ROOT, "atari", "tests", "tmp", "k0loader")
-SRC = os.path.join(ROOT, "selfhost", "native", "k0m4.s0")
+SRC = os.path.join(ROOT, "selfhost", "native", "compiler.s0")
 
 
 def main():

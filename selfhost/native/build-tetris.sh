@@ -25,7 +25,7 @@ if [ ! -f "$K0SELF" ]; then
 fi
 mkdir -p "$WORK"
 
-python3 "$ROOT/selfhost/native/lower-to-s0.py" \
+python3 "$ROOT/selfhost/native/lowerers/lower-to-s0.py" \
     "$ROOT/selfhost/tetris-native.scm" "$WORK/tetris.s0"
 rm -f "$WORK/OUT.XEX"
 python3 "$ROOT/selfhost/native/self-compile.py" \

@@ -40,7 +40,7 @@ Acceptance:
    resulting XEX sets `0x600=7` (probe via `emu-bcomp.py`/Cio).
 3. Source lives in repo, no `/tmp`, edited only under `atari/basic/`.
 
-### Stage 1 — K0 core (`selfhost/native/k0.s0`)
+### Stage 1 — K0 core (`selfhost/native/stage0.s0`)
 
 Minimal but extension-ready compiler written in the S0 subset itself,
 ≤ 1500 lines, ≤ 64 KB source, CHICKEN-clean (R7RS base only). Codegen must
@@ -54,8 +54,8 @@ Modules in order, each landed with size report:
 
 Acceptance:
 1. Built on emulator by Stage-0 BASIC: `K0BASIC.XEX` produced.
-2. Self-host: `K0BASIC.XEX` compiles `k0.s0` → `K0SELF.XEX`;
-   `K0SELF.XEX` recompiles `k0.s0` → byte-identical XEX
+2. Self-host: `K0BASIC.XEX` compiles `stage0.s0` → `K0SELF.XEX`;
+   `K0SELF.XEX` recompiles `stage0.s0` → byte-identical XEX
    (`sha1sum` equal, run in `selfhost/native/check-self.sh`).
 3. Resident size ≤ 32 KB code + ≤ 8 KB tables; no banks, no overlay.
 4. `cd atari && make test` stays green on host.
@@ -64,7 +64,7 @@ Acceptance:
 
 Use `K0SELF.XEX` on a 130XE (or atari800 with 128 KB + DOS 2.5 ATR) to
 compile `atari/hw-lib.scm` + `atari/tetris-atari.scm` after a mechanical
-lowering to S0 (host script `selfhost/native/lower-to-s0.sh`, checked in;
+lowering to S0 (host script `selfhost/native/lowerers/lower-to-s0.sh`, checked in;
 no hand edits to game sources).
 
 Acceptance:
@@ -128,11 +128,11 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 ## Status on k0-boot (evidence)
 
 - Stage 0: `atari/basic/S0BAS.LST`, 224 symbols, 8/8 S0 cases
-  (`python3 selfhost/native/run-s0-tests.py`).  DOS 2.5 boot with a tiny
+  (`python3 selfhost/native/tests/run-s0-tests.py`).  DOS 2.5 boot with a tiny
   input is verified.  Stage 0 is deliberately minimal: it builds the
   base Stage 1 K0, which then builds the loader/overlay K0.  Stage 0 is
   not required to build the overlay image or Tetris.
-- Base K0: `selfhost/native/k0m4.s0`, 224 symbols, built by Stage 0 to an
+- Base K0: `selfhost/native/compiler.s0`, 224 symbols, built by Stage 0 to an
   18,044-byte K0SELF (sha256 `d89720a5...`); 34/34 tests; stack-staged
   call arguments; 1 KB code buffer; tables at `$A000-$B3FF`, tokens
   `$7000-$75FF`, code buffer `$7600-$79FF`.
@@ -141,7 +141,7 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   the `$B500` trampoline and the `$B401` token-count interface.  It
   self-hosts byte-identically (sha256 `beb735ad...`, `cmp` IDENTICAL)
   and passes 34/34.
-- Layer 1+2 overlay: `selfhost/native/layer1.scm`, host-compiled at origin
+- Layer 1+2 overlay: `selfhost/native/expander.scm`, host-compiled at origin
   `$8000`, 8,023 bytes.  Expands `when`/`unless`/`cond`/`case` into
   `if`/`begin`/`and`/`or`/`=`; lowers `let*`/`letrec`/named `let` and
   internal `define` to `set!`/`while`; scratch tokens at `$B600-$B8FF`.
@@ -214,7 +214,7 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   (`run-stage6d-for-each.py`: sum of `#(1 2 3)` = 6).  Runtime-length
   splicing, K0-native lifting, and later layers remain.
 - Final-stage showcase: `run-showcase-screen.py` builds
-  `selfhost/native/showcase/screen.s0` with K0SELF + `$8000` overlay and
+  `selfhost/native/tests/showcase/screen.s0` with K0SELF + `$8000` overlay and
   verifies a border plus `SCHEME` on screen.  It exposed and fixed the
   multi-token `when`/`unless` condition bug.
 - K0 defun layout is fixed: a `define` before later `defun`s no longer
@@ -320,7 +320,7 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   a body
   (the body-`begin` prelude shape was traded away for transform space).
   The eleven exact symbol matchers were compacted into one
-  `sym-match` helper.  `layer1.bin` 7,798 bytes (394 free);
+  `sym-match` helper.  `expander.bin` 7,798 bytes (394 free);
   layer-2 probe `[5,5,10,7]`; begin-branch `[10]`, `when` `[10]`,
   `unless` `[10]`, inverted-if `[10,110]`,
   cond `[10,110]`, cond exit-first `[10,100]`, cond tested-loop

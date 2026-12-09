@@ -923,7 +923,7 @@ handles beyond its S0 core (`define`, `defun`, `if`, `while`, `begin`,
 `set!`, `+ - 1+ 1- < > = and or not`, `peek poke aset! abyte jsr ldx`,
 `mw ret rt`).
 
-### `$8000` overlay (`layer1.bin`, 8,176 bytes)
+### `$8000` overlay (`expander.bin`, 8,176 bytes)
 
 - Derived forms: `when`, `unless`, `cond`, `case`, multi-form `begin`.
 - `let`, `let*`, `letrec` (bindings lower to globals with sequential
@@ -980,6 +980,6 @@ handles beyond its S0 core (`define`, `defun`, `if`, `while`, `begin`,
 255 tokens per form and 1 KB of code per form. Bindings from the overlay
 are globals (sequential `set!` semantics), expression-position `if`
 returns the condition operand in some contexts, and closures must be
-created as body statements. Each probe under `selfhost/native/run-*.py`
+created as body statements. Each probe under `selfhost/native/tests/run-*.py`
 exercises its form on the emulator; the DOS 2.5 Tetris build
 (`run-dos25-tetris.sh`) is byte-identical to the host build.

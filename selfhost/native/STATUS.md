@@ -13,8 +13,8 @@ documented in [`../../docs/reference/language.md`](../../docs/reference/language
 
 | Component | Source | Image | Notes |
 | --- | --- | --- | --- |
-| Resident compiler | `k0m4.s0` | 18,640 B (`beb735ad…`) | Stage-0 S0 subset; self-compile is a fixpoint |
-| Overlay expander at `$8000` | `layer1.scm` | `layer1.bin` 7,798 B (394 free) | `when`/`unless`/`cond`/`case`, `let*`/`letrec`, named `let` incl. the additive accumulator pattern, internal `define` |
+| Resident compiler | `compiler.s0` | 18,640 B (`beb735ad…`) | Stage-0 S0 subset; self-compile is a fixpoint |
+| Overlay expander at `$8000` | `expander.scm` | `expander.bin` 7,798 B (394 free) | `when`/`unless`/`cond`/`case`, `let*`/`letrec`, named `let` incl. the additive accumulator pattern, internal `define` |
 | Bank-2 lifter at `$4000` | `lifter.scm` | `bank-lifter.bin` 8,155 B program (37 free), 16,337 B image | Lambda lifting with captures, closure runtime (`call1`–`call4`), self-hosted `define-macro` with bound-name renaming and free-identifier aliasing |
 | Tetris built by K0 | `../tetris-native.scm` via `build-tetris.sh` | 23,993 B (`e7f0c933…`), `$2000-$7DAC` | Byte-identical to host and DOS builds |
 
@@ -25,11 +25,11 @@ Budgets: resident ≤ 32 KB + 8 KB tables; ≤ 8 KB per overlay layer.
 All of these must pass:
 
 ```sh
-python3 selfhost/native/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX  # 34/34
+python3 selfhost/native/tests/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX  # 34/34
 python3 selfhost/native/self-compile.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX \
-    selfhost/native/k0m4.s0 atari/tests/tmp/selfcheck && \
+    selfhost/native/compiler.s0 atari/tests/tmp/selfcheck && \
   cmp atari/tests/tmp/selfcheck/OUT.XEX atari/tests/tmp/k0loader/K0M4_LOADER.XEX
-for t in selfhost/native/run-*.py; do python3 "$t" || break; done  # probe matrix (~60 probes)
+for t in selfhost/native/tests/run-*.py; do python3 "$t" || break; done  # probe matrix (~60 probes)
 ./selfhost/native/build-tetris.sh   # then compare sha256 to e7f0c933…
 cd atari && make test               # 52/52 semantic tests
 ./selfhost/native/run-dos25-tetris.sh  # needs local selfhost/dos25.atr; POKEY frame 42

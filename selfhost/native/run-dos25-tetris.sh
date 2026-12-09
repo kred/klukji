@@ -16,7 +16,7 @@ else
     K0SELF="$ROOT/atari/tests/tmp/selfstage1/OUT.XEX"
 fi
 SRC=${2:-"$ROOT/atari/tests/tmp/tetris/tetris.s0"}
-OVERLAY=${3:-"$ROOT/selfhost/native/layer1.bin"}
+OVERLAY=${3:-"$ROOT/selfhost/native/expander.bin"}
 WORK="$ROOT/atari/tests/tmp/dos25tetris"
 DOS="$ROOT/selfhost/dos25.atr"
 
