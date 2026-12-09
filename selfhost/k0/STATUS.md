@@ -1289,7 +1289,7 @@ Verified:
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 7997 bytes (origin $8000, limit $A000; 195 bytes free)
+layer1.bin 8176 bytes (origin $8000, limit $A000; 16 bytes free)
 
 python3 selfhost/k0/run-stage2b-layer2-overlay.py
 layer2 overlay probe 223 bytes, $0900..$0903 = [5, 5, 10, 7]
@@ -1322,6 +1322,10 @@ PASS: named let cond body through $8000
 python3 selfhost/k0/run-stage2b-layer2h-cond2.py
 layer2 overlay probe 236 bytes, $0900..$0901 = [10, 100] (want [10, 100])
 PASS: named let cond exit-first through $8000
+
+python3 selfhost/k0/run-stage2b-layer2i-cond3.py
+layer2 overlay probe 372 bytes, $0900..$0901 = [10, 100] (want [10, 100])
+PASS: named let cond tested-loop through $8000
 
 python3 selfhost/k0/run-bank-lift.py
 NESTED: $0900 = 12
@@ -1372,8 +1376,8 @@ eleven exact symbol-name matchers (`sym-when`, `sym-unless`,
 its prefix semantics.  Further headroom for the exit-first shape
 came from sharing the cond/case clause skeleton (`expand-clauses`)
 and the named-let begin detection (`detect-begin`).  Other recursive
-shapes (a loop clause after an exit clause that is not `else`, or a
-recursive call that is not the last form) are still unsupported.
+shapes (a loop clause after multiple exit clauses, or a recursive
+call that is not the last form) are still unsupported.
 
 ## Layer 8: do
 

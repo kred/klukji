@@ -89,8 +89,7 @@
   (begin
     (shift-up pos)
     (put-token pos t l h)
-    0))
-
+    ))
 (define (delete-token pos)
   (begin
     (set! j pos)
@@ -215,7 +214,8 @@
     (if (= pkind 4) (o-emit 3 (abyte 43424 psid) 0))
     (if (= pkind 0)
         0
-        (begin (replace-range p (+ close 1)) 0))))
+        (begin (replace-range p (+ close 1))))))
+
 
 (define (o-emit t l h)
   (begin
@@ -272,29 +272,32 @@
         (set! bodystart (+ (find-close (+ p0 2)) 1)))))
 
 
-(define (expand-when p)
+(define (expand-whenunless p)
   (begin
     (set! close (find-close p))
     (form-body-start p)
     (put-token (+ p 1) 5 20 0)
-    (insert-token bodystart 1 0 0)
-    (insert-token (+ bodystart 1) 5 22 0)
-    (insert-token (+ close 2) 2 0 0)
-    (insert-token (+ close 3) 3 0 0)
-    0))
+    (if (= go 1)
+        (begin
+          (insert-token bodystart 3 0 0)
+          (insert-token (+ bodystart 1) 1 0 0)
+          (insert-token (+ bodystart 2) 5 22 0)
+          (insert-token (+ close 3) 2 0 0))
+        (begin
+          (insert-token bodystart 1 0 0)
+          (insert-token (+ bodystart 1) 5 22 0)
+          (insert-token (+ close 2) 2 0 0)
+          (insert-token (+ close 3) 3 0 0)))))
+
+(define (expand-when p)
+  (begin (set! go 0) (expand-whenunless p)))
+
 
 
 ;; (unless c b ...) => (if c 0 (begin b ...))
 (define (expand-unless p)
-  (begin
-    (set! close (find-close p))
-    (form-body-start p)
-    (put-token (+ p 1) 5 20 0)
-    (insert-token bodystart 3 0 0)
-    (insert-token (+ bodystart 1) 1 0 0)
-    (insert-token (+ bodystart 2) 5 22 0)
-    (insert-token (+ close 3) 2 0 0)
-    0))
+  (begin (set! go 1) (expand-whenunless p)))
+
 
 
 (define (emit-cond-test p)
@@ -336,6 +339,13 @@
           (emit-begin-body (+ q 2) cclose)))))
 
 
+(define (emit-closes)
+  (begin
+    (set! k 0)
+    (while (< k found)
+      (o-emit 2 0 0)
+      (set! k (+ k 1)))))
+
 (define (expand-clauses p)
   (begin
     (set! on 0)
@@ -355,10 +365,8 @@
       (set! q (+ cclose 1)))
     (if (= elseflag 0)
         (o-emit 3 0 0))
-    (set! k 0)
-    (while (< k ifcount)
-      (o-emit 2 0 0)
-      (set! k (+ k 1)))
+    (set! found ifcount)
+    (emit-closes)
     (replace-range p (+ close 1))
     0))
 
@@ -406,13 +414,13 @@
     (o-emit 1 0 0)
     (o-emit 5 22 0)
     (set! go rec)
-    (if (= rec 1) (emit-bindings) 0)
+    (if (= rec 1) (emit-bindings))
     (set! go 0)
     (emit-bindings)
     (copy-range (+ bclose 1) close)
     (o-emit 2 0 0)
-    (replace-range p (+ close 1))
-    0))
+    (replace-range p (+ close 1))))
+
 
 
 ;; (let loop ((i 0) (acc 0))
@@ -524,22 +532,26 @@
           (if (and (= found 0) (< (+ dclose 1) ifclose))
               (begin
                 (set! q (+ dclose 1))
-                (if (= (sym-else (+ q 1)) 1)
-                    (begin
-                      (set! ae (+ q 2))
-                      (branch-loop)
-                      (if (= found 1)
-                          (begin
-                            (set! fnstart thenstart)
-                            (set! fnend dclose)
-                            (set! thenstart ae)
-                            (if (= (abyte 28672 thenstart) 1)
-                                (set! thenclose (find-close thenstart))
-                                (set! thenclose thenstart))
-                            (set! elseflag 1))
-                          0))
-                    0))
-              0)
+                (begin
+                  (set! bodystart (+ q 1))
+                  (set! keyend (+ bodystart 1))
+                  (if (= (abyte 28672 bodystart) 1)
+                      (set! keyend (+ (find-close bodystart) 1)))
+                  (set! ae keyend)
+                  (branch-loop)
+                  (if (= found 1)
+                      (begin
+                        (set! fnstart thenstart)
+                        (set! fnend dclose)
+                        (set! thenstart ae)
+                        (if (= (abyte 28672 thenstart) 1)
+                            (set! thenclose (find-close thenstart))
+                            (set! thenclose thenstart))
+                        (if (= (sym-else (+ q 1)) 1)
+                            (set! elseflag 1)
+                            (set! elseflag 6)))
+                      0))
+              0))
           (if (= (sym-else teststart) 1) (set! go 0) 0))
         (begin
     (set! teststart (+ body 2))
@@ -590,11 +602,15 @@
           (copy-range bpre bpreend)
           (o-emit 1 0 0)
           (o-emit 5 21 0)
-          (if (or (= elseflag 1) (= elseflag 2))
-              (begin (o-emit 1 0 0) (o-emit 5 13 0))
-              0)
+          (if (= elseflag 6)
+              (begin (o-emit 1 0 0) (o-emit 5 11 0) (o-emit 1 0 0) (o-emit 5 13 0))
+              (if (or (= elseflag 1) (= elseflag 2))
+                  (begin (o-emit 1 0 0) (o-emit 5 13 0))
+                  0))
           (copy-range teststart testend)
-          (if (or (= elseflag 1) (= elseflag 2)) (o-emit 2 0 0) 0)
+          (if (= elseflag 6)
+              (begin (o-emit 2 0 0) (copy-range bodystart keyend) (o-emit 2 0 0))
+              (if (or (= elseflag 1) (= elseflag 2)) (o-emit 2 0 0) 0))
           (copy-range prestart preend)
           (set! ae (- thenclose 1))
           (set! ai (- an 1))
@@ -608,13 +624,19 @@
             (set! ai (- ai 1)))
           (copy-range bpre bpreend)
           (o-emit 2 0 0)
-          (if (or (= elseflag 1) (= elseflag 3))
-              (copy-range fnstart fnend)
-              (copy-range basestart ifclose))
+          (if (= elseflag 6)
+              (begin
+                (o-emit 1 0 0) (o-emit 5 20 0)
+                (copy-range teststart testend)
+                (o-emit 1 0 0) (o-emit 5 22 0)
+                (copy-range fnstart fnend)
+                (o-emit 2 0 0) (o-emit 3 0 0) (o-emit 2 0 0))
+              (if (or (= elseflag 1) (= elseflag 3))
+                  (copy-range fnstart fnend)
+                  (copy-range basestart ifclose)))
           (o-emit 2 0 0)
           (replace-range p (+ close 1))
-          (set! nok 1)
-          0))))
+          (set! nok 1)))))
 
 ;; (funcall f) where f is a procedure symbol => (f)
 ;; (funcall v) where v holds a procedure id => dispatch over all defuns.
@@ -652,14 +674,11 @@
                       (set! an (+ an 1))))
                 (set! j (+ j 1)))
               (o-emit 3 0 0)
-              (set! j 0)
-              (while (< j an)
-                (o-emit 2 0 0)
-                (set! j (+ j 1)))
+              (set! found an)
+              (emit-closes)
               (set! go 2))))
     (if (= go 2)
-        (replace-range p (+ close 1)))
-    0))
+        (replace-range p (+ close 1)))))
 
 ;; (define name (lambda (params) body...)) => (defun name (params) body...)
 ;; First lambda slice: named, no lexical captures.
@@ -691,8 +710,8 @@
     (o-emit 3 bl bh)
     (o-emit 3 off 0)
     (o-emit 3 val 0)
-    (o-emit 2 0 0)
-    0))
+    (o-emit 2 0 0)))
+
 
 ;; (closure id proc arity cap...) => entry at $0B00 + id*16, result id.
 (define (expand-closure p)
@@ -701,27 +720,28 @@
     (set! psid (abyte 29184 (+ p 3)))
     (set! ccap (- close (+ p 5)))
     (set! cbase (* (abyte 29184 (+ p 2)) 16))
+    (set! cid (+ 11 (quotient (abyte 29184 (+ p 2)) 16)))
     (set! on 0)
     (o-emit 1 0 0)
     (o-emit 5 22 0)
-    (emit-aset cbase (+ 11 (quotient (abyte 29184 (+ p 2)) 16)) 0 (abyte 42976 psid))
-    (emit-aset cbase (+ 11 (quotient (abyte 29184 (+ p 2)) 16)) 1 (abyte 43200 psid))
-    (emit-aset cbase (+ 11 (quotient (abyte 29184 (+ p 2)) 16)) 2 (abyte 43648 psid))
-    (emit-aset cbase (+ 11 (quotient (abyte 29184 (+ p 2)) 16)) 3 (abyte 29184 (+ p 4)))
-    (emit-aset cbase (+ 11 (quotient (abyte 29184 (+ p 2)) 16)) 4 ccap)
+    (emit-aset cbase cid 0 (abyte 42976 psid))
+    (emit-aset cbase cid 1 (abyte 43200 psid))
+    (emit-aset cbase cid 2 (abyte 43648 psid))
+    (emit-aset cbase cid 3 (abyte 29184 (+ p 4)))
+    (emit-aset cbase cid 4 ccap)
     (set! j 0)
     (while (< j ccap)
       (o-emit 1 0 0)
       (o-emit 5 15 0)
-      (o-emit 3 cbase (+ 11 (quotient (abyte 29184 (+ p 2)) 16)))
+      (o-emit 3 cbase cid)
       (o-emit 3 (+ 5 j) 0)
       (copy-range (+ (+ p 5) j) (+ (+ p 6) j))
       (o-emit 2 0 0)
       (set! j (+ j 1)))
     (o-emit 3 (abyte 29184 (+ p 2)) 0)
     (o-emit 2 0 0)
-    (replace-range p (+ close 1))
-    0))
+    (replace-range p (+ close 1))))
+
 
 (define (expand-all)
   (begin
