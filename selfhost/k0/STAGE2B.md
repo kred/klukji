@@ -141,17 +141,18 @@ internal `define` becomes `set!`; named `let` lowers the standard
 `(if test (loop args) base)` shape, including a `begin`-wrapped then
 branch with statements before the recursive call, a base-less
 `when`/inverted `unless` body, an inverted `if`, a `cond` body
-(first clause loops, `else` is the base), and a body `begin`
+(first clause loops/`else` base, or exit clause first with `else` loop), and a body `begin`
 prelude, to a `while` with
 reverse-order updates.  This is enough for the layer-2 probes but not
 lexical scoping; closures are layer 3.  The combined layer-1/2 overlay
-is 8,185 bytes.  `run-stage2b-layer2b-named.py` checks the begin
+is 8,175 bytes.  `run-stage2b-layer2b-named.py` checks the begin
 branch and `run-stage2b-layer2c-when.py` the base-less `when` body;
 `run-stage2b-layer2d-unless.py` the inverted `unless` body (all give
 `$0900 = 10`); `run-stage2b-layer2e-prelude.py` a body `begin` prelude
 (`[15,15]`, the prelude also runs on the final iteration);
 `run-stage2b-layer2f-inverted.py` checks the inverted `if` and
-`run-stage2b-layer2g-cond.py` the `cond` body (both `[10,110]`).
+`run-stage2b-layer2g-cond.py` the `cond` body (`[10,110]`) and
+`run-stage2b-layer2h-cond2.py` the exit-first `cond` (`[10,100]`).
 
 K0 now stages call arguments on the stack and pops them into the
 callee's slots in reverse, fixing recursive multi-argument calls

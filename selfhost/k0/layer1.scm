@@ -45,6 +45,8 @@
 (define preend 0)
 (define bpre 0)
 (define bpreend 0)
+(define found 0)
+(define mend 0)
 (define body 0)
 (define ifclose 0)
 (define fnstart 0)
@@ -266,12 +268,17 @@
     0))
 
 ;; (when c b ...) => (if c (begin b ...) 0)
+(define (form-body-start p0)
+  (begin
+    (set! bodystart (+ p0 3))
+    (if (= (abyte 28672 (+ p0 2)) 1)
+        (set! bodystart (+ (find-close (+ p0 2)) 1)))))
+
+
 (define (expand-when p)
   (begin
     (set! close (find-close p))
-    (set! bodystart (+ p 3))
-    (if (= (abyte 28672 (+ p 2)) 1)
-        (set! bodystart (+ (find-close (+ p 2)) 1)))
+    (form-body-start p)
     (put-token (+ p 1) 5 20 0)
     (insert-token bodystart 1 0 0)
     (insert-token (+ bodystart 1) 5 22 0)
@@ -279,13 +286,12 @@
     (insert-token (+ close 3) 3 0 0)
     0))
 
+
 ;; (unless c b ...) => (if c 0 (begin b ...))
 (define (expand-unless p)
   (begin
     (set! close (find-close p))
-    (set! bodystart (+ p 3))
-    (if (= (abyte 28672 (+ p 2)) 1)
-        (set! bodystart (+ (find-close (+ p 2)) 1)))
+    (form-body-start p)
     (put-token (+ p 1) 5 20 0)
     (insert-token bodystart 3 0 0)
     (insert-token (+ bodystart 1) 1 0 0)
@@ -293,12 +299,49 @@
     (insert-token (+ close 3) 2 0 0)
     0))
 
-;; (cond (t b ...) ... (else b ...)) => nested (if t (begin b ...) rest)
-(define (expand-cond p)
+
+(define (emit-cond-test p)
   (begin
-    (set! close (find-close p))
+    (set! testend (+ q 2))
+    (if (= (abyte 28672 (+ q 1)) 1)
+        (set! testend (+ (find-close (+ q 1)) 1)))
+    (copy-range (+ q 1) testend)
+    (emit-begin-body testend cclose)))
+
+
+(define (emit-case-test p)
+  (begin
+    (if (= (abyte 28672 (+ q 1)) 1)
+        (begin
+          (set! dclose (find-close (+ q 1)))
+          (set! d (+ q 2))
+          (if (= (- dclose d) 1)
+              (begin
+                (o-emit 1 0 0) (o-emit 5 10 0)
+                (copy-range (+ p 2) keyend)
+                (copy-range d (+ d 1))
+                (o-emit 2 0 0))
+              (begin
+                (o-emit 1 0 0) (o-emit 5 12 0)
+                (while (< d dclose)
+                  (o-emit 1 0 0) (o-emit 5 10 0)
+                  (copy-range (+ p 2) keyend)
+                  (copy-range d (+ d 1))
+                  (o-emit 2 0 0)
+                  (set! d (+ d 1)))
+                (o-emit 2 0 0)))
+          (emit-begin-body (+ dclose 1) cclose))
+        (begin
+          (o-emit 1 0 0) (o-emit 5 10 0)
+          (copy-range (+ p 2) keyend)
+          (copy-range (+ q 1) (+ q 2))
+          (o-emit 2 0 0)
+          (emit-begin-body (+ q 2) cclose)))))
+
+
+(define (expand-clauses p)
+  (begin
     (set! on 0)
-    (set! q (+ p 2))
     (set! ifcount 0)
     (set! elseflag 0)
     (while (< q close)
@@ -310,11 +353,7 @@
           (begin
             (o-emit 1 0 0)
             (o-emit 5 20 0)
-            (set! testend (+ q 2))
-            (if (= (abyte 28672 (+ q 1)) 1)
-                (set! testend (+ (find-close (+ q 1)) 1)))
-            (copy-range (+ q 1) testend)
-            (emit-begin-body testend cclose)
+            (if (= pkind 1) (emit-cond-test p) (emit-case-test p))
             (set! ifcount (+ ifcount 1))))
       (set! q (+ cclose 1)))
     (if (= elseflag 0)
@@ -325,66 +364,42 @@
       (set! k (+ k 1)))
     (replace-range p (+ close 1))
     0))
+
+;; (cond (t b ...) ... (else b ...)) => nested (if t (begin b ...) rest)
+(define (expand-cond p)
+  (begin
+    (set! close (find-close p))
+    (set! q (+ p 2))
+    (set! pkind 1)
+    (expand-clauses p)))
+
 
 ;; (case key ((d ...) b ...) ... (else b ...))
 (define (expand-case p)
   (begin
     (set! close (find-close p))
-    (set! on 0)
     (set! keyend (+ p 3))
     (if (= (abyte 28672 (+ p 2)) 1)
         (set! keyend (+ (find-close (+ p 2)) 1)))
     (set! q keyend)
-    (set! ifcount 0)
-    (set! elseflag 0)
-    (while (< q close)
-      (set! cclose (find-close q))
-      (if (sym-else (+ q 1))
-          (begin
-            (emit-begin-body (+ q 2) cclose)
-            (set! elseflag 1))
-          (begin
-            (o-emit 1 0 0)
-            (o-emit 5 20 0)
-            (if (= (abyte 28672 (+ q 1)) 1)
-                (begin
-                  (set! dclose (find-close (+ q 1)))
-                  (set! d (+ q 2))
-                  (if (= (- dclose d) 1)
-                      (begin
-                        (o-emit 1 0 0) (o-emit 5 10 0)
-                        (copy-range (+ p 2) keyend)
-                        (copy-range d (+ d 1))
-                        (o-emit 2 0 0))
-                      (begin
-                        (o-emit 1 0 0) (o-emit 5 12 0)
-                        (while (< d dclose)
-                          (o-emit 1 0 0) (o-emit 5 10 0)
-                          (copy-range (+ p 2) keyend)
-                          (copy-range d (+ d 1))
-                          (o-emit 2 0 0)
-                          (set! d (+ d 1)))
-                        (o-emit 2 0 0)))
-                  (emit-begin-body (+ dclose 1) cclose))
-                (begin
-                  (o-emit 1 0 0) (o-emit 5 10 0)
-                  (copy-range (+ p 2) keyend)
-                  (copy-range (+ q 1) (+ q 2))
-                  (o-emit 2 0 0)
-                  (emit-begin-body (+ q 2) cclose)))
-            (set! ifcount (+ ifcount 1))))
-      (set! q (+ cclose 1)))
-    (if (= elseflag 0)
-        (o-emit 3 0 0))
-    (set! k 0)
-    (while (< k ifcount)
-      (o-emit 2 0 0)
-      (set! k (+ k 1)))
-    (replace-range p (+ close 1))
-    0))
+    (set! pkind 2)
+    (expand-clauses p)))
+
 
 ;; (let* ((a 1) (b 2)) body) => (begin (set! a 1) (set! b 2) body)
 ;; (letrec ...) additionally zeroes every binding first.
+(define (emit-bindings)
+  (begin
+    (set! q (+ bl 1))
+    (while (< q bclose)
+      (set! bend (find-close q))
+      (o-emit 1 0 0) (o-emit 5 2 0)
+      (o-emit (abyte 28672 (+ q 1)) (abyte 29184 (+ q 1)) (abyte 29696 (+ q 1)))
+      (if (= go 1) (o-emit 3 0 0) (copy-range (+ q 2) bend))
+      (o-emit 2 0 0)
+      (set! q (+ bend 1)))))
+
+
 (define (expand-letstar p rec)
   (begin
     (set! close (find-close p))
@@ -393,28 +408,15 @@
     (set! on 0)
     (o-emit 1 0 0)
     (o-emit 5 22 0)
-    (if (= rec 1)
-        (begin
-          (set! q (+ bl 1))
-          (while (< q bclose)
-            (set! bend (find-close q))
-            (o-emit 1 0 0) (o-emit 5 2 0)
-            (o-emit (abyte 28672 (+ q 1)) (abyte 29184 (+ q 1)) (abyte 29696 (+ q 1)))
-            (o-emit 3 0 0)
-            (o-emit 2 0 0)
-            (set! q (+ bend 1)))))
-    (set! q (+ bl 1))
-    (while (< q bclose)
-      (set! bend (find-close q))
-      (o-emit 1 0 0) (o-emit 5 2 0)
-      (o-emit (abyte 28672 (+ q 1)) (abyte 29184 (+ q 1)) (abyte 29696 (+ q 1)))
-      (copy-range (+ q 2) bend)
-      (o-emit 2 0 0)
-      (set! q (+ bend 1)))
+    (set! go rec)
+    (if (= rec 1) (emit-bindings) 0)
+    (set! go 0)
+    (emit-bindings)
     (copy-range (+ bclose 1) close)
     (o-emit 2 0 0)
     (replace-range p (+ close 1))
     0))
+
 
 ;; (let loop ((i 0) (acc 0))
 ;;   (if test (loop new-i new-acc) base))
@@ -422,6 +424,37 @@
 ;;          (while test (set! acc new-acc) (set! i new-i))
 ;;          base)
 ;; Reverse-order updates preserve dependencies in the common case.
+(define (branch-loop)
+  (begin
+    (set! found 0)
+    (set! as ae)
+    (if (and (= (abyte 28672 (+ as 1)) 5) (= (abyte 29184 (+ as 1)) 22))
+        (set! as (find-open (- (find-close ae) 1) (+ ae 2)))
+        0)
+    (if (and (= (abyte 28672 as) 1)
+             (= (abyte 28672 (+ as 1)) 4)
+             (= (abyte 29184 (+ as 1)) psid))
+        (set! found 1)
+        0)
+    found))
+
+
+
+
+(define (detect-begin)
+  (begin
+    (if (= (abyte 28672 (+ thenstart 1)) 5)
+        (if (= (abyte 29184 (+ thenstart 1)) 22)
+            (begin
+              (set! prestart (+ thenstart 2))
+              (set! preend (find-open (- thenclose 1) prestart))
+              (set! thenstart preend)
+              (set! thenclose (find-close thenstart)))
+            0)
+        0)))
+
+
+
 (define (expand-named-let p)
   (begin
     (set! nok 0)
@@ -487,6 +520,29 @@
                 (begin (set! fnstart (+ q 2)) (set! fnend cclose))
                 0)
             (set! q (+ cclose 1)))
+          (set! dclose (find-close (+ body 2)))
+          (set! psid (abyte 29184 (+ p 2)))
+          (set! ae thenstart)
+          (branch-loop)
+          (if (and (= found 0) (< (+ dclose 1) ifclose))
+              (begin
+                (set! q (+ dclose 1))
+                (if (= (sym-else (+ q 1)) 1)
+                    (begin
+                      (set! ae (+ q 2))
+                      (branch-loop)
+                      (if (= found 1)
+                          (begin
+                            (set! fnstart thenstart)
+                            (set! fnend dclose)
+                            (set! thenstart ae)
+                            (if (= (abyte 28672 thenstart) 1)
+                                (set! thenclose (find-close thenstart))
+                                (set! thenclose thenstart))
+                            (set! elseflag 1))
+                          0))
+                    0))
+              0)
           (if (= (sym-else teststart) 1) (set! go 0) 0))
         (begin
     (set! teststart (+ body 2))
@@ -502,15 +558,7 @@
     (set! fnstart thenstart)
     (set! fnend (+ thenclose 1))
           0))
-    (if (= (abyte 28672 (+ thenstart 1)) 5)
-        (if (= (abyte 29184 (+ thenstart 1)) 22)
-            (begin
-              (set! prestart (+ thenstart 2))
-              (set! preend (find-open (- thenclose 1) prestart))
-              (set! thenstart preend)
-              (set! thenclose (find-close thenstart)))
-            0)
-        0)
+    (detect-begin)
     (if (not (= (abyte 29184 (+ thenstart 1)) (abyte 29184 (+ p 2))))
         (if (and (= (abyte 28672 (+ body 1)) 5)
                  (= (abyte 29184 (+ body 1)) 20)
@@ -519,15 +567,7 @@
               (set! thenstart basestart)
               (set! thenclose (find-close thenstart))
               (set! preend 0)
-              (if (= (abyte 28672 (+ thenstart 1)) 5)
-                  (if (= (abyte 29184 (+ thenstart 1)) 22)
-                      (begin
-                        (set! prestart (+ thenstart 2))
-                        (set! preend (find-open (- thenclose 1) prestart))
-                        (set! thenstart preend)
-                        (set! thenclose (find-close thenstart)))
-                      0)
-                  0)
+              (detect-begin)
               (if (= (abyte 29184 (+ thenstart 1)) (abyte 29184 (+ p 2)))
                   (set! elseflag 1)
                   (set! go 0)))

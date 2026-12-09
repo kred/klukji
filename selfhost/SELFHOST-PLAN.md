@@ -311,14 +311,15 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   unsupported named let as a plain let when the loop name is unused.
   Named `let` accepts a `begin`-wrapped then branch, a base-less
   `when` or inverted `unless` body, an inverted `if` (base first), a
-  `cond` body (first clause loops, `else` is the base), and a body
+  `cond` body (first clause loops/`else` base, or exit clause first
+  with `else` loop clause), and a body
   `begin` prelude before the if/when/unless/cond (prelude runs before
   the test each iteration).
   The eleven exact symbol matchers were compacted into one
-  `sym-match` helper.  `layer1.bin` 8,185 bytes (7 free);
+  `sym-match` helper.  `layer1.bin` 8,175 bytes (17 free);
   layer-2 probe `[5,5,10,7]`; begin-branch `[10]`, `when` `[10]`,
   `unless` `[10]`, prelude `[15,15]`, inverted-if `[10,110]`,
-  cond `[10,110]` probes.
+  cond `[10,110]`, cond exit-first `[10,100]` probes.
   `run-bank-lift.py` LET 15, NAMED 14.  Plain let uses sequential
   set! semantics, so dependent initializers behave like let*.
 

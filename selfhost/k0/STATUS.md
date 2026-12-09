@@ -1289,7 +1289,7 @@ Verified:
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 8185 bytes (origin $8000, limit $A000; 7 bytes free)
+layer1.bin 8175 bytes (origin $8000, limit $A000; 17 bytes free)
 
 python3 selfhost/k0/run-stage2b-layer2-overlay.py
 layer2 overlay probe 223 bytes, $0900..$0903 = [5, 5, 10, 7]
@@ -1319,6 +1319,10 @@ python3 selfhost/k0/run-stage2b-layer2g-cond.py
 layer2 overlay probe 222 bytes, $0900..$0901 = [10, 110] (want [10, 110])
 PASS: named let cond body through $8000
 
+python3 selfhost/k0/run-stage2b-layer2h-cond2.py
+layer2 overlay probe 236 bytes, $0900..$0901 = [10, 100] (want [10, 100])
+PASS: named let cond exit-first through $8000
+
 python3 selfhost/k0/run-bank-lift.py
 NESTED: $0900 = 12
 LETSTAR: $0900 = 22
@@ -1336,8 +1340,10 @@ statements run before the test on every iteration (the prelude is
 emitted once before the `while` and again at the end of the `while`
 body), an inverted `if` with the base branch first is accepted
 (emitted as `while (not test)` with the base copied after the loop),
-and a `cond` body whose first clause is the loop clause and whose
-`else` clause is the base:
+a `cond` body whose first clause is the loop clause and whose
+`else` clause is the base, or whose first clause is an exit clause
+and whose `else` clause is the loop clause (emitted as
+`while (not exit-test)` with the exit clause body as base):
 
 ```scheme
 (let loop ((i 0))
@@ -1363,9 +1369,11 @@ The prelude probe sums to 15 (not 10) because the prelude also runs on
 the final iteration.  The size headroom came from compacting the
 eleven exact symbol-name matchers (`sym-when`, `sym-unless`,
 `sym-cond`, ...) into one shared `sym-match` helper; `sym-proc` keeps
-its prefix semantics.  Other recursive shapes (a loop clause that is
-not the first `cond` clause, or a recursive call that is not the last
-form) are still unsupported.
+its prefix semantics.  Further headroom for the exit-first shape
+came from sharing the cond/case clause skeleton (`expand-clauses`)
+and the named-let begin detection (`detect-begin`).  Other recursive
+shapes (a loop clause after an exit clause that is not `else`, or a
+recursive call that is not the last form) are still unsupported.
 
 ## Layer 8: do
 
