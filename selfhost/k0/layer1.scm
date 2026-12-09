@@ -63,23 +63,27 @@
 (define oldlen 0)
 
 (define (tt p) (abyte 28672 p))
+(define (copy-token dst src)
+  (begin
+    (aset! 28672 dst (abyte 28672 src))
+    (aset! 29184 dst (abyte 29184 src))
+    (aset! 29696 dst (abyte 29696 src))))
+
 (define (put-token p t l h)
   (begin
     (aset! 28672 p t)
     (aset! 29184 p l)
-    (aset! 29696 p h)
-    0))
+    (aset! 29696 p h)))
+
 
 (define (shift-up pos)
   (begin
     (set! j nt)
     (while (> j pos)
       (set! j (- j 1))
-      (aset! 28672 (+ j 1) (abyte 28672 j))
-      (aset! 29184 (+ j 1) (abyte 29184 j))
-      (aset! 29696 (+ j 1) (abyte 29696 j)))
-    (set! nt (+ nt 1))
-    0))
+      (copy-token (+ j 1) j))
+    (set! nt (+ nt 1))))
+
 
 (define (insert-token pos t l h)
   (begin
@@ -91,12 +95,10 @@
   (begin
     (set! j pos)
     (while (< j (- nt 1))
-      (aset! 28672 j (abyte 28672 (+ j 1)))
-      (aset! 29184 j (abyte 29184 (+ j 1)))
-      (aset! 29696 j (abyte 29696 (+ j 1)))
+      (copy-token j (+ j 1))
       (set! j (+ j 1)))
-    (set! nt (- nt 1))
-    0))
+    (set! nt (- nt 1))))
+
 
 (define (find-close start)
   (begin
@@ -220,24 +222,24 @@
     (aset! 46592 on t)
     (aset! 46848 on l)
     (aset! 47104 on h)
-    (set! on (+ on 1))
-    0))
+    (set! on (+ on 1))))
+
 
 (define (copy-range from to)
   (begin
     (set! k from)
     (while (< k to)
       (o-emit (abyte 28672 k) (abyte 29184 k) (abyte 29696 k))
-      (set! k (+ k 1)))
-    0))
+      (set! k (+ k 1)))))
+
 
 (define (emit-begin-body from to)
   (begin
     (o-emit 1 0 0)
     (o-emit 5 22 0)
     (copy-range from to)
-    (o-emit 2 0 0)
-    0))
+    (o-emit 2 0 0)))
+
 
 (define (replace-range start end)
   (begin
@@ -247,16 +249,12 @@
           (set! k nt)
           (while (> k end)
             (set! k (- k 1))
-            (aset! 28672 (+ k (- on oldlen)) (abyte 28672 k))
-            (aset! 29184 (+ k (- on oldlen)) (abyte 29184 k))
-            (aset! 29696 (+ k (- on oldlen)) (abyte 29696 k))))
+            (copy-token (+ k (- on oldlen)) k)))
         (if (< on oldlen)
             (begin
               (set! k end)
               (while (< k nt)
-                (aset! 28672 (- k (- oldlen on)) (abyte 28672 k))
-                (aset! 29184 (- k (- oldlen on)) (abyte 29184 k))
-                (aset! 29696 (- k (- oldlen on)) (abyte 29696 k))
+                (copy-token (- k (- oldlen on)) k)
                 (set! k (+ k 1))))))
     (set! k 0)
     (while (< k on)
@@ -264,8 +262,7 @@
       (aset! 29184 (+ start k) (abyte 46848 k))
       (aset! 29696 (+ start k) (abyte 47104 k))
       (set! k (+ k 1)))
-    (set! nt (- (+ nt on) oldlen))
-    0))
+    (set! nt (- (+ nt on) oldlen))))
 
 ;; (when c b ...) => (if c (begin b ...) 0)
 (define (form-body-start p0)

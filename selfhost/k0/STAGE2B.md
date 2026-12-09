@@ -145,7 +145,7 @@ branch with statements before the recursive call, a base-less
 prelude, to a `while` with
 reverse-order updates.  This is enough for the layer-2 probes but not
 lexical scoping; closures are layer 3.  The combined layer-1/2 overlay
-is 8,175 bytes.  `run-stage2b-layer2b-named.py` checks the begin
+is 7,997 bytes.  `run-stage2b-layer2b-named.py` checks the begin
 branch and `run-stage2b-layer2c-when.py` the base-less `when` body;
 `run-stage2b-layer2d-unless.py` the inverted `unless` body (all give
 `$0900 = 10`); `run-stage2b-layer2e-prelude.py` a body `begin` prelude
