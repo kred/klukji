@@ -1379,9 +1379,10 @@ and the named-let begin detection (`detect-begin`).  Other recursive
 shapes (a loop clause after multiple exit clauses, or a recursive
 call that is not the last form) are still unsupported.  A general
 cond-to-if transform handling multiple exit clauses was implemented
-and measured (8,452 bytes, still 100+ over after deleting the
-now-dead single-exit emit branches), then reverted; it needs roughly
-another 100 bytes of layer-1 compaction.
+and measured twice (8,452 bytes initially; 8,320 bytes after deleting
+the superseded single-exit emit branches and all trailing-return
+trims), still ~130 over the limit, then reverted; it needs roughly
+another 130 bytes of layer-1 compaction.
 
 ## Layer 8: do
 

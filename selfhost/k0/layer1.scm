@@ -653,9 +653,7 @@
     (if (and (= (abyte 28672 fnstart) 4)
              (> (abyte 42752 (abyte 29184 fnstart)) 0))
         (begin
-          (aset! 29184 (+ p 1) (abyte 29184 fnstart))
-          (aset! 28672 (+ p 1) 4)
-          (aset! 29696 (+ p 1) 0)
+          (put-token (+ p 1) 4 (abyte 29184 fnstart) 0)
           (delete-token (+ p 2))
           (set! go 1))
         (if (= (abyte 28672 fnstart) 4)
