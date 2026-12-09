@@ -94,8 +94,9 @@
     (set! j (+ start 1))
     (set! d 1)
     (while (> d 0)
-      (if (= (tt j) 1) (set! d (+ d 1)) 0)
-      (if (= (tt j) 2) (set! d (- d 1)) 0)
+      (if (= (tt j) 1)
+          (set! d (+ d 1))
+          (if (= (tt j) 2) (set! d (- d 1)) 0))
       (set! j (+ j 1)))
     (- j 1)))
 
@@ -179,12 +180,6 @@
     0))
 
 ;; ---- packed queue in bank 2 ------------------------------------
-(define (qtype-at hi lo) (mem-read (+ 96 hi) lo))
-(define (qlo-at hi lo) (mem-read (+ 104 hi) lo))
-(define (qhi-at hi lo) (mem-read (+ 112 hi) lo))
-(define (qtype! hi lo v) (mem-write (+ 96 hi) lo v))
-(define (qlo! hi lo v) (mem-write (+ 104 hi) lo v))
-(define (qhi! hi lo v) (mem-write (+ 112 hi) lo v))
 
 (define (winc)
   (begin
@@ -199,9 +194,9 @@
   (begin
     (set! wl (abyte 46130 0))
     (set! wh (abyte 46131 0))
-    (qtype! wh wl t)
-    (qlo! wh wl l)
-    (qhi! wh wl h)
+    (mem-write (+ 96 wh) wl t)
+    (mem-write (+ 104 wh) wl l)
+    (mem-write (+ 112 wh) wl h)
     (winc)
     (set! qcount (+ qcount 1))
     0))
@@ -210,13 +205,13 @@
   (begin
     (set! rl (abyte 46130 0))
     (set! rh (abyte 46131 0))
-    (qtype! rh rl 0)
+    (mem-write (+ 96 rh) rl 0)
     (winc)
     (set! qcount 0)
     0))
 
 (define (qend)
-  (begin (qtype! rh rl qcount) 0))
+  (begin (mem-write (+ 96 rh) rl qcount) 0))
 
 (define (queue-aset blo bhi idx val)
   (begin
@@ -268,13 +263,11 @@
     (qput 2 0 0)
     (qput 1 0 0)
     (qput 5 22 0)                     ; begin
-    (qput 1 0 0) (qput 5 15 0)        ; (aset! 2784 0 f)
-    (qput 3 224 10) (qput 3 0 0) (qput 4 211 0) (qput 2 0 0)
     (set! i 0)
-    (while (< i n)
+    (while (< i (+ n 1))
       (qput 1 0 0) (qput 5 15 0)
-      (qput 3 (+ 225 i) 10) (qput 3 0 0)
-      (qput 4 (+ 212 i) 0)
+      (qput 3 (+ 224 i) 10) (qput 3 0 0)
+      (qput 4 (+ 211 i) 0)
       (qput 2 0 0)
       (set! i (+ i 1)))
     (qput 1 0 0) (qput 5 23 0)        ; (jsr 6976)
@@ -291,9 +284,10 @@
     (queue-call 2 207)
     (queue-call 3 208)
     (queue-call 4 209)
-    (queue-aset 208 10 0 108)         ; $0AD0: JMP ($00D2)
-    (queue-aset 208 10 1 210)
-    (queue-aset 208 10 2 0)
+    (set! i 0)
+    (while (< i 3)
+      (queue-aset 208 10 i (if (= i 0) 108 (if (= i 1) 210 0)))
+      (set! i (+ i 1)))
     (set! i 0)
     (while (< i 141)
       (queue-aset 64 27 i (mem-read 126 i))
@@ -358,6 +352,18 @@
     0))
 
 ;; ---- environment / capture analysis ----------------------------
+(define (collect4)
+  (begin
+    (while (< b qc)
+      (if (= (tt b) 4)
+          (begin
+            (mem-write wh wl (tl b))
+            (set! wl (+ wl 1))
+            (set! found (+ found 1)))
+          0)
+      (set! b (+ b 1)))
+    0))
+
 (define (add-params off lim)
   (begin
     (set! c2 (find-close p))
@@ -367,12 +373,11 @@
           (if (= (tt q) 1)
               (begin
                 (set! qc (find-close q))
-                (set! q (+ q 1))
-                (while (< q qc)
-                  (if (= (tt q) 4)
-                      (begin (aset! 31872 ne (tl q)) (set! ne (+ ne 1)))
-                      0)
-                  (set! q (+ q 1))))
+                (set! b (+ q 1))
+                (set! wh 124) (set! wl (+ 128 ne)) (set! found ne)
+                (collect4)
+                (set! ne found)
+                0)
               0))
         0)
     0))
@@ -410,15 +415,11 @@
                 (set! pclose (find-close b))
                 (if (< pclose c)
                     (begin
-                      (set! np 0)
-                      (set! p (+ b 1))
-                      (while (< p pclose)
-                        (if (= (tt p) 4)
-                            (begin
-                              (aset! 31616 np (tl p))
-                              (set! np (+ np 1)))
-                            0)
-                        (set! p (+ p 1)))
+                      (set! b (+ b 1))
+                      (set! qc pclose)
+                      (set! wh 123) (set! wl 128) (set! found 0)
+                      (collect4)
+                      (set! np found)
                       (build-env start)
                       (set! nlet 0)
                       (collect-lets (+ pclose 1) c)
@@ -428,16 +429,13 @@
                         (if (= (tt b) 4)
                             (begin
                               (set! sid (tl b))
-                              (if (= (in-params sid np) 0)
-                                  (if (= (in-let sid nlet) 0)
-                                      (if (= (in-env sid ne) 1)
-                                          (if (= (in-caps sid nc) 0)
-                                              (begin
-                                                (aset! 31744 nc sid)
-                                                (set! nc (+ nc 1)))
-                                              0)
-                                          0)
-                                      0)
+                              (if (and (= (in-params sid np) 0)
+                                       (= (in-let sid nlet) 0)
+                                       (= (in-env sid ne) 1)
+                                       (= (in-caps sid nc) 0))
+                                  (begin
+                                    (aset! 31744 nc sid)
+                                    (set! nc (+ nc 1)))
                                   0)
                               0)
                             0)
@@ -489,26 +487,41 @@
     found))
 
 
+(define (pput t l h)
+  (begin
+    (aset! 4096 (+ mstart tn) t)
+    (aset! 4352 (+ mstart tn) l)
+    (aset! 4608 (+ mstart tn) h)
+    0))
+
 (define (store-macro)
   (begin
     (set! mact (abyte 3840 0))
     (if (> mact 7) (set! mact 7) 0)
     (set! c (find-close 0))
     (set! pclose (find-close 3))
-    (set! np 0)
+    (set! b 4)
+    (set! qc pclose)
+    (set! wh 15) (set! wl (+ 32 (* mact 8))) (set! found 0)
+    (collect4)
+    (set! np found)
     (set! q 4)
-    (while (< q pclose)
-      (if (= (tt q) 4)
-          (begin
-            (aset! 3872 (+ (* mact 8) np) (tl q))
-            (set! np (+ np 1)))
-          0)
-      (set! q (+ q 1)))
     (aset! 3864 mact np)
     (set! q (+ pclose 1))
     (if (= (abyte 40960 (tl q)) 96)
         (set! q (+ q 1))
         0)
+    (set! sh q)
+    (while (< q c)
+      (if (= (tt q) 1)
+          (begin
+            (set! p q)
+            (set! mend (find-close q))
+            (set! found (sym-let (+ q 1)))
+            (if (> found 0) (rename-let-form) 0))
+          0)
+      (set! q (+ q 1)))
+    (set! q sh)
     (set! mstart (abyte 3841 0))
     (set! tn 0)
     (while (< q c)
@@ -520,36 +533,21 @@
             (if (= (abyte 40960 sid) 44)
                 (begin
                   (set! off 1)
-                  (if (= (abyte 41184 sid) 64)
-                      (set! off 2)
-                      0)
+                  (if (= (abyte 41184 sid) 64) (set! off 2) 0)
+                  (set! k 255)
                   (if (= (nchar sid off) 0)
+                      (if (< (+ q 1) c) (set! k (param-match (tl (+ q 1)) 0 mact)) 0)
+                      (set! k (param-match sid off mact)))
+                  (if (= k 255)
+                      0
                       (begin
-                        (if (< (+ q 1) c)
-                            (begin
-                              (set! k (param-match (tl (+ q 1)) 0 mact))
-                              (if (= k 255)
-                                  0
-                                  (begin
-                                    (set! ptype (+ 5 off))
-                                    (set! consume 2))))
-                            0))
-                      (begin
-                        (set! k (param-match sid off mact))
-                        (if (= k 255)
-                            0
-                            (set! ptype (+ 5 off))))))
+                        (set! ptype (+ 5 off))
+                        (if (= (nchar sid off) 0) (set! consume 2) 0))))
                 0))
           0)
       (if (= ptype 0)
-          (begin
-            (aset! 4096 (+ mstart tn) (tt q))
-            (aset! 4352 (+ mstart tn) (tl q))
-            (aset! 4608 (+ mstart tn) (th q)))
-          (begin
-            (aset! 4096 (+ mstart tn) ptype)
-            (aset! 4352 (+ mstart tn) k)
-            (aset! 4608 (+ mstart tn) 0)))
+          (pput (tt q) (tl q) (th q))
+          (pput ptype k 0))
       (set! tn (+ tn 1))
       (set! q (+ q consume)))
     (aset! 3856 mact (tl 2))
@@ -563,16 +561,60 @@
     (set! nt 1)
     0))
 
-(define (find-macro x)
+(define (fresh-sid)
   (begin
-    (set! k 0)
-    (set! mact 255)
-    (while (< k (abyte 3840 0))
-      (if (= (abyte 3856 k) x)
-          (begin (set! mact k) (set! k 8))
-          0)
-      (set! k (+ k 1)))
-    mact))
+    (set! b sid)
+    (set! il (abyte 46083 0))
+    (if (> il 220)
+        (set! c2 b)
+        (begin
+          (set! ih (abyte 3856 8))
+          (set! ncb (quotient ih 10))
+          (aset! 40960 il (abyte 40960 b))
+          (aset! 41184 il (abyte 41184 b))
+          (aset! 41408 il (abyte 41408 b))
+          (aset! 41632 il (abyte 41632 b))
+          (aset! 41856 il (abyte 41856 b))
+          (aset! 42080 il 35)
+          (aset! 42304 il (+ 48 ncb))
+          (aset! 42528 il (+ 48 (- ih (* 10 ncb))))
+          (aset! 42752 il 0)
+          (aset! 43424 il 0)
+          (aset! 43648 il 0)
+          (aset! 43872 il 0)
+          (aset! 42976 il ih)
+          (aset! 43200 il 5)
+          (aset! 3856 8 (+ ih 1))
+          (aset! 46083 0 (+ il 1))
+          (set! c2 il)))
+    c2))
+
+
+
+(define (rename-let-form)
+  (begin
+    (set! j (+ p 2))
+    (set! bc (find-close j))
+    (set! j (+ p 3))
+    (while (< j bc)
+      (if (= (tt j) 1)
+          (begin
+            (set! qc j)
+            (set! sid (tl (+ j 1)))
+            (set! pclose (+ (find-close qc) 1))
+            (fresh-sid)
+            (aset! 46848 (+ qc 1) c2)
+            (if (= found 1) (set! pclose (+ bc 1)) 0)
+            (set! b pclose)
+            (while (< b mend)
+              (if (and (= (tt b) 4) (= (tl b) sid)) (aset! 46848 b c2) 0)
+              (set! b (+ b 1)))
+            (set! j pclose))
+          (set! j (+ j 1))))
+    0))
+
+
+
 
 (define (nchar sid c)
   (begin
@@ -607,14 +649,6 @@
       (set! a (+ a 1)))
     0))
 
-(define (copy-splice a b)
-  (begin
-    (if (= (tt a) 1)
-        (if (= (find-close a) b)
-            (begin (set! a (+ a 1)) (set! b (- b 1)))
-            0)
-        0)
-    (copy-arg a b)))
 
 (define (expand-at start m)
   (begin
@@ -645,7 +679,15 @@
       (if (= (abyte 4096 (+ mstart q)) 7)
           (begin
             (set! k (abyte 4352 (+ mstart q)))
-            (copy-splice (abyte 4000 k) (abyte 4008 k))
+            (begin
+              (set! p (abyte 4000 k))
+              (set! c2 (abyte 4008 k))
+              (if (= (tt p) 1)
+                  (if (= (find-close p) c2)
+                      (begin (set! p (+ p 1)) (set! c2 (- c2 1)))
+                      0)
+                  0)
+              (copy-arg p c2))
             (set! mact 1))
           0)
       (if (= mact 0)
@@ -663,16 +705,18 @@
         0
         (begin
           (while (and (< i nt) (= found 0))
-            (if (= (tt i) 1)
-                (if (< (+ i 1) nt)
-                    (if (= (tt (+ i 1)) 4)
-                        (begin
-                          (set! mact (find-macro (tl (+ i 1))))
-                          (if (= mact 255)
-                              0
-                              (begin (set! found 1) (expand-at i mact))))
+            (if (and (= (tt i) 1) (< (+ i 1) nt) (= (tt (+ i 1)) 4))
+                (begin
+                  (set! mact 255)
+                  (set! k 0)
+                  (while (< k (abyte 3840 0))
+                    (if (= (abyte 3856 k) (tl (+ i 1)))
+                        (begin (set! mact k) (set! k 8))
                         0)
-                    0)
+                    (set! k (+ k 1)))
+                  (if (= mact 255)
+                      0
+                      (begin (set! found 1) (expand-at i mact))))
                 0)
             (set! i (+ i 1)))
           found))))
@@ -683,10 +727,7 @@
         (begin (relocate) (aset! 46135 0 1))
         0)
     (if (not (= (abyte 53762 0) (abyte 46133 0))) (reset-pass) 0)
-    (aset! 46128 0 0)
-    (aset! 46129 0 0)
-    (aset! 46130 0 0)
-    (aset! 46131 0 0)
+    (clear4)
     (aset! 46086 0 0)
     (set! nt (abyte 46081 0))
     (set! changed 0)
@@ -715,10 +756,8 @@
                 (set! i (- nt 2))
                 (set! changed 0)
                 (while (= changed 0)
-                  (if (= (tt i) 1)
-                      (if (sym-lambda (+ i 1))
-                          (if (< (find-close i) nt) (lift-at i) 0)
-                          0)
+                  (if (and (= (tt i) 1) (sym-lambda (+ i 1)) (< (find-close i) nt))
+                      (lift-at i)
                       0)
                   (if (= i 0)
                       (set! changed 1)
@@ -746,12 +785,17 @@
 
 
 
+(define (clear4)
+  (begin
+    (set! i 0)
+    (while (< i 4)
+      (aset! 46128 i 0)
+      (set! i (+ i 1)))
+    0))
+
 (define (reset-pass)
   (begin
-    (aset! 46128 0 0)
-    (aset! 46129 0 0)
-    (aset! 46130 0 0)
-    (aset! 46131 0 0)
+    (clear4)
     (aset! 46132 0 0)
     (aset! 46133 0 (abyte 53762 0))
     (aset! 46136 0 218)
@@ -766,6 +810,12 @@
 
 
 ;; ---- queue -> $BC00/$BD00/$BE00 -------------------------------
+(define (inc16)
+  (begin
+    (set! il (+ il 1))
+    (if (= il 0) (set! ih (+ ih 1)) 0)
+    0))
+
 (define (copy-queue)
   (begin
     (set! rl (abyte 46128 0))
@@ -775,18 +825,16 @@
     (if (and (= rl wl) (= rh wh))
         (begin (aset! 46088 0 0) (aset! 46086 0 0))
         (begin
-          (set! found (qtype-at rh rl))
+          (set! found (mem-read (+ 96 rh) rl))
           (set! il rl)
           (set! ih rh)
-          (set! il (+ il 1))
-          (if (= il 0) (set! ih (+ ih 1)) 0)
+          (inc16)
           (set! i 0)
           (while (< i found)
-            (aset! 48128 i (qtype-at ih il))
-            (aset! 48384 i (qlo-at ih il))
-            (aset! 48640 i (qhi-at ih il))
-            (set! il (+ il 1))
-            (if (= il 0) (set! ih (+ ih 1)) 0)
+            (aset! 48128 i (mem-read (+ 96 ih) il))
+            (aset! 48384 i (mem-read (+ 104 ih) il))
+            (aset! 48640 i (mem-read (+ 112 ih) il))
+            (inc16)
             (set! i (+ i 1)))
           (aset! 46128 0 il)
           (aset! 46129 0 ih)

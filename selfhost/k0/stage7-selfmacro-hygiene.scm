@@ -1,0 +1,6 @@
+(define-macro probe-ten (addr val) `(let ((t 10)) (poke ,addr (+ t ,val))))
+(define-macro probe-twice (addr val) `(let ((t ,val)) (poke ,addr (+ t t))))
+(define t 32)
+(probe-ten 2304 t)
+(probe-twice 2305 t)
+(while (= 1 1) 0)

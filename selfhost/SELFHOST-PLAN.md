@@ -340,9 +340,9 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   glued `,f`, glued `,@xs`, unspaced `,a`, spaced `, f`, spaced
   `,@ xs` -> `[42,42,42]` (168-byte target).  Limits: 8 macros/256
   tokens, unquote only a parameter symbol, no plain substitution
-  without `,`, textual splicing, no self-hosted hygiene (host path
-  hygienic, see below).  Lifter: 7,751 bytes
-  (`$4000-$5E46`), 441 bytes below the 8 KB bank-2 limit.
+  without `,`, textual splicing; `let`/`let*` bound template names
+  are renamed at store time (`run-selfmacro-hygiene.py` -> `[42,64]`).
+  Lifter: 8,192 bytes (`$4000-$5FFF`), exactly at the 8 KB bank-2 limit.
 
 - Layer 8 character literals: `lower-map.py`/`lower-quasi.py`/
   `lower-data.py` translate `#\A`, `#\Space`, `#\Newline`, `#\Tab`,

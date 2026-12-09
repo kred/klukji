@@ -525,10 +525,11 @@ range, type 7 splices it.  Spaced and glued forms are supported:
 `,x`, `,@x`, `, x`, `,@ x`.  The second probe uses all four and
 expands to `(add3 10 20 12)`, `(+ 20 22)`, and `(add3 1 2 39)`, each
 42.  Limits: eight macros/256 tokens, unquote only a parameter symbol,
-no plain substitution without `,`, textual splicing, no self-hosted
-hygiene (the host path is hygienic: `run-stage7-macro-hygiene.py`
-renames template-bound names per expansion, `[42,64]`).
-Lifter: 7,751 bytes (`$4000-$5E46`), 441 bytes below the 8 KB limit.
+no plain substitution without `,`, textual splicing; `let`/`let*`
+bound template names are renamed at store time in both paths (host:
+`run-stage7-macro-hygiene.py`; self-hosted:
+`run-selfmacro-hygiene.py`, both `[42,64]`).
+Lifter: 8,192 bytes (`$4000-$5FFF`), exactly at the 8 KB limit.
 
 
 ## Layer 8 character literals

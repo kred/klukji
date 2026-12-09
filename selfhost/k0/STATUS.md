@@ -1437,7 +1437,8 @@ and spaced `,@ xs`; all three results are 42.  `,@xs` expands
 Limits: at most eight macros and 256 template tokens; unquote only
 accepts a parameter symbol (not an arbitrary expression); plain
 parameters without `,` are stored literally; splicing is textual and
-expects a list-shaped argument; no hygiene in the self-hosted path.
+expects a list-shaped argument; `let`/`let*` bound template names are
+renamed at store time (self-hosted hygiene, below).
 The host `lower-map.py` quasiquote macro path remains for standard
 syntax and does hygienic renaming (see below).
 
@@ -1457,22 +1458,36 @@ PASS: host macro hygiene (bound template names renamed)
 
 Probe: `(let ((t 10)) (poke addr (+ t <caller t>)))` with caller
 `t=32` gives 42 (naive expansion: 20); `(let ((t <val>)) (poke addr
-(+ t t)))` gives 64.  The bank-2 self-hosted path has no hygiene yet:
-renaming there needs fresh-symbol allocation in K0's tables plus code
-space in the lifter (a store-time renaming implementation was tried
-after compacting the lifter to 7,934 bytes), but it compiled to
-~9.5 KB and was reverted.  Further compaction (shared sym-match7
-matcher, zero-page global merges, and factoring build-env's two
-parameter-collection blocks into add-params) brings the lifter to
-7,751 bytes with 441 free and zero-page 70/75.  A second, leaner
-hygiene implementation (form-array reuse, scan-max allocation)
-compiled to 9,590 bytes, i.e. 1,398 over the limit, so self-hosted
-hygiene remains a documented limitation blocked on substantially
-more compaction.  Free template identifiers and named-let loop
-names are not renamed in either path.
+(+ t t)))` gives 64.
 
-Lifter image: 7,751 bytes (`$4000-$5E46`), 441 bytes below the 8 KB
-bank-2 limit / queue at `$6000`.
+## Layer 7: self-hosted macro hygiene
+
+The bank-2 lifter now also hygienizes at store time.  Before a macro
+template is copied to the pool, `let`/`let*` forms in the template
+(the form token arrays are scanned directly) have their binding names
+renamed to fresh symbols: `fresh-sid` interns a new symbol
+(`<name>#NN` mangling, counter cell at `$0F18`), initializes its K0
+table entries (kind/address `$0500+counter`/arity/argbase), and bumps
+the symbol count at `$B403`.  The binding token and body occurrences
+(`let`: body only; `let*`: from after each binding) are rewritten.
+Caller argument tokens (unquote markers) are untouched.
+
+```text
+python3 selfhost/k0/run-selfmacro-hygiene.py
+self-hosted macro probe 117 bytes, $0900..$0901 = [42, 64] (want [42, 64])
+PASS: bank-2 self-hosted macro hygiene
+```
+
+Naive expansion of `(probe-ten 2304 t)` with caller `t=32` would give
+20 (captured template `t`); hygienic expansion gives 42.
+`lambda`-bound template names and free template identifiers are not
+renamed in the self-hosted path.
+
+Lifter image: 8,192 bytes (`$4000-$5FFF`), exactly at the 8 KB bank-2
+limit (queue at `$6000`).  Getting hygiene v3 to fit took the
+compactions above plus `collect4`/`add-name`/`pput`/`inc16`/`clear4`
+factoring, queue accessor inlining, and single-use helper inlining;
+zero-page is 70/75 with no new globals or parameters.
 
 Lifter regression:
 
