@@ -48,7 +48,7 @@ The refactored compiler produces the same Tetris XEX as before:
 
 ## Native runtime foundation
 
-`selfhost/native-runtime.scm` implements the first platform-native objects in
+`native-runtime.scm` implements the first platform-native objects in
 the portable core.  It uses the host compiler's object layout:
 
 | Object | Bytes |

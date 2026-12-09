@@ -980,6 +980,6 @@ handles beyond its S0 core (`define`, `defun`, `if`, `while`, `begin`,
 255 tokens per form and 1 KB of code per form. Bindings from the overlay
 are globals (sequential `set!` semantics), expression-position `if`
 returns the condition operand in some contexts, and closures must be
-created as body statements. Each probe under `selfhost/native/tests/run-*.py`
+created as body statements. Each probe under `selfhost/tests/run-*.py`
 exercises its form on the emulator; the DOS 2.5 Tetris build
 (`run-dos25-tetris.sh`) is byte-identical to the host build.

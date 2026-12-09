@@ -62,7 +62,7 @@ def main():
     shutil.copyfile(os.path.join(WORK, "OUT.XEX"), k0)
     print(f"K0BASIC.XEX: {os.path.getsize(k0)} bytes")
     return subprocess.call([sys.executable,
-                            os.path.join(ROOT, "selfhost", "native", "tests", "run-k0.py"),
+                            os.path.join(ROOT, "selfhost", "tests", "run-k0.py"),
                             k0])
 
 

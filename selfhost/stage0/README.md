@@ -22,7 +22,7 @@ The current listing leaves about 8.6 KB free without DOS after its arrays
 are dimensioned. DOS 2.5 memory is the next gate; this listing is not yet
 DOS-safe. The regression suite runs on the emulator without DOS:
 
-    python3 selfhost/native/tests/run-s0-tests.py
+    python3 selfhost/tests/run-s0-tests.py
 
-It compiles each `selfhost/native/tests/s0-tests/*.s0` in BASIC, runs the resulting
+It compiles each `selfhost/tests/s0-tests/*.s0` in BASIC, runs the resulting
 XEX in the Python 6502 emulator, and compares the expected bytes.
