@@ -1,5 +1,9 @@
 # Stage 2b layer 1: cond/case/when/unless, full begin, and/or
 
+> Archived Stage 2b design/probe log. Current state:
+> [`STATUS.md`](STATUS.md); full chronology: [`HISTORY.md`](HISTORY.md).
+
+
 Goal: K0 source can use `when`, `unless`, `cond`, `case`, multi-form
 `begin`, and `and`/`or` without the host lowerer.  Acceptance: an
 emulator probe compiled by K0SELF, K0SELF self-host fixpoint, and
