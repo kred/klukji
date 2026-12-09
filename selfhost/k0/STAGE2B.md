@@ -531,7 +531,7 @@ no plain substitution without `,`, textual splicing; `let`/`let*`/
 paths (host: `run-stage7-macro-hygiene.py` `[42,64]`; self-hosted:
 `run-selfmacro-hygiene.py` `[42,64]`, `run-selfmacro-lambda.py`
 `[42]`).
-Lifter: 8,189 bytes (`$4000-$5FFC`), 3 bytes below the 8 KB limit.
+Lifter: 8,155 bytes (`$4000-$5FDA`), 37 bytes below the 8 KB limit.
 
 
 ## Layer 8 character literals

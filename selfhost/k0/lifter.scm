@@ -33,7 +33,6 @@
 (define pclose 0)
 (define qc 0)
 (define bc 0)
-(define b 0)
 (define sid 0)
 (define np 0)
 (define nc 0)
@@ -44,7 +43,6 @@
 (define k 0)
 (define hid 0)
 (define cid 0)
-(define cid 0)
 (define sh 0)
 (define found 0)
 (define changed 0)
@@ -53,21 +51,14 @@
 (define rh 0)
 (define wl 0)
 (define wh 0)
-(define rl 0)
-(define rh 0)
 (define il 0)
 (define ih 0)
-(define found 0)
-(define rt 0)
-(define changed 0)
 (define rounds 0)
-(define changed 0)
 (define mtlen 0)
 (define mstart 0)
 (define mend 0)
 (define marg 0)
 (define mact 0)
-(define quasi 0)
 (define off 0)
 (define ptype 0)
 (define consume 0)
@@ -79,9 +70,6 @@
 (define cc 0)
 
 ;; Current form tokens.
-(define (tt x) (abyte 46592 x))       ; $B600
-(define (tl x) (abyte 46848 x))       ; $B700
-(define (th x) (abyte 47104 x))       ; $B800
 (define (put x t l h)
   (begin
     (aset! 46592 x t)
@@ -145,19 +133,19 @@
 (define (add-let p which)
   (begin
     (set! q (+ p 2))
-    (if (= (tt q) 4)
+    (if (= (abyte 46592 q) 4)
         (begin
-          (add-name (tl q) which)
+          (add-name (abyte 46848 q) which)
           (inc! q))
         0)
-    (if (= (tt q) 1)
+    (if (= (abyte 46592 q) 1)
         (begin
           (set! qc (find-close q))
           (inc! q)
           (while (< q qc)
-            (if (= (tt q) 1)
+            (if (= (abyte 46592 q) 1)
                 (begin
-                  (if (= (tt (+ q 1)) 4) (add-name (tl (+ q 1)) which) 0)
+                  (if (= (abyte 46592 (+ q 1)) 4) (add-name (abyte 46848 (+ q 1)) which) 0)
                   (set! q (+ (find-close q) 1)))
                 (inc! q)))
           0)
@@ -169,7 +157,7 @@
   (begin
     (set! p bc)
     (while (< p c)
-      (if (= (tt p) 1)
+      (if (= (abyte 46592 p) 1)
           (if (> (sym-let (+ p 1)) 0)
               (begin (add-let p 0) (set! p (find-close p)))
               0)
@@ -229,13 +217,11 @@
     (if (and (= (nchar sid 0) 99) (= (nchar sid 1) 97)
              (= (nchar sid 2) 108) (= (nchar sid 3) 108))
         (begin
-          (set! nca (nchar sid 4))
-          (if (= nca 49) (set! k 1) 0)
-          (if (= nca 50) (set! k 2) 0)
-          (if (= nca 51) (set! k 3) 0)
-          (if (= nca 52) (set! k 4) 0))
+          (set! k (- (nchar sid 4) 48))
+          (if (or (< k 1) (> k 4)) (set! k 0) 0))
         0)
     k))
+
 
 
 ;; call<n> takes f plus n arguments.  Parameter slots: 211=f,
@@ -249,6 +235,12 @@
     (qput 1 0 0)
     0))
 
+(define (qbegin)
+  (begin (qput 1 0 0) (qput 5 22 0) 0))
+
+(define (qclose2)
+  (begin (qput 2 0 0) (qput 2 0 0) (mem-write (+ 96 rh) rl qcount) 0))
+
 (define (queue-call n sid)
   (begin
     (qdefun sid)
@@ -258,9 +250,8 @@
       (qput 4 (+ 212 i) 0)
       (inc! i))
     (qput 2 0 0)
-    (qput 1 0 0)
-    (qput 5 22 0)                     ; begin
-    (set! i 0)
+    (qbegin)
+                            (set! i 0)
     (while (< i (+ n 1))
       (qput 1 0 0) (qput 5 15 0)
       (qput 3 (+ 224 i) 10) (qput 3 0 0)
@@ -269,9 +260,7 @@
       (inc! i))
     (qput 1 0 0) (qput 5 23 0)        ; (jsr 6976)
     (qput 3 64 27) (qput 2 0 0)
-    (qput 2 0 0)                      ; close begin
-    (qput 2 0 0)                      ; close defun
-    (mem-write (+ 96 rh) rl qcount)
+    (qclose2)
     0))
 
 (define (queue-runtime)
@@ -302,15 +291,12 @@
           (qput 4 (abyte 31744 (- p np)) 0))
       (inc! p))
     (qput 2 0 0)
-    (qput 1 0 0)
-    (qput 5 22 0)                     ; begin
-    (set! p bc)
+    (qbegin)
+        (set! p bc)
     (while (< p c)
-      (qput (tt p) (tl p) (th p))
+      (qput (abyte 46592 p) (abyte 46848 p) (abyte 47104 p))
       (inc! p))
-    (qput 2 0 0)
-    (qput 2 0 0)
-    (mem-write (+ 96 rh) rl qcount)
+    (qclose2)
     0))
 
 ;; ---- replacement helpers ---------------------------------------
@@ -330,7 +316,7 @@
           (set! sh (- cid nn))
           (set! j (+ c 1))
           (while (< j nt)
-            (put (- j sh) (tt j) (tl j) (th j))
+            (put (- j sh) (abyte 46592 j) (abyte 46848 j) (abyte 47104 j))
             (inc! j))
           (set! nt (- nt sh)))
         (if (> nn cid)
@@ -338,7 +324,7 @@
               (set! sh (- nn cid))
               (set! j (- nt 1))
               (while (> j c)
-                (put (+ j sh) (tt j) (tl j) (th j))
+                (put (+ j sh) (abyte 46592 j) (abyte 46848 j) (abyte 47104 j))
                 (dec! j))
               (set! nt (+ nt sh)))
             0))
@@ -352,9 +338,9 @@
 (define (collect4)
   (begin
     (while (< b qc)
-      (if (= (tt b) 4)
+      (if (= (abyte 46592 b) 4)
           (begin
-            (mem-write wh wl (tl b))
+            (mem-write wh wl (abyte 46848 b))
             (inc! wl)
             (inc! found))
           0)
@@ -367,7 +353,7 @@
     (if (> c2 lim)
         (begin
           (set! q (+ p off))
-          (if (= (tt q) 1)
+          (if (= (abyte 46592 q) 1)
               (begin
                 (set! qc (find-close q))
                 (set! b (+ q 1))
@@ -384,11 +370,11 @@
     (set! ne 0)
     (set! p 0)
     (while (< p limit)
-      (if (= (tt p) 1)
+      (if (= (abyte 46592 p) 1)
           (begin
             (if (sym-lambda (+ p 1)) (add-params 2 limit) 0)
             ;; Enclosing defun parameters are lexical too.
-            (if (and (= (tt (+ p 1)) 5) (= (tl (+ p 1)) 24)) (add-params 3 limit) 0)
+            (if (and (= (abyte 46592 (+ p 1)) 5) (= (abyte 46848 (+ p 1)) 24)) (add-params 3 limit) 0)
             ;; Enclosing let/let* bindings are lexical too.
             (if (> (sym-let (+ p 1)) 0)
                 (begin
@@ -407,7 +393,7 @@
     (if (< c nt)
         (begin
           (set! b (+ start 2))
-          (if (= (tt b) 1)
+          (if (= (abyte 46592 b) 1)
               (begin
                 (set! pclose (find-close b))
                 (if (< pclose c)
@@ -423,9 +409,9 @@
                       (set! nc 0)
                       (set! b (+ pclose 1))
                       (while (< b c)
-                        (if (= (tt b) 4)
+                        (if (= (abyte 46592 b) 4)
                             (begin
-                              (set! sid (tl b))
+                              (set! sid (abyte 46848 b))
                               (if (and (= (in-arr 123 128 sid np) 0)
                                        (= (in-arr 125 0 sid nlet) 0)
                                        (= (in-arr 124 128 sid ne) 1)
@@ -477,9 +463,9 @@
 (define (define-macro-form)
   (begin
     (set! found 0)
-    (if (and (> nt 1) (= (tt 0) 1) (= (tt 1) 4))
-        (if (and (= (sym-match7 (tl 1) 100 101 102 105 110 101 45) 1)
-                 (= (abyte 42528 (tl 1)) 109)) (set! found 1) 0)
+    (if (and (> nt 1) (= (abyte 46592 0) 1) (= (abyte 46592 1) 4))
+        (if (and (= (sym-match7 (abyte 46848 1) 100 101 102 105 110 101 45) 1)
+                 (= (abyte 42528 (abyte 46848 1)) 109)) (set! found 1) 0)
         0)
     found))
 
@@ -489,6 +475,56 @@
     (aset! 4096 (+ mstart tn) t)
     (aset! 4352 (+ mstart tn) l)
     (aset! 4608 (+ mstart tn) h)
+    0))
+
+;; Free template identifiers (not params, not template-bound, not
+;; let/lambda heads) are renamed to fresh alias symbols copying the
+;; original symbol-table entries (kind/address/arity).  The alias
+;; resolves like the definition-site global/procedure but cannot be
+;; captured by a same-named parameter at the use site.  Map arrays:
+;; originals at $0FC0 (4016), aliases at $0FE0 (4048), count in bc.
+(define (alias-free)
+  (begin
+    (set! bc 0)
+    (set! q sh)
+    (while (< q c)
+      (if (= (abyte 46592 q) 4)
+          (begin
+            (set! sid (abyte 46848 q))
+            (set! k 255)
+            (if (not (= (nchar sid 0) 44))
+                (set! k (param-match sid 0 mact))
+                0)
+            (if (and (= k 255)
+                     (not (= (nchar sid 0) 44))
+                     (not (= (nchar sid 5) 35))
+                     (= (sym-let q) 0) (= (sym-lambda q) 0))
+                (begin
+                  (set! j 0)
+                  (set! found 0)
+                  (set! c2 sid)
+                  (while (< j bc)
+                    (if (= (abyte 4016 j) sid)
+                        (begin (set! c2 (abyte 4048 j)) (set! found 1) (set! j bc))
+                        (inc! j)))
+                  (if (= found 1)
+                      (aset! 46848 q c2)
+                      (if (< bc 32)
+                          (begin
+                            (fresh-sid)
+                            (aset! 42752 c2 (abyte 42752 sid))
+                            (aset! 42976 c2 (abyte 42976 sid))
+                            (aset! 43200 c2 (abyte 43200 sid))
+                            (aset! 43424 c2 (abyte 43424 sid))
+                            (aset! 4016 bc sid)
+                            (aset! 4048 bc c2)
+                            (inc! bc)
+                            (aset! 46848 q c2))
+                          0))
+                  0)
+                0))
+          0)
+      (inc! q))
     0))
 
 (define (store-macro)
@@ -520,6 +556,7 @@
                 (if (sym-lambda (+ q 1)) (rename-lambda-form) 0)))
           0)
       (inc! q))
+    (alias-free)
     (set! q sh)
     (set! mstart (abyte 3841 0))
     (set! tn 0)
@@ -549,7 +586,7 @@
           (pput ptype k 0))
       (inc! tn)
       (set! q (+ q consume)))
-    (aset! 3856 mact (tl 2))
+    (aset! 3856 mact (abyte 46848 2))
     (aset! 3936 mact mstart)
     (aset! 3944 mact tn)
     (aset! 3841 0 (+ mstart tn))
@@ -568,7 +605,9 @@
         (set! c2 b)
         (begin
           (set! ih (abyte 3856 8))
-          (set! ncb (quotient ih 10))
+          (set! nca ih)
+          (set! ncb 0)
+          (while (> ih 9) (set! ih (- ih 10)) (inc! ncb))
           (aset! 40960 il (abyte 40960 b))
           (aset! 41184 il (abyte 41184 b))
           (aset! 41408 il (abyte 41408 b))
@@ -576,14 +615,14 @@
           (aset! 41856 il (abyte 41856 b))
           (aset! 42080 il 35)
           (aset! 42304 il (+ 48 ncb))
-          (aset! 42528 il (+ 48 (- ih (* 10 ncb))))
+          (aset! 42528 il (+ 48 ih))
           (aset! 42752 il 0)
           (aset! 43424 il 0)
           (aset! 43648 il 0)
           (aset! 43872 il 0)
-          (aset! 42976 il ih)
+          (aset! 42976 il nca)
           (aset! 43200 il 5)
-          (aset! 3856 8 (+ ih 1))
+          (aset! 3856 8 (+ nca 1))
           (aset! 46083 0 (+ il 1))
           (set! c2 il)))
     c2))
@@ -667,7 +706,7 @@
 (define (copy-arg a b)
   (begin
     (while (not (> a b))
-      (nput (tt a) (tl a) (th a))
+      (nput (abyte 46592 a) (abyte 46848 a) (abyte 47104 a))
       (inc! a))
     0))
 
@@ -679,7 +718,7 @@
     (set! marg 0)
     (while (< p c)
       (set! mstart p)
-      (if (= (tt p) 1)
+      (if (= (abyte 46592 p) 1)
           (set! mend (find-close p))
           (set! mend p))
       (aset! 4000 marg mstart)
@@ -699,7 +738,7 @@
             (set! p (abyte 4000 k))
             (set! c2 (abyte 4008 k))
             (if (= ptype 7)
-                (if (= (tt p) 1)
+                (if (= (abyte 46592 p) 1)
                     (if (= (find-close p) c2)
                         (begin (inc! p) (dec! c2))
                         0)
@@ -767,7 +806,7 @@
                 (while (= changed 0)
                   (if (= (abyte 46592 i) 4)
                       (begin
-                        (set! k (call-number (tl i)))
+                        (set! k (call-number (abyte 46848 i)))
                         (if (= k 0) 0 (aset! 46848 i (+ 205 k))))
                       (if (and (< i (- nt 1)) (sym-lambda (+ i 1)) (< (find-close i) nt))
                           (lift-at i)

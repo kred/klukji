@@ -344,8 +344,11 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   tokens, unquote only a parameter symbol, no plain substitution
   without `,`, textual splicing; `let`/`let*`/`lambda` bound template
   names are renamed at store time (`run-selfmacro-hygiene.py` ->
-  `[42,64]`, `run-selfmacro-lambda.py` -> `[42]`).
-  Lifter: 8,189 bytes (`$4000-$5FFC`), 3 bytes below the 8 KB limit.
+  `[42,64]`, `run-selfmacro-lambda.py` -> `[42]`) and free template
+  identifiers are aliased to fresh symbols copying the original
+  table entries (`run-selfmacro-freeid.py` -> `[41,99]`; define the
+  referenced global/procedure before the macro).
+  Lifter: 8,155 bytes (`$4000-$5FDA`), 37 bytes below the 8 KB limit.
 
 - Layer 8 character literals: `lower-map.py`/`lower-quasi.py`/
   `lower-data.py` translate `#\A`, `#\Space`, `#\Newline`, `#\Tab`,

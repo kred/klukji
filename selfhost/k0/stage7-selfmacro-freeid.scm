@@ -1,0 +1,5 @@
+(define zz 41)
+(define-macro probe-free (addr) `(poke ,addr zz))
+(defun leak (zz) (begin (probe-free 2304) zz))
+(poke 2305 (leak 99))
+(while (= 1 1) 0)

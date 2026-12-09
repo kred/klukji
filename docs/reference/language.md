@@ -938,7 +938,7 @@ handles beyond its S0 core (`define`, `defun`, `if`, `while`, `begin`,
   whose body does not use the loop name falls back to plain `let`.
 - `(funcall f)` for procedure symbols and first-class dispatch slices.
 
-### Bank-2 lifter (`bank-lifter.bin`, 8,189 bytes)
+### Bank-2 lifter (`bank-lifter.bin`, 8,155 bytes)
 
 - Anonymous `lambda` lifting with lexical captures (hidden defuns queued
   through the bank-2 pending-form queue), `(closure id proc arity
@@ -946,9 +946,10 @@ handles beyond its S0 core (`define`, `defun`, `if`, `while`, `begin`,
 - Self-hosted `define-macro`: up to 8 macros and 256 template tokens;
   spaced (`, x`, `,@ x`) and glued (`,x`, `,@x`) unquote/splicing;
   `let`/`let*`/`lambda`-bound template names are renamed to fresh
-  symbols at store time. Plain parameters without `,` are literal;
-  unquote accepts a parameter symbol only; no hygiene for free
-  identifiers.
+  symbols at store time, and free template identifiers are aliased
+  to fresh symbols copying the original table entries (define the
+  referenced global/procedure before the macro). Plain parameters
+  without `,` are literal; unquote accepts a parameter symbol only.
 
 ### Host lowerers (mechanical passes feeding K0)
 

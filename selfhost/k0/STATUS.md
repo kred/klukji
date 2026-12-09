@@ -1499,8 +1499,16 @@ PASS: bank-2 self-hosted macro hygiene
 Naive expansion of `(probe-ten 2304 t)` with caller `t=32` would give
 20 (captured template `t`); hygienic expansion gives 42.  A second
 probe covers a template `lambda` parameter: `(make-adder t)` with
-`(lambda (q) (+ q ,n))` shape gives 42 (naive: 20).  Free template
-identifiers are not renamed in the self-hosted path.
+`(lambda (q) (+ q ,n))` shape gives 42 (naive: 20).  Free template identifiers are aliased at store time
+(`alias-free`): each distinct free symbol (not a parameter, not
+template-bound, not a `let`/`lambda` head) is renamed to a fresh
+symbol copying the original kind/address/arity table entries, so it
+resolves to the definition-site global/procedure and cannot be
+captured by a same-named use-site parameter.  The alias entries are
+copied when the macro is stored, so define the referenced
+global/procedure before the macro.  Probe: global `zz`=41, template
+`(poke ,addr zz)` expanded inside `(defun leak (zz) ...)` called
+with 99 gives 41 (naive: 99) and the parameter stays 99.
 
 ```text
 python3 selfhost/k0/run-selfmacro-lambda.py
@@ -1508,11 +1516,17 @@ self-hosted macro probe 982 bytes, $0900 = [42] (want [42])
 PASS: bank-2 self-hosted lambda hygiene
 ```
 
-Lifter image: 8,189 bytes (`$4000-$5FFC`), 3 bytes below the 8 KB
+```text
+python3 selfhost/k0/run-selfmacro-freeid.py
+self-hosted macro probe 94 bytes, $0900..$0901 = [41, 99] (want [41, 99])
+PASS: bank-2 self-hosted macro free-identifier hygiene
+```
+
+Lifter image: 8,155 bytes (`$4000-$5FDA`), 37 bytes below the 8 KB
 bank-2 limit (queue at `$6000`).  Getting hygiene v3 to fit took the
 compactions above plus `collect4`/`add-name`/`pput`/`inc16`/`clear4`
 factoring, queue accessor inlining, and single-use helper inlining;
-zero-page is 70/75 with no new globals or parameters.
+zero-page is 68/75 with no new globals or parameters.
 
 Lifter regression:
 
