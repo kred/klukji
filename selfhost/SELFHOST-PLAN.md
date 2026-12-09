@@ -314,12 +314,11 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   `cond` body (first clause loops/`else` base, exit clause(s) first
   with `else` or tested loop clause, via a cond-to-if transform), and
   a body
-  `begin` prelude before the if/when/unless/cond (prelude runs before
-  the test each iteration).
+  (the body-`begin` prelude shape was traded away for transform space).
   The eleven exact symbol matchers were compacted into one
-  `sym-match` helper.  `layer1.bin` 8,145 bytes (47 free);
+  `sym-match` helper.  `layer1.bin` 7,797 bytes (395 free);
   layer-2 probe `[5,5,10,7]`; begin-branch `[10]`, `when` `[10]`,
-  `unless` `[10]`, prelude `[15,15]`, inverted-if `[10,110]`,
+  `unless` `[10]`, inverted-if `[10,110]`,
   cond `[10,110]`, cond exit-first `[10,100]`, cond tested-loop
   `[10,100]`, cond multi-exit `[103,10]` probes.
   `run-bank-lift.py` LET 15, NAMED 14.  Plain let uses sequential

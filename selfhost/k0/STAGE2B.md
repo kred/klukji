@@ -142,15 +142,13 @@ internal `define` becomes `set!`; named `let` lowers the standard
 branch with statements before the recursive call, a base-less
 `when`/inverted `unless` body, an inverted `if`, a `cond` body
 (first clause loops/`else` base, exit clause(s) first with `else` or
-tested loop clause via a cond-to-if transform), and a body `begin`
-prelude, to a `while` with
+tested loop clause via a cond-to-if transform), to a `while` with
 reverse-order updates.  This is enough for the layer-2 probes but not
 lexical scoping; closures are layer 3.  The combined layer-1/2 overlay
-is 8,145 bytes.  `run-stage2b-layer2b-named.py` checks the begin
+is 7,797 bytes.  `run-stage2b-layer2b-named.py` checks the begin
 branch and `run-stage2b-layer2c-when.py` the base-less `when` body;
 `run-stage2b-layer2d-unless.py` the inverted `unless` body (all give
-`$0900 = 10`); `run-stage2b-layer2e-prelude.py` a body `begin` prelude
-(`[15,15]`, the prelude also runs on the final iteration);
+`$0900 = 10`);
 `run-stage2b-layer2f-inverted.py` checks the inverted `if` and
 `run-stage2b-layer2g-cond.py` the `cond` body (`[10,110]`) and
 `run-stage2b-layer2h-cond2.py` the exit-first `cond` and

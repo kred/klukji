@@ -1289,7 +1289,7 @@ Verified:
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 8145 bytes (origin $8000, limit $A000; 47 bytes free)
+layer1.bin 7797 bytes (origin $8000, limit $A000; 395 bytes free)
 
 python3 selfhost/k0/run-stage2b-layer2-overlay.py
 layer2 overlay probe 223 bytes, $0900..$0903 = [5, 5, 10, 7]
@@ -1306,10 +1306,6 @@ PASS: named let when body through $8000
 python3 selfhost/k0/run-stage2b-layer2d-unless.py
 layer2 overlay probe 146 bytes, $0900 = [10] (want [10])
 PASS: named let unless body through $8000
-
-python3 selfhost/k0/run-stage2b-layer2e-prelude.py
-layer2 overlay probe 255 bytes, $0900..$0901 = [15, 15] (want [15, 15])
-PASS: named let begin prelude through $8000
 
 python3 selfhost/k0/run-stage2b-layer2f-inverted.py
 layer2 overlay probe 254 bytes, $0900..$0901 = [10, 110] (want [10, 110])
@@ -1343,10 +1339,7 @@ Plain `let` still lowers through the sequential `set!` path, so
 initializers that refer to earlier bindings get `let*` semantics.  The
 recursive branch may now be a `begin` with statements before the
 `(loop args...)` call; the body may be a base-less `when` or inverted
-`unless`; and the body may be wrapped in a `begin` whose prelude
-statements run before the test on every iteration (the prelude is
-emitted once before the `while` and again at the end of the `while`
-body), an inverted `if` with the base branch first is accepted
+`unless`; an inverted `if` with the base branch first is accepted
 (emitted as `while (not test)` with the base copied after the loop),
 a `cond` body whose first clause is the loop clause and whose
 `else` clause is the base, whose first clause is an exit clause and
@@ -1368,15 +1361,12 @@ nested-if base over all non-loop clauses):
 (let loop ((i 0))
   (unless (> i 4)
     (begin (set! acc (+ acc i)) (loop (1+ i)))))
-
-(let loop ((i 0))
-  (begin
-    (set! acc (+ acc i))
-    (if (< i 5) (loop (1+ i)) 0)))
 ```
 
-The prelude probe sums to 15 (not 10) because the prelude also runs on
-the final iteration.  The size headroom came from compacting the
+Space for the transform came from trading away the body-`begin`
+prelude shape (its scan and copy sites were removed; a body `begin`
+before the conditional is now unsupported and falls back).  The size
+headroom came from compacting the
 eleven exact symbol-name matchers (`sym-when`, `sym-unless`,
 `sym-cond`, ...) into one shared `sym-match` helper; `sym-proc` keeps
 its prefix semantics.  Further headroom for the exit-first shape
