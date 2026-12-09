@@ -31,8 +31,8 @@ Klukji is a self-contained 8-bit development stack:
   layers (an overlay expander at `$8000` and a bank-2 lambda/macro lifter)
   add `let*`/`letrec`/named `let`, closures, quasiquote, hygienic macros,
   `do`, software floats, and `case-lambda`, within an 8 KB budget per
-  overlay. The earlier `bcomp` partitioner experiments remain in
-  `selfhost/` as history. See
+  overlay. The earlier `bcomp` partitioner generation was removed from
+  the tree (preserved in git history) when K0 superseded it. See
   [selfhost/SELFHOST-PLAN.md](selfhost/SELFHOST-PLAN.md) for the plan and
   [selfhost/native/STATUS.md](selfhost/native/STATUS.md) for the current state
   and [selfhost/native/HISTORY.md](selfhost/native/HISTORY.md) for the

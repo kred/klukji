@@ -1,5 +1,10 @@
 # Compiler Portability
 
+> Historical note: this page describes the pre-K0 `bcomp` generation.
+> Those sources were removed from the tree (preserved in git history);
+> the current self-hosting compiler is described in
+> [`../selfhost/README.md`](../selfhost/README.md).
+
 The compiler is being moved from a CHICKEN-only implementation to one source
 with a small, explicit platform boundary.
 

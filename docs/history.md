@@ -279,10 +279,10 @@ Python-harness build byte for byte.
 
 The compiler source itself is now R7RS plus a `platform-*` boundary.  The host
 implementation lives in `atari/platform.scm`; the CHICKEN-only imports are
-gone from `compiler.scm`.  Bank-2 overlay demos (`selfhost/overlay-demo.scm` and
+gone from `compiler.scm`.  Bank-2 overlay demos (`overlay-demo.scm` and
 `overlay-trampoline.scm`) prove resident-to-overlay and overlay-to-resident
 calls on a 130XE, including the bank-switching return-stub ABI.  A first
-procedure partitioner (`selfhost/partition.py`) reads bcomp's explicit
+procedure partitioner (`partition.py`) reads bcomp's explicit
 procedure-length and relocation tables from bank 3, moves multiple procedures
 to a contiguous bank-2 overlay, relocates internal JSR/JMP targets, **removes
 the moved bodies and compacts the resident image**, patches resident call
@@ -292,8 +292,9 @@ high-memory bank-switch trampoline and per-target thunks, because resident
 table helpers may leave bank 1 or 3 selected.  The `cond` code generator
 (`s-cond`) now runs from a 590-byte bank-2 overlay; the partitioned compiler
 rebuilds itself and Tetris byte-identically, and it also ran under DOS 2.5 on
-Atari800.
-A native runtime (`selfhost/native-runtime.scm`) allocates list, string, and
+Atari800. (These legacy files were later removed from the tree when the K0
+native compiler superseded this generation; they remain in git history.)
+A native runtime (`native-runtime.scm`) allocates list, string, and
 vector objects from an `$AD00` bump heap and passes its probe on Atari800.
 The bootstrap now clears `named?` after entering a direct form, so nested
 explicit calls work; it accepts byte `let*` and `case`; and `wlow`/`whigh`
