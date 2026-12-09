@@ -1471,14 +1471,15 @@ Probe: `(let ((t 10)) (poke addr (+ t <caller t>)))` with caller
 ## Layer 7: self-hosted macro hygiene
 
 The bank-2 lifter now also hygienizes at store time.  Before a macro
-template is copied to the pool, `let`/`let*` forms in the template
-(the form token arrays are scanned directly) have their binding names
-renamed to fresh symbols: `fresh-sid` interns a new symbol
-(`<name>#NN` mangling, counter cell at `$0F18`), initializes its K0
-table entries (kind/address `$0500+counter`/arity/argbase), and bumps
-the symbol count at `$B403`.  The binding token and body occurrences
-(`let`: body only; `let*`: from after each binding) are rewritten.
-Caller argument tokens (unquote markers) are untouched.
+template is copied to the pool, `let`/`let*`/`lambda` forms in the
+template (the form token arrays are scanned directly) have their
+binding names renamed to fresh symbols: `fresh-sid` interns a new
+symbol (`<name>#NN` mangling, counter cell at `$0F18`), initializes
+its K0 table entries (kind/address `$0500+counter`/arity/argbase),
+and bumps the symbol count at `$B403`.  The binding token and body
+occurrences (`let`: body only; `let*`: from after each binding;
+`lambda`: body after the parameter list) are rewritten.  Caller
+argument tokens (unquote markers) are untouched.
 
 ```text
 python3 selfhost/k0/run-selfmacro-hygiene.py
@@ -1487,12 +1488,19 @@ PASS: bank-2 self-hosted macro hygiene
 ```
 
 Naive expansion of `(probe-ten 2304 t)` with caller `t=32` would give
-20 (captured template `t`); hygienic expansion gives 42.
-`lambda`-bound template names and free template identifiers are not
-renamed in the self-hosted path.
+20 (captured template `t`); hygienic expansion gives 42.  A second
+probe covers a template `lambda` parameter: `(make-adder t)` with
+`(lambda (q) (+ q ,n))` shape gives 42 (naive: 20).  Free template
+identifiers are not renamed in the self-hosted path.
 
-Lifter image: 8,192 bytes (`$4000-$5FFF`), exactly at the 8 KB bank-2
-limit (queue at `$6000`).  Getting hygiene v3 to fit took the
+```text
+python3 selfhost/k0/run-selfmacro-lambda.py
+self-hosted macro probe 982 bytes, $0900 = [42] (want [42])
+PASS: bank-2 self-hosted lambda hygiene
+```
+
+Lifter image: 8,189 bytes (`$4000-$5FFC`), 3 bytes below the 8 KB
+bank-2 limit (queue at `$6000`).  Getting hygiene v3 to fit took the
 compactions above plus `collect4`/`add-name`/`pput`/`inc16`/`clear4`
 factoring, queue accessor inlining, and single-use helper inlining;
 zero-page is 70/75 with no new globals or parameters.

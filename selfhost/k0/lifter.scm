@@ -94,9 +94,9 @@
     (set! j (+ start 1))
     (set! d 1)
     (while (> d 0)
-      (if (= (tt j) 1)
+      (if (= (abyte 46592 j) 1)
           (set! d (+ d 1))
-          (if (= (tt j) 2) (set! d (- d 1)) 0))
+          (if (= (abyte 46592 j) 2) (set! d (- d 1)) 0))
       (set! j (+ j 1)))
     (- j 1)))
 
@@ -107,7 +107,8 @@
            (= (abyte 42304 sid) g)) 1 0))
 
 (define (sym-lambda p0)
-  (if (= (tt p0) 4) (sym-match7 (tl p0) 108 97 109 98 100 97 0) 0))
+  (if (= (abyte 46592 p0) 4) (sym-match7 (abyte 46848 p0) 108 97 109 98 100 97 0) 0))
+
 
 
 ;; Array base 31616: params +0, captures +128, env +256.
@@ -120,21 +121,18 @@
       (set! k (+ k 1)))
     found))
 
-(define (in-params x n) (in-arr 123 128 x n))
-
-(define (in-caps x n) (in-arr 124 0 x n))
-
-(define (in-env x n) (in-arr 124 128 x n))
 
 
-(define (in-let x n) (in-arr 125 0 x n))
+
+
 
 
 (define (sym-let p0)
-  (if (= (tt p0) 4)
-      (if (= (sym-match7 (tl p0) 108 101 116 0 0 0 0) 1) 1
-          (if (= (sym-match7 (tl p0) 108 101 116 42 0 0 0) 1) 2 0))
+  (if (= (abyte 46592 p0) 4)
+      (if (= (sym-match7 (abyte 46848 p0) 108 101 116 0 0 0 0) 1) 1
+          (if (= (sym-match7 (abyte 46848 p0) 108 101 116 42 0 0 0) 1) 2 0))
       0))
+
 
 
 ;; Add the bindings of the let/let* form at p to env (which=1) or
@@ -181,12 +179,13 @@
 
 ;; ---- packed queue in bank 2 ------------------------------------
 
+
 (define (winc)
   (begin
     (set! wl (+ (abyte 46130 0) 1))
     (aset! 46130 0 wl)
     (if (= wl 0)
-        (begin (aset! 46131 0 (+ (abyte 46131 0) 1)))
+        (aset! 46131 0 (+ (abyte 46131 0) 1))
         0)
     0))
 
@@ -210,8 +209,6 @@
     (set! qcount 0)
     0))
 
-(define (qend)
-  (begin (mem-write (+ 96 rh) rl qcount) 0))
 
 (define (queue-aset blo bhi idx val)
   (begin
@@ -222,7 +219,7 @@
     (qput 3 idx 0)
     (qput 3 val 0)
     (qput 2 0 0)
-    (qend)
+    (mem-write (+ 96 rh) rl qcount)
     0))
 
 ;; ---- runtime header -------------------------------------------
@@ -274,7 +271,7 @@
     (qput 3 64 27) (qput 2 0 0)
     (qput 2 0 0)                      ; close begin
     (qput 2 0 0)                      ; close defun
-    (qend)
+    (mem-write (+ 96 rh) rl qcount)
     0))
 
 (define (queue-runtime)
@@ -313,7 +310,7 @@
       (set! p (+ p 1)))
     (qput 2 0 0)
     (qput 2 0 0)
-    (qend)
+    (mem-write (+ 96 rh) rl qcount)
     0))
 
 ;; ---- replacement helpers ---------------------------------------
@@ -429,10 +426,10 @@
                         (if (= (tt b) 4)
                             (begin
                               (set! sid (tl b))
-                              (if (and (= (in-params sid np) 0)
-                                       (= (in-let sid nlet) 0)
-                                       (= (in-env sid ne) 1)
-                                       (= (in-caps sid nc) 0))
+                              (if (and (= (in-arr 123 128 sid np) 0)
+                                       (= (in-arr 125 0 sid nlet) 0)
+                                       (= (in-arr 124 128 sid ne) 1)
+                                       (= (in-arr 124 0 sid nc) 0))
                                   (begin
                                     (aset! 31744 nc sid)
                                     (set! nc (+ nc 1)))
@@ -508,17 +505,19 @@
     (set! q 4)
     (aset! 3864 mact np)
     (set! q (+ pclose 1))
-    (if (= (abyte 40960 (tl q)) 96)
+    (if (= (abyte 40960 (abyte 46848 q)) 96)
         (set! q (+ q 1))
         0)
     (set! sh q)
     (while (< q c)
-      (if (= (tt q) 1)
+      (if (= (abyte 46592 q) 1)
           (begin
             (set! p q)
             (set! mend (find-close q))
             (set! found (sym-let (+ q 1)))
-            (if (> found 0) (rename-let-form) 0))
+            (if (> found 0)
+                (rename-let-form)
+                (if (sym-lambda (+ q 1)) (rename-lambda-form) 0)))
           0)
       (set! q (+ q 1)))
     (set! q sh)
@@ -527,16 +526,16 @@
     (while (< q c)
       (set! ptype 0)
       (set! consume 1)
-      (if (= (tt q) 4)
+      (if (= (abyte 46592 q) 4)
           (begin
-            (set! sid (tl q))
+            (set! sid (abyte 46848 q))
             (if (= (abyte 40960 sid) 44)
                 (begin
                   (set! off 1)
                   (if (= (abyte 41184 sid) 64) (set! off 2) 0)
                   (set! k 255)
                   (if (= (nchar sid off) 0)
-                      (if (< (+ q 1) c) (set! k (param-match (tl (+ q 1)) 0 mact)) 0)
+                      (if (< (+ q 1) c) (set! k (param-match (abyte 46848 (+ q 1)) 0 mact)) 0)
                       (set! k (param-match sid off mact)))
                   (if (= k 255)
                       0
@@ -546,7 +545,7 @@
                 0))
           0)
       (if (= ptype 0)
-          (pput (tt q) (tl q) (th q))
+          (pput (abyte 46592 q) (abyte 46848 q) (abyte 47104 q))
           (pput ptype k 0))
       (set! tn (+ tn 1))
       (set! q (+ q consume)))
@@ -591,27 +590,50 @@
 
 
 
+(define (rename-scan)
+  (begin
+    (set! b pclose)
+    (while (< b mend)
+      (if (and (= (abyte 46592 b) 4) (= (abyte 46848 b) sid)) (aset! 46848 b c2) 0)
+      (set! b (+ b 1)))
+    0))
+
 (define (rename-let-form)
   (begin
     (set! j (+ p 2))
     (set! bc (find-close j))
     (set! j (+ p 3))
     (while (< j bc)
-      (if (= (tt j) 1)
+      (if (= (abyte 46592 j) 1)
           (begin
             (set! qc j)
-            (set! sid (tl (+ j 1)))
+            (set! sid (abyte 46848 (+ j 1)))
             (set! pclose (+ (find-close qc) 1))
             (fresh-sid)
             (aset! 46848 (+ qc 1) c2)
             (if (= found 1) (set! pclose (+ bc 1)) 0)
-            (set! b pclose)
-            (while (< b mend)
-              (if (and (= (tt b) 4) (= (tl b) sid)) (aset! 46848 b c2) 0)
-              (set! b (+ b 1)))
+            (rename-scan)
             (set! j pclose))
-          (set! j (+ j 1))))
-    0))
+          (set! j (+ j 1))))))
+
+
+(define (rename-lambda-form)
+  (begin
+    (set! j (+ p 2))
+    (set! bc (find-close j))
+    (set! j (+ p 3))
+    (while (< j bc)
+      (if (= (abyte 46592 j) 4)
+          (begin
+            (set! sid (abyte 46848 j))
+            (fresh-sid)
+            (aset! 46848 j c2)
+            (set! pclose (+ bc 1))
+            (rename-scan))
+          0)
+      (set! j (+ j 1)))))
+
+
 
 
 
@@ -669,29 +691,25 @@
     (set! mtlen (abyte 3944 m))
     (set! q 0)
     (while (< q mtlen)
+      (set! ptype (abyte 4096 (+ mstart q)))
       (set! mact 0)
-      (if (= (abyte 4096 (+ mstart q)) 6)
+      (if (>= ptype 6)
           (begin
             (set! k (abyte 4352 (+ mstart q)))
-            (copy-arg (abyte 4000 k) (abyte 4008 k))
-            (set! mact 1))
-          0)
-      (if (= (abyte 4096 (+ mstart q)) 7)
-          (begin
-            (set! k (abyte 4352 (+ mstart q)))
-            (begin
-              (set! p (abyte 4000 k))
-              (set! c2 (abyte 4008 k))
-              (if (= (tt p) 1)
-                  (if (= (find-close p) c2)
-                      (begin (set! p (+ p 1)) (set! c2 (- c2 1)))
-                      0)
-                  0)
-              (copy-arg p c2))
+            (set! p (abyte 4000 k))
+            (set! c2 (abyte 4008 k))
+            (if (= ptype 7)
+                (if (= (tt p) 1)
+                    (if (= (find-close p) c2)
+                        (begin (set! p (+ p 1)) (set! c2 (- c2 1)))
+                        0)
+                    0)
+                0)
+            (copy-arg p c2)
             (set! mact 1))
           0)
       (if (= mact 0)
-          (nput (abyte 4096 (+ mstart q)) (abyte 4352 (+ mstart q)) (abyte 4608 (+ mstart q)))
+          (nput ptype (abyte 4352 (+ mstart q)) (abyte 4608 (+ mstart q)))
           0)
       (set! q (+ q 1)))
     (replace-range start c tn)
@@ -705,12 +723,12 @@
         0
         (begin
           (while (and (< i nt) (= found 0))
-            (if (and (= (tt i) 1) (< (+ i 1) nt) (= (tt (+ i 1)) 4))
+            (if (and (= (abyte 46592 i) 1) (< (+ i 1) nt) (= (abyte 46592 (+ i 1)) 4))
                 (begin
                   (set! mact 255)
                   (set! k 0)
                   (while (< k (abyte 3840 0))
-                    (if (= (abyte 3856 k) (tl (+ i 1)))
+                    (if (= (abyte 3856 k) (abyte 46848 (+ i 1)))
                         (begin (set! mact k) (set! k 8))
                         0)
                     (set! k (+ k 1)))
@@ -741,32 +759,25 @@
           (while (and (< rounds 8) (= changed 1))
             (set! changed (expand-once))
             (set! rounds (+ rounds 1)))
-          (set! i 0)
-          (while (< i nt)
-            (if (= (tt i) 4)
-                (begin
-                  (set! k (call-number (tl i)))
-                  (if (= k 0) 0 (aset! 46848 i (+ 205 k)))
-                  0)
-                0)
-            (set! i (+ i 1)))
           (if (< nt 2)
               0
               (begin
-                (set! i (- nt 2))
+                (set! i (- nt 1))
                 (set! changed 0)
                 (while (= changed 0)
-                  (if (and (= (tt i) 1) (sym-lambda (+ i 1)) (< (find-close i) nt))
-                      (lift-at i)
-                      0)
+                  (if (= (abyte 46592 i) 4)
+                      (begin
+                        (set! k (call-number (tl i)))
+                        (if (= k 0) 0 (aset! 46848 i (+ 205 k))))
+                      (if (and (< i (- nt 1)) (sym-lambda (+ i 1)) (< (find-close i) nt))
+                          (lift-at i)
+                          0))
                   (if (= i 0)
                       (set! changed 1)
                       (set! i (- i 1)))))))
         0)
     (aset! 46081 0 nt)
-    (if (= (abyte 46130 0) 0)
-        (if (= (abyte 46131 0) 0) 0 (aset! 46086 0 1))
-        (aset! 46086 0 1))
+    (if (or (> (abyte 46130 0) 0) (> (abyte 46131 0) 0)) (aset! 46086 0 1) 0)
     0))
 
 ;; ---- closure name slot -----------------------------------------
@@ -845,6 +856,7 @@
     0))
 
 ;; ---- $BB00/$BF00 drain services -------------------------------
+
 (define (relocate)
   (begin
     (set! i 0)
@@ -857,9 +869,7 @@
       (set! i (+ i 1)))
     0))
 
-(define (dispatch)
-  (begin
-    (if (= (abyte 46134 0) 1) (copy-queue) (lift-form))
-    0))
 
-(dispatch)
+
+
+(if (= (abyte 46134 0) 1) (copy-queue) (lift-form))

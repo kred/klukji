@@ -1,0 +1,7 @@
+(define-macro make-adder (n) `(lambda (t) (+ t ,n)))
+(define t 32)
+(defun make-it () (begin (make-adder t)))
+(define f 0)
+(set! f (make-it))
+(poke 2304 (call1 f 10))
+(while (= 1 1) 0)
