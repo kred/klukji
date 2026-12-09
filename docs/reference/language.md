@@ -912,3 +912,72 @@ macro     := (define-macro (name arg*) body*)
 ```
 
 The braces are illustrative; the compiler validates exact arities.
+
+## Self-hosted K0 subset
+
+The on-target compiler built by `selfhost/SELFHOST-PLAN.md` (the 18,640-byte
+loader K0 plus banked overlays) accepts a smaller byte-oriented subset than
+the host compiler above. It runs on a 130XE under DOS 2.5 and self-hosts
+byte-identically. The forms below are the additional surface forms it
+handles beyond its S0 core (`define`, `defun`, `if`, `while`, `begin`,
+`set!`, `+ - 1+ 1- < > = and or not`, `peek poke aset! abyte jsr ldx`,
+`mw ret rt`).
+
+### `$8000` overlay (`layer1.bin`, 8,176 bytes)
+
+- Derived forms: `when`, `unless`, `cond`, `case`, multi-form `begin`.
+- `let`, `let*`, `letrec` (bindings lower to globals with sequential
+  `set!`; `letrec` zero-initializes first), internal `define`.
+- Named `let` in these shapes, lowered to a `while` with reverse-order
+  updates: `(if test (loop args) base)`, a `begin`-wrapped then branch,
+  a base-less `when` or inverted `unless` body, an inverted `if`
+  (base first), a `cond` body (first clause loops, `else` is the base;
+  exit clause first with `else` or tested loop clause; prelude forms in
+  a body `begin` run before the test every iteration). A named let
+  whose body does not use the loop name falls back to plain `let`.
+- `(funcall f)` for procedure symbols and first-class dispatch slices.
+
+### Bank-2 lifter (`bank-lifter.bin`, 8,189 bytes)
+
+- Anonymous `lambda` lifting with lexical captures (hidden defuns queued
+  through the bank-2 pending-form queue), `(closure id proc arity
+  captures...)`, and `call1`–`call4`/`funcall` argument dispatch.
+- Self-hosted `define-macro`: up to 8 macros and 256 template tokens;
+  spaced (`, x`, `,@ x`) and glued (`,x`, `,@x`) unquote/splicing;
+  `let`/`let*`/`lambda`-bound template names are renamed to fresh
+  symbols at store time. Plain parameters without `,` are literal;
+  unquote accepts a parameter symbol only; no hygiene for free
+  identifiers.
+
+### Host lowerers (mechanical passes feeding K0)
+
+- `lower-data.py` / `lower-quasi.py`: string/vector/quoted data literals
+  to length-prefixed blobs; quasiquote with runtime unquote and
+  runtime-length `,@` splicing; `append`/`length`/`list-ref` via the
+  data runtime (`dlen`/`dref`/`dset`).
+- `lower-map.py`: `define-macro` (host-expanded, hygienic for template
+  `let`/`let*`/`lambda` names), `map`/`for-each` over data vectors,
+  `do`, character literals (`#\A`, `#\Space`, …), exact-arity and
+  rest-clause `case-lambda` (direct calls dispatched by arity), and
+  varargs dotted formals lowered to a data-id rest parameter
+  (`length`/`list-ref`/`null?`/`pair?`/`car` on the rest parameter;
+  one static blob per call site, no `apply`/`cdr`).
+- `lower-words.py`: `define-word`, `let-word`, `return-word`, word
+  arithmetic/compare/shift/multiply/divide (`w+ w- w* w/ wmod wshl wshr
+  w< w> w=`).
+- `lower-floats.py`: self-contained two-byte binary floats (8-bit
+  mantissa, sign + 7-bit biased exponent) with `f+ f- f* f/ fneg`,
+  `f= f< f> f<= f>= f<>`, `int->f`, `f->int`, `define-float`
+  variables/functions, `set-float!`, `let-float`, `return-float`.
+  About 2–3 decimal digits; no NaN/infinity/subnormals; division by
+  zero returns zero.
+
+### K0 limits
+
+224 symbols with 8-character names, 200-character source lines, at most
+255 tokens per form and 1 KB of code per form. Bindings from the overlay
+are globals (sequential `set!` semantics), expression-position `if`
+returns the condition operand in some contexts, and closures must be
+created as body statements. Each probe under `selfhost/k0/run-*.py`
+exercises its form on the emulator; the DOS 2.5 Tetris build
+(`run-dos25-tetris.sh`) is byte-identical to the host build.
