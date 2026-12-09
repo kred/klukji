@@ -316,7 +316,7 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   `begin` prelude before the if/when/unless/cond (prelude runs before
   the test each iteration).
   The eleven exact symbol matchers were compacted into one
-  `sym-match` helper.  `layer1.bin` 8,071 bytes (121 free);
+  `sym-match` helper.  `layer1.bin` 7,985 bytes (207 free);
   layer-2 probe `[5,5,10,7]`; begin-branch `[10]`, `when` `[10]`,
   `unless` `[10]`, prelude `[15,15]`, inverted-if `[10,110]`,
   cond `[10,110]`, cond exit-first `[10,100]`, cond tested-loop
