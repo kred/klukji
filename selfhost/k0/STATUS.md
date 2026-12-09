@@ -1289,7 +1289,7 @@ Verified:
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 7985 bytes (origin $8000, limit $A000; 207 bytes free)
+layer1.bin 8145 bytes (origin $8000, limit $A000; 47 bytes free)
 
 python3 selfhost/k0/run-stage2b-layer2-overlay.py
 layer2 overlay probe 223 bytes, $0900..$0903 = [5, 5, 10, 7]
@@ -1327,6 +1327,10 @@ python3 selfhost/k0/run-stage2b-layer2i-cond3.py
 layer2 overlay probe 372 bytes, $0900..$0901 = [10, 100] (want [10, 100])
 PASS: named let cond tested-loop through $8000
 
+python3 selfhost/k0/run-stage2b-layer2j-cond4.py
+layer2 overlay probe 436 bytes, $0900..$0901 = [103, 10] (want [103, 10])
+PASS: named let cond multi-exit through $8000
+
 python3 selfhost/k0/run-bank-lift.py
 NESTED: $0900 = 12
 LETSTAR: $0900 = 22
@@ -1345,9 +1349,11 @@ emitted once before the `while` and again at the end of the `while`
 body), an inverted `if` with the base branch first is accepted
 (emitted as `while (not test)` with the base copied after the loop),
 a `cond` body whose first clause is the loop clause and whose
-`else` clause is the base, or whose first clause is an exit clause
-and whose `else` clause is the loop clause (emitted as
-`while (not exit-test)` with the exit clause body as base):
+`else` clause is the base, whose first clause is an exit clause and
+whose `else` or tested clause is the loop clause, or with multiple
+exit clauses before the loop clause (the latter via a cond-to-if
+transform: `while (and (not exit-test1) ... [loop-test])` with a
+nested-if base over all non-loop clauses):
 
 ```scheme
 (let loop ((i 0))
@@ -1376,13 +1382,11 @@ eleven exact symbol-name matchers (`sym-when`, `sym-unless`,
 its prefix semantics.  Further headroom for the exit-first shape
 came from sharing the cond/case clause skeleton (`expand-clauses`)
 and the named-let begin detection (`detect-begin`).  Other recursive
-shapes (a loop clause after multiple exit clauses, or a recursive
-call that is not the last form) are still unsupported.  A general
-cond-to-if transform handling multiple exit clauses was implemented
-and measured twice (8,452 bytes initially; 8,320 bytes after deleting
-the superseded single-exit emit branches and all trailing-return
-trims), still ~130 over the limit, then reverted; it needs roughly
-another 130 bytes of layer-1 compaction.
+shapes (a recursive call that is not the last form) are still
+unsupported.  The transform needed roughly 380 bytes gross; it fits
+after the compaction rounds documented above (shared `copy-token`,
+`emit-eq1`, `expand-whenunless`, `emit-closes`, `clause-test`, the
+`expand-all` dispatch restructure, and `emit-if-open` factoring).
 
 ## Layer 8: do
 
