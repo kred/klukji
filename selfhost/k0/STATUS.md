@@ -1289,7 +1289,7 @@ Verified:
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 8176 bytes (origin $8000, limit $A000; 16 bytes free)
+layer1.bin 8071 bytes (origin $8000, limit $A000; 121 bytes free)
 
 python3 selfhost/k0/run-stage2b-layer2-overlay.py
 layer2 overlay probe 223 bytes, $0900..$0903 = [5, 5, 10, 7]
@@ -1377,7 +1377,11 @@ its prefix semantics.  Further headroom for the exit-first shape
 came from sharing the cond/case clause skeleton (`expand-clauses`)
 and the named-let begin detection (`detect-begin`).  Other recursive
 shapes (a loop clause after multiple exit clauses, or a recursive
-call that is not the last form) are still unsupported.
+call that is not the last form) are still unsupported.  A general
+cond-to-if transform handling multiple exit clauses was implemented
+and measured (8,452 bytes, still 100+ over after deleting the
+now-dead single-exit emit branches), then reverted; it needs roughly
+another 100 bytes of layer-1 compaction.
 
 ## Layer 8: do
 

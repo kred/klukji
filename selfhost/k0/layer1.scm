@@ -309,6 +309,13 @@
     (emit-begin-body testend cclose)))
 
 
+(define (emit-eq1 p dpos)
+  (begin
+    (o-emit 1 0 0) (o-emit 5 10 0)
+    (copy-range (+ p 2) keyend)
+    (copy-range dpos (+ dpos 1))
+    (o-emit 2 0 0)))
+
 (define (emit-case-test p)
   (begin
     (if (= (abyte 28672 (+ q 1)) 1)
@@ -316,27 +323,18 @@
           (set! dclose (find-close (+ q 1)))
           (set! d (+ q 2))
           (if (= (- dclose d) 1)
-              (begin
-                (o-emit 1 0 0) (o-emit 5 10 0)
-                (copy-range (+ p 2) keyend)
-                (copy-range d (+ d 1))
-                (o-emit 2 0 0))
+              (emit-eq1 p d)
               (begin
                 (o-emit 1 0 0) (o-emit 5 12 0)
                 (while (< d dclose)
-                  (o-emit 1 0 0) (o-emit 5 10 0)
-                  (copy-range (+ p 2) keyend)
-                  (copy-range d (+ d 1))
-                  (o-emit 2 0 0)
+                  (emit-eq1 p d)
                   (set! d (+ d 1)))
                 (o-emit 2 0 0)))
           (emit-begin-body (+ dclose 1) cclose))
         (begin
-          (o-emit 1 0 0) (o-emit 5 10 0)
-          (copy-range (+ p 2) keyend)
-          (copy-range (+ q 1) (+ q 2))
-          (o-emit 2 0 0)
+          (emit-eq1 p (+ q 1))
           (emit-begin-body (+ q 2) cclose)))))
+
 
 
 (define (emit-closes)
@@ -429,6 +427,21 @@
 ;;          (while test (set! acc new-acc) (set! i new-i))
 ;;          base)
 ;; Reverse-order updates preserve dependencies in the common case.
+(define (compute-then)
+  (begin
+    (set! teststart (+ body 2))
+    (set! testend (+ teststart 1))
+    (if (= (abyte 28672 teststart) 1)
+        (set! testend (+ (find-close teststart) 1)))
+    (set! thenstart testend)
+    (if (= (abyte 28672 thenstart) 1)
+        (set! thenclose (find-close thenstart))
+        (set! thenclose thenstart))
+    (set! basestart (+ thenclose 1))
+    (set! preend 0)
+    (set! fnstart thenstart)
+    (set! fnend (+ thenclose 1))))
+
 (define (branch-loop)
   (begin
     (set! found 0)
@@ -553,20 +566,7 @@
                       0))
               0))
           (if (= (sym-else teststart) 1) (set! go 0) 0))
-        (begin
-    (set! teststart (+ body 2))
-    (set! testend (+ teststart 1))
-    (if (= (abyte 28672 teststart) 1)
-        (set! testend (+ (find-close teststart) 1)))
-    (set! thenstart testend)
-    (if (= (abyte 28672 thenstart) 1)
-        (set! thenclose (find-close thenstart))
-        (set! thenclose thenstart))
-    (set! basestart (+ thenclose 1))
-    (set! preend 0)
-    (set! fnstart thenstart)
-    (set! fnend (+ thenclose 1))
-          0))
+        (begin (compute-then)))
     (detect-begin)
     (if (not (= (abyte 29184 (+ thenstart 1)) (abyte 29184 (+ p 2))))
         (if (and (= (abyte 28672 (+ body 1)) 5)
