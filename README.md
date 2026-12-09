@@ -24,7 +24,7 @@ Klukji is a self-contained 8-bit development stack:
   ghost piece, hold/next previews, NES-inspired gravity, a 31-second classical score, sound effects,
   a black playfield well driven by PMG sprites, and an automated emulator
   test suite.
-- **A native bootstrap**: `selfhost/k0/` holds K0, a small Scheme compiler
+- **A native bootstrap**: `selfhost/native/` holds K0, a small Scheme compiler
   that runs on the 130XE under DOS 2.5: it compiles itself byte-identically
   and builds the full Tetris game (23,993 bytes) from
   `selfhost/tetris-native.scm`, byte-identical to the host build. Scheme
@@ -34,7 +34,7 @@ Klukji is a self-contained 8-bit development stack:
   overlay. The earlier `bcomp` partitioner experiments remain in
   `selfhost/` as history. See
   [selfhost/SELFHOST-PLAN.md](selfhost/SELFHOST-PLAN.md) for the plan and
-  [selfhost/k0/STATUS.md](selfhost/k0/STATUS.md) for layer-by-layer evidence.
+  [selfhost/native/STATUS.md](selfhost/native/STATUS.md) for layer-by-layer evidence.
 - **A book and a reference manual** that explain the machine, the language,
   the library, the compiler, and the game from first principles.
 
