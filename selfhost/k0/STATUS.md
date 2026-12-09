@@ -1289,7 +1289,7 @@ Verified:
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 7794 bytes (origin $8000, limit $A000; 398 bytes free)
+layer1.bin 7798 bytes (origin $8000, limit $A000; 394 bytes free)
 
 python3 selfhost/k0/run-stage2b-layer2-overlay.py
 layer2 overlay probe 223 bytes, $0900..$0903 = [5, 5, 10, 7]
@@ -1326,6 +1326,10 @@ PASS: named let cond tested-loop through $8000
 python3 selfhost/k0/run-stage2b-layer2j-cond4.py
 layer2 overlay probe 436 bytes, $0900..$0901 = [103, 10] (want [103, 10])
 PASS: named let cond multi-exit through $8000
+
+python3 selfhost/k0/run-stage2b-layer2k-accum.py
+layer2 overlay probe 274 bytes, $0900..$0901 = [5, 57] (want [5, 57])
+PASS: named let accumulator through $8000
 
 python3 selfhost/k0/run-bank-lift.py
 NESTED: $0900 = 12
@@ -1371,9 +1375,11 @@ eleven exact symbol-name matchers (`sym-when`, `sym-unless`,
 `sym-cond`, ...) into one shared `sym-match` helper; `sym-proc` keeps
 its prefix semantics.  Further headroom for the exit-first shape
 came from sharing the cond/case clause skeleton (`expand-clauses`)
-and the named-let begin detection (`detect-begin`).  Other recursive
-shapes (a recursive call that is not the last form) are still
-unsupported.  The transform needed roughly 380 bytes gross; it fits
+and the named-let begin detection (`detect-begin`).  A recursive call that is not the last form is supported for the
+additive pattern `(+ EXPR (loop args...))` (EXPR evaluated per
+iteration into a fresh accumulator variable interned by the overlay
+in the reserved `$0500` page, base added after the loop); other
+non-final shapes remain unsupported.  The transform needed roughly 380 bytes gross; it fits
 after the compaction rounds documented above (shared `copy-token`,
 `emit-eq1`, `expand-whenunless`, `emit-closes`, `clause-test`, the
 `expand-all` dispatch restructure, and `emit-if-open` factoring).

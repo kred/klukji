@@ -316,11 +316,11 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   a body
   (the body-`begin` prelude shape was traded away for transform space).
   The eleven exact symbol matchers were compacted into one
-  `sym-match` helper.  `layer1.bin` 7,794 bytes (398 free);
+  `sym-match` helper.  `layer1.bin` 7,798 bytes (394 free);
   layer-2 probe `[5,5,10,7]`; begin-branch `[10]`, `when` `[10]`,
   `unless` `[10]`, inverted-if `[10,110]`,
   cond `[10,110]`, cond exit-first `[10,100]`, cond tested-loop
-  `[10,100]`, cond multi-exit `[103,10]` probes.
+  `[10,100]`, cond multi-exit `[103,10]`, accumulator `[5,57]` probes.
   `run-bank-lift.py` LET 15, NAMED 14.  Plain let uses sequential
   set! semantics, so dependent initializers behave like let*.
 

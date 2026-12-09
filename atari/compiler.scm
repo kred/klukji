@@ -613,7 +613,7 @@
        ,@(map statementize-word-form (cddr form))))
    ((memv (car form) '(set! set-word! set-car! set-cdr!
                        vector-set! define define-word label goto return
-                       return-word return-t drop-word while))
+                       return-word return-t drop-word while inc! dec!))
     form)
    (else `(drop-word ,form))))
 
@@ -689,7 +689,7 @@
     `(let-word ,(cadr x) ,@(returnize-sequence (cddr x))))
    ((and (pair? x)
          (memv (car x) '(set-word! set-car! set-cdr! vector-set!
-                         drop-word while)))
+                         drop-word while inc! dec!)))
     `(begin ,x (return-word 0)))
    (else `(return-word ,x))))
 
@@ -1598,6 +1598,14 @@
 (define (ror-abs! a)  (emit! #x6E) (emit2! a))
 (define (inc-abs! a)  (emit! #xEE) (emit2! a))
 (define (dec-abs! a)  (emit! #xCE) (emit2! a))
+(define (inc-zp! a)
+  (if (< a 256)
+      (begin (emit! #xE6) (emit! a))
+      (begin (emit! #xEE) (emit2! a))))
+(define (dec-zp! a)
+  (if (< a 256)
+      (begin (emit! #xC6) (emit! a))
+      (begin (emit! #xCE) (emit2! a))))
 (define (pha!)        (emit! #x48))
 (define (pla!)        (emit! #x68))
 (define (tax!)        (emit! #xAA))
@@ -5042,6 +5050,26 @@
             (else
              (compile-expr (caddr stmt))
              (sta-zp! addr)))))
+        ((inc!)
+         (let ((addr (variable-address (cadr stmt))))
+           (cond
+            ((not addr)
+             (fail (string-append "inc! unknown variable: "
+                                  (symbol->string (cadr stmt)))))
+            ((word-variable? (cadr stmt))
+             (fail (string-append "inc! needs byte variable: "
+                                  (symbol->string (cadr stmt)))))
+            (else (inc-zp! addr)))))
+        ((dec!)
+         (let ((addr (variable-address (cadr stmt))))
+           (cond
+            ((not addr)
+             (fail (string-append "dec! unknown variable: "
+                                  (symbol->string (cadr stmt)))))
+            ((word-variable? (cadr stmt))
+             (fail (string-append "dec! needs byte variable: "
+                                  (symbol->string (cadr stmt)))))
+            (else (dec-zp! addr)))))
         ((set-word!)
          (let ((addr (word-variable-address (cadr stmt))))
            (if addr
@@ -5648,6 +5676,9 @@
          (let ((name (arg-at stmt 1)) (value (arg-at stmt 2)))
            (check-symbol! name context)
            (validate-word-expr! value context)))
+        ((inc! dec!)
+         (arity! stmt 1 1 (safe-op-name op))
+         (check-symbol! (arg-at stmt 1) context))
         ((set-car! set-cdr!)
          (arity! stmt 2 2 (safe-op-name op))
          (validate-word-expr! (arg-at stmt 1) context)
@@ -6292,6 +6323,8 @@
         ((set! set-word!)
          (append (if (memv (cadr form) bound) '() (list (cadr form)))
                  (free-vars (caddr form) bound)))
+        ((inc! dec!)
+         (if (memv (cadr form) bound) '() (list (cadr form))))
         ((call call-word)
          (apply append
                 (map (lambda (a) (free-vars a bound)) (cddr form))))
@@ -6409,6 +6442,7 @@
                                letrec if begin define define-word
                                set! set-word! and or cond case call
                                call-word funcall make-closure do while
+                               inc! dec!
                                label goto return return-word return-t
                                drop-word))))
              `(funcall ,@(map (lambda (a)

@@ -932,7 +932,9 @@ handles beyond its S0 core (`define`, `defun`, `if`, `while`, `begin`,
   updates: `(if test (loop args) base)`, a `begin`-wrapped then branch,
   a base-less `when` or inverted `unless` body, an inverted `if`
   (base first), a `cond` body (first clause loops, `else` is the base;
-  exit clause(s) first with `else` or tested loop clause). A named let
+  exit clause(s) first with `else` or tested loop clause; and the
+  additive non-final pattern `(+ EXPR (loop args...))` via an
+  accumulator variable). A named let
   whose body does not use the loop name falls back to plain `let`.
 - `(funcall f)` for procedure symbols and first-class dispatch slices.
 
