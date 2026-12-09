@@ -74,6 +74,8 @@ Acceptance:
    semantically equal per game probes (exact bytes may differ, behavior
    must not).
 3. Real-hardware note: boots on 130XE + DOS 2.5 (photo/monitor dump in PR).
+   Deferred by user decision (2026-12-09): emulator validation is
+   accepted for now; the real-machine boot/photo remains pending.
 
 ### Stage 2b — generality layers (K1..Kn, the actual goal)
 
@@ -221,7 +223,8 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   `m4-defskip.s0` passes (34/34 K0 tests).  Tetris is 23,993 bytes,
   `$2000-$7DAC`, with 27/27 probes and a byte-identical DOS build.
 - Real 130XE hardware boot/photo remains unverified (no physical
-  machine).
+  machine); deferred by user decision — emulator validation accepted
+  for now.
 - Next: full closure layer: anonymous lambda lifting, captures,
   argument-carrying dynamic `funcall`, and the `$0B00` closure
   table/runtime; then layers 4-8.

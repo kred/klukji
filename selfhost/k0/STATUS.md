@@ -487,8 +487,9 @@ the compiler deletes `AUTORUN.SYS` after loading, freeing space for
 run.
 
 Real 130XE hardware boot/photo remains unverified: no physical machine
-is available in this environment.  The emulated DOS 2.5 path is
-byte-identical to the host build.
+is available in this environment; deferred by user decision
+(2026-12-09) — emulator validation is accepted for now.  The emulated
+DOS 2.5 path is byte-identical to the host build.
 
 
 ## Stage 2b layer 1: real `$8000` overlay
