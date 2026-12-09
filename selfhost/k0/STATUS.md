@@ -1289,7 +1289,7 @@ Verified:
 
 ```text
 python3 selfhost/k0/build-layer1.py
-layer1.bin 7797 bytes (origin $8000, limit $A000; 395 bytes free)
+layer1.bin 7794 bytes (origin $8000, limit $A000; 398 bytes free)
 
 python3 selfhost/k0/run-stage2b-layer2-overlay.py
 layer2 overlay probe 223 bytes, $0900..$0903 = [5, 5, 10, 7]

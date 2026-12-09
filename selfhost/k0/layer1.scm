@@ -148,6 +148,8 @@
             0))
       0))
 
+
+
 (define (sym-when p) (sym-match p 119 104 101 110 0 0 0 0))
 
 
@@ -201,22 +203,20 @@
     (set! close (find-close p))
     (set! psid (abyte 29184 (+ p 2)))
     (set! pkind 0)
-    (if (= (abyte 42080 sid) 108)
-        (if (= (abyte 42304 sid) 111) (set! pkind 1)))
-    (if (= (abyte 42080 sid) 104)
-        (if (= (abyte 42304 sid) 105) (set! pkind 2)))
-    (if (= (abyte 42080 sid) 112)
-        (if (= (abyte 42304 sid) 98) (set! pkind 3)))
-    (if (= (abyte 42080 sid) 97)
-        (if (= (abyte 42304 sid) 114) (set! pkind 4)))
+    (set! j 0)
+    (while (< j 4)
+      (if (and (= (abyte 42080 sid) (if (= j 0) 108 (if (= j 1) 104 (if (= j 2) 112 97))))
+               (= (abyte 42304 sid) (if (= j 0) 111 (if (= j 1) 105 (if (= j 2) 98 114)))))
+          (set! pkind (+ j 1))
+          0)
+      (set! j (+ j 1)))
     (set! on 0)
-    (if (= pkind 1) (o-emit 3 (abyte 42976 psid) 0))
-    (if (= pkind 2) (o-emit 3 (abyte 43200 psid) 0))
-    (if (= pkind 3) (o-emit 3 (abyte 43648 psid) 0))
-    (if (= pkind 4) (o-emit 3 (abyte 43424 psid) 0))
-    (if (= pkind 0)
-        0
-        (begin (replace-range p (+ close 1))))))
+    (if (> pkind 0)
+        (begin
+          (o-emit 3 (if (= pkind 1) (abyte 42976 psid) (if (= pkind 2) (abyte 43200 psid) (if (= pkind 3) (abyte 43648 psid) (abyte 43424 psid)))) 0)
+          (replace-range p (+ close 1)))
+        0)))
+
 
 
 (define (o-emit t l h)
