@@ -23,7 +23,7 @@ that fits the machine. Not a shrunk `atari/compiler.scm`.
 
 ## The 3 stages
 
-### Stage 0 — BASIC bootstrap (`atari/basic/S0BAS.LST`)
+### Stage 0 — BASIC bootstrap (`selfhost/stage0/S0BAS.LST`)
 
 A typed-in Atari BASIC program, < 8 KB listing, that reads S0 source from
 `D1:*.S0` (DOS 2.5) and writes `D1:*.XEX` directly. Single-pass codegen only.
@@ -38,7 +38,7 @@ Acceptance:
 1. Listing loads from DOS 2.5 ATR under atari800, no extensions.
 2. Compiles `selfhost/native/hello.s0` (`poke 1536,7`) in < 2 min emulated;
    resulting XEX sets `0x600=7` (probe via `emu-bcomp.py`/Cio).
-3. Source lives in repo, no `/tmp`, edited only under `atari/basic/`.
+3. Source lives in repo, no `/tmp`, edited only under `selfhost/stage0/`.
 
 ### Stage 1 — K0 core (`selfhost/native/stage0.s0`)
 
@@ -112,7 +112,7 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 1. One stage at a time; do not touch the next stage until acceptance passes.
 2. Every change: `cd atari && make test`; game/hw change also
    `make test-emulator`. No new XEX expectation files.
-3. Work under the tree (`atari/basic/`, `selfhost/native/`); never `/tmp`;
+3. Work under the tree (`selfhost/stage0/`, `selfhost/native/`); never `/tmp`;
    delete scratch files. Never `pkill atari800`; own PID/files only.
 4. Budgets are hard: S0 listing < 8 KB, K0 source ≤ 64 KB, K0 resident
    ≤ 32 KB + 8 KB tables, each generality layer ≤ 8 KB overlay. If the
@@ -127,7 +127,7 @@ Acceptance per layer: new-feature probe passes on emulator AND on
 
 ## Status on k0-boot (evidence)
 
-- Stage 0: `atari/basic/S0BAS.LST`, 224 symbols, 8/8 S0 cases
+- Stage 0: `selfhost/stage0/S0BAS.LST`, 224 symbols, 8/8 S0 cases
   (`python3 selfhost/native/tests/run-s0-tests.py`).  DOS 2.5 boot with a tiny
   input is verified.  Stage 0 is deliberately minimal: it builds the
   base Stage 1 K0, which then builds the loader/overlay K0.  Stage 0 is

@@ -2,7 +2,7 @@
 """Run the S0 regression suite through Atari BASIC + the 6502 emulator.
 
 For each selfhost/native/tests/s0-tests/NAME.s0:
-  1. boot atari800 with BASIC and ENTER atari/basic/S0BAS.LST (D1: paths
+  1. boot atari800 with BASIC and ENTER selfhost/stage0/S0BAS.LST (D1: paths
      rewritten to H1: for the host-device test rig),
   2. compile NAME.s0 to OUT.XEX,
   3. load OUT.XEX in the Python 6502 emulator and compare NAME.expect.

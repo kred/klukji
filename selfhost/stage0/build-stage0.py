@@ -9,8 +9,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ATARI = os.path.join(ROOT, "atari")
 WORK = os.path.join(ATARI, "tests", "tmp", "k0")
-LISTING = os.path.join(ATARI, "basic", "S0BAS.LST")
-K0SRC = os.path.join(ROOT, "selfhost", "native", "stage0.s0")
+LISTING = os.path.join(ROOT, "selfhost", "stage0", "S0BAS.LST")
+K0SRC = os.path.join(ROOT, "selfhost", "stage0", "stage0.s0")
 
 
 def main():

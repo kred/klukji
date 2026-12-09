@@ -5,7 +5,7 @@
 > [`README.md`](README.md). Entries below are historical and may describe
 > superseded sizes and shapes.
 
-Stage 0 (`atari/basic/S0BAS.LST`) now implements the S0 subset documented
+Stage 0 (`selfhost/stage0/S0BAS.LST`) now implements the S0 subset documented
 in `S0.md`:
 
 - tokenizer, symbol table, two-pass codegen, XEX writer
