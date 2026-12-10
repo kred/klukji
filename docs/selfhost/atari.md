@@ -209,8 +209,10 @@ Name it `K0.XEX` and load it from the DOS menu.
 
 The loader reads `IN.S0`, writes `TMP.S0` (the raw code) and then `OUT.XEX`
 (the executable) on the same disk. The disk must have room for the source,
-`TMP.S0`, `OUT.XEX`, and the two compiler files; the Tetris run removes
-unused DOS utilities to make room.
+`TMP.S0`, `OUT.XEX`, and the two compiler files. The Tetris source is about
+30 KB and needs room for two more files of similar size, so the automated
+Tetris run removes unused DOS utilities first; do the same on a manually
+prepared disk.
 
 If you use the `atr` command-line tool, start from a copy of a DOS 2.5 disk
 image and run:

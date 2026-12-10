@@ -79,7 +79,7 @@ K0M4_LOADER.XEX   beb735ad7d75f6ffa0e055712a4fb3c526328c3180d2b3984e820e160ffc7e
 TETRIS.XEX        e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
 ```
 
-The DOS run below must reproduce this hash; that byte identity is the
+The DOS run below must reproduce the Tetris hash; that byte identity is the
 stage-2 acceptance check. The CHICKEN host compiler's Tetris is a different
 binary, so its hash is not the comparison here.
 
