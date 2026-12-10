@@ -21,4 +21,4 @@ selfhost/*.xex
 selfhost/bcomp-self*.scm
 selfhost/tetris-expanded.scm
 selfhost/tetris-native.scm.map
-selfhost/native/*.xex
+selfhost/stage2/*.xex
