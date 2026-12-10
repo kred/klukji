@@ -923,7 +923,7 @@ handles beyond its S0 core (`define`, `defun`, `if`, `while`, `begin`,
 `set!`, `+ - 1+ 1- < > = and or not`, `peek poke aset! abyte jsr ldx`,
 `mw ret rt`).
 
-### `$8000` overlay (`expander.bin`, 8,176 bytes)
+### `$8000` overlay (`expander.bin`, 7,798 bytes)
 
 - Derived forms: `when`, `unless`, `cond`, `case`, multi-form `begin`.
 - `let`, `let*`, `letrec` (bindings lower to globals with sequential

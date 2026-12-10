@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(ROOT, "selfhost", "stage1"))
 from emu6502 import CPU, load_xex  # noqa: E402
 from runk0lib import CioFiles  # noqa: E402
 
-K0SELF = os.path.join(ROOT, "atari", "tests", "tmp", "selfstage1", "OUT.XEX")
+K0SELF = os.path.join(ROOT, "selfhost", "stage1", "K0SELF.XEX")
 OUT = os.path.join(ROOT, "atari", "tests", "tmp", "k0loader", "K0M4_LOADER.XEX")
 WORK = os.path.join(ROOT, "atari", "tests", "tmp", "k0loader")
 SRC = os.path.join(ROOT, "selfhost", "stage1", "compiler.s0")

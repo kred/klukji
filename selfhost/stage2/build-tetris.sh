@@ -14,7 +14,7 @@ if [ $# -ge 1 ]; then
 elif [ -f "$ROOT/atari/tests/tmp/k0loader/K0M4_LOADER.XEX" ]; then
     K0SELF="$ROOT/atari/tests/tmp/k0loader/K0M4_LOADER.XEX"
 else
-    K0SELF="$ROOT/atari/tests/tmp/selfstage1/OUT.XEX"
+    K0SELF="$ROOT/selfhost/stage1/K0SELF.XEX"
 fi
 OUT=${2:-"$ROOT/atari/tests/tmp/tetris/TETRIS.XEX"}
 WORK=${3:-"$ROOT/atari/tests/tmp/tetris/build"}
