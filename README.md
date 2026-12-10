@@ -24,20 +24,18 @@ Klukji is a self-contained 8-bit development stack:
   ghost piece, hold/next previews, NES-inspired gravity, a 31-second classical score, sound effects,
   a black playfield well driven by PMG sprites, and an automated emulator
   test suite.
-- **A native bootstrap**: `selfhost/` holds K0, a small Scheme compiler built in three stages
-  (BASIC bootstrap, resident compiler, Scheme overlays)
-  that runs on the 130XE under DOS 2.5: it compiles itself byte-identically
-  and builds the full Tetris game (23,993 bytes) from
-  `selfhost/tetris-native.scm`, byte-identical to the host build. Scheme
-  layers (an overlay expander at `$8000` and a bank-2 lambda/macro lifter)
-  add `let*`/`letrec`/named `let`, closures, quasiquote, hygienic macros,
-  `do`, software floats, and `case-lambda`, within an 8 KB budget per
-  overlay. The earlier `bcomp` partitioner generation was removed from
-  the tree (preserved in git history) when K0 superseded it. See
-  [selfhost/SELFHOST-PLAN.md](selfhost/SELFHOST-PLAN.md) for the plan and
-  [selfhost/STATUS.md](selfhost/STATUS.md) for the current state
-  and [selfhost/HISTORY.md](selfhost/HISTORY.md) for the
-  layer-by-layer record.
+- **A native bootstrap**: `selfhost/` holds K0, a small Scheme compiler built
+  in three stages (BASIC bootstrap, resident compiler, Scheme overlays) that
+  runs on the 130XE under DOS 2.5. It compiles itself byte-identically and
+  builds the full Tetris game (23,993 bytes) from
+  `selfhost/tetris-native.scm`, byte-identical to the host build. You can
+  compile an S0 program with `python3 selfhost/compile.py SOURCE.s0`; the
+  checked-in seed and overlays mean this needs Python, not CHICKEN. Start at
+  [Self-Hosting (K0)](docs/selfhost/README.md) for the guide, language,
+  internals, and tests. The earlier `bcomp` partitioner generation was removed
+  from the tree (preserved in git history) when K0 superseded it. Current
+  facts are in [selfhost/STATUS.md](selfhost/STATUS.md); the plan is
+  [selfhost/SELFHOST-PLAN.md](selfhost/SELFHOST-PLAN.md).
 - **A book and a reference manual** that explain the machine, the language,
   the library, the compiler, and the game from first principles.
 
@@ -135,7 +133,8 @@ state. Short effects temporarily overlay the harmony voice.
 | [Library Reference](docs/reference/library.md) | Complete API for the Atari hardware library, with parameters and examples. |
 | [Atari Reference](docs/reference/atari.md) | Memory map, display modes, font codes, palette, PMG, POKEY, and banking. |
 | [Compiler Internals](docs/compiler.md) | Pipeline, zero-page ABI, code generation, closures, tail calls, and XEX layout. |
-| [Portability](docs/portability.md) | R7RS/platform boundary, banked overlay prototype, and the remaining native-compiler work. |
+| [Self-Hosting (K0)](docs/selfhost/README.md) | Using and building the compiler that runs on the Atari: end-user guide, build stages, language reference, internals, and tests. |
+| [Portability](docs/portability.md) | R7RS/platform boundary and how the on-target K0 compiler relates to the host compiler. |
 | [Optimization](docs/optimization.md) | Second-pass design, safety rules, measured savings, and research references. |
 | [Tetris Guide](docs/tetris.md) | Game rules, architecture, rendering, audio, PMG mask, and source tour. |
 | [Testing](docs/testing.md) | Test suites, emulator probes, monitor recipes, mutation testing, and current results. |
@@ -156,6 +155,8 @@ state. Short effects temporarily overlay the harmony voice.
 │   └── tests/              Semantic, game, hardware, and mutation tests
 ├── dist/                   Prebuilt XEX releases
 ├── docs/                   Book, references, images
+│   └── selfhost/           K0 guide, build, internals, and testing
+├── selfhost/               K0 compiler, overlays, examples, and probes
 ├── Makefile                Top-level convenience targets
 ├── LICENSE                 MIT license
 └── CONTRIBUTING.md

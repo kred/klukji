@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(ROOT, "selfhost", "stage1"))
 from emu6502 import CPU, load_xex  # noqa: E402
 from runk0lib import CioFiles  # noqa: E402
 
-BASE = os.path.join(ROOT, "atari", "tests", "tmp", "selfstage1", "OUT.XEX")
+BASE = os.path.join(ROOT, "selfhost", "stage1", "K0SELF.XEX")
 WORK = os.path.join(ROOT, "atari", "tests", "tmp", "k0bankload")
 BANK = os.path.join(ROOT, "selfhost", "stage2", "bank-loader.bin")
 SRC = os.path.join(ROOT, "selfhost", "stage1", "compiler.s0")

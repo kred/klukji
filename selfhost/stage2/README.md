@@ -1,98 +1,66 @@
-# Stage 2: overlays, Tetris, and using the final compiler
+# Stage 2: overlays, Tetris, and the DOS run
 
-You arrive here from [`../stage1/README.md`](../stage1/README.md)
-with the final compiler image
-`atari/tests/tmp/k0loader/K0M4_LOADER.XEX`. Stage 1's resident
-compiler is deliberately tiny; this stage adds the rest of the
-language around it — banked overlays, each ≤ 8 KB, plus the host
-lowerers that prepare Scheme programs for K0 — and ends with the
-Tetris build and the DOS 2.5 run. Compiling your own program with
-the final compiler is covered in
-[`../README.md`](../README.md#use-the-final-compiler-on-your-own-program);
-this page is the build underneath it.
+Stage 1's resident compiler is deliberately small. Stage 2 adds the rest of
+the language around it as overlays, each under 8 KB, and uses the final
+compiler to build Tetris. It also holds the host lowerers that prepare
+higher-level sources for K0.
 
 | File | What |
 | --- | --- |
-| `expander.scm` → `expander.bin` | `$8000` overlay: `when`/`unless`/`cond`/`case`, multi-form `begin`, `let*`/`letrec`, named `let`, internal `define` — 7,798 B. The loader loads it as `LAYER1.BIN`; the Tetris path uses this overlay |
-| `lifter.scm` → `bank-lifter.bin` | Bank-2 lifter at `$4000`: anonymous-`lambda` lifting with captures, closure runtime calls, self-hosted macros — 8,155 B program in a 16,337 B image. Used by the closure/macro probes, not by the Tetris build |
-| `bank-queue.{s,bin}`, `bank-lift-prep/finish.{s,bin}` | Pending-form queue and prep/finish services the lifter loads |
-| `bank-loader.bin` | Bank-2 loader probe image |
-| `build-expander.py`, `build-bank-lifter.py` | Build the two overlay images with the host compiler |
-| `build-tetris.sh` | Lower `../tetris-native.scm` and compile it with the stage-1 loader K0 |
-| `run-dos25-tetris.sh` | The same build end to end under emulated DOS 2.5 |
-| `lowerers/` | Host lowerers feeding K0: `lower-to-s0.py` (the Tetris pipeline) plus data/quasiquote/map, words, and floats passes for the probes |
-| `closure_runtime.py`, `lift-closures.py` | Host-side closure lifting for the bank-2 runtime |
+| `expander.scm` → `expander.bin` | `$8000` overlay: `when`, `unless`, `cond`, `case`, multi-form `begin`, `let`/`let*`/`letrec`, named `let`, internal `define` — 7,798 bytes |
+| `lifter.scm` → `bank-lifter.bin` | Bank-2 lifter at `$4000`: anonymous `lambda`, closures, self-hosted macros — 8,155-byte program, 16,337-byte image |
+| `bank-queue.{s,bin}`, `bank-lift-prep/finish.{s,bin}` | Pending-form queue and prep/finish services used by the lifter |
+| `build-expander.py`, `build-bank-lifter.py` | Build the overlays with the host compiler |
+| `build-tetris.sh` | Lower `../tetris-native.scm` and compile it with the loader K0 |
+| `run-dos25-tetris.sh` | The Tetris build end to end under emulated DOS 2.5 |
+| `lowerers/` | Host passes: `lower-to-s0.py` (Tetris) plus data, quasiquote, map, words, floats |
 
-## 1. Build the overlays
+## Build the overlays (optional, needs CHICKEN)
 
-From the repository root (needs the host compiler: `make` + CHICKEN
-`csc` — see the top-level README):
+The images are checked in. Rebuild them only if you changed the Scheme
+sources:
 
 ```sh
-python3 selfhost/stage2/build-expander.py    # -> expander.bin  (7,798 B)
-python3 selfhost/stage2/build-bank-lifter.py # -> bank-lifter.bin (16,337 B image)
+python3 selfhost/stage2/build-expander.py     # -> expander.bin (7,798 B)
+python3 selfhost/stage2/build-bank-lifter.py  # -> bank-lifter.bin (16,337 B)
 ```
 
-Each builder compiles its Scheme source with the host compiler
-(`atari/build-game`), checks the ≤ 8 KB budget, and fails loudly if
-the image would overlap the queue area at `$6000` (lifter) or the
-`$A000` limit (expander). Note the order: the expander is needed
-already in stage 1 (the loader loads it at startup), so if you
-followed the stages in order you built it there; the lifter is
-additional and only the probes need it.
+The expander is required by Stage 1: the loader loads it as `LAYER1.BIN` at
+startup. The bank-2 lifter is used by the closure and macro probes, not by
+the Tetris build.
 
-## 2. Build Tetris through K0
+## Build Tetris
 
-Prerequisite: the stage-1 loader image from
-[`../stage1/README.md`](../stage1/README.md) (the script falls back
-to the checked-in seed `../stage1/K0SELF.XEX` if the loader has not
-been built yet).
+Prerequisite: the loader from [`../stage1/README.md`](../stage1/README.md).
+The script falls back to the checked-in seed if the loader is missing.
 
 ```sh
 ./selfhost/stage2/build-tetris.sh
-# -> atari/tests/tmp/tetris/TETRIS.XEX  (23,993 bytes, $2000-$7DAC)
-shasum -a 256 atari/tests/tmp/tetris/TETRIS.XEX
-# e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
+# -> atari/tests/tmp/tetris/TETRIS.XEX (23,993 bytes, $2000-$7DAC)
 ```
 
-The script lowers `../tetris-native.scm` with
-`lowerers/lower-to-s0.py`, compiles it with K0
-(`../stage1/self-compile.py`, which serves `expander.bin` as
-`LAYER1.BIN`), and checks the code fits below `$8000` (screen
-memory). The hash must match the host build — that byte identity is
-the stage-2 acceptance check.
+Expected hash:
+`e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2`.
 
-## 3. Build under DOS 2.5 (emulator)
+The script lowers `../tetris-native.scm` with `lowerers/lower-to-s0.py`,
+compiles the S0 with `../stage1/self-compile.py` (which serves `expander.bin`
+as `LAYER1.BIN`), and checks that the code ends below `$8000`.
+
+## DOS 2.5
+
+Prerequisites: `selfhost/dos25.atr` and the `atr` tool.
 
 ```sh
-./selfhost/stage2/run-dos25-tetris.sh
+ATR=/path/to/atr ./selfhost/stage2/run-dos25-tetris.sh
 ```
 
-This copies a DOS 2.5 disk image and writes onto it: the loader as
-`AUTORUN.SYS`, `expander.bin` as `LAYER1.BIN`, and the lowered
-Tetris source as `IN.S0` (generated with Atari `$9B` line endings —
-see [`../stage0/README.md`](../stage0/README.md)). It boots atari800
-on that disk, then reads `OUT.XEX` back and compares it byte-for-byte
-with the host build; the final POKEY frame must start with `42`
-(K0's success marker). Arguments: `[compiler.xex] [source.s0]
-[overlay.bin]` — the same script compiles any `.s0` program under
-DOS, given those three inputs.
+It writes the loader as `AUTORUN.SYS`, the expander as `LAYER1.BIN`, and the
+lowered source as `IN.S0`; boots atari800; reads `OUT.XEX` back; and checks
+the POKEY success marker. The final `cmp` must be silent.
 
-Prerequisite: a DOS 2.5 disk image at `../dos25.atr` (local file,
-not in the repo — copy any DOS 2.5-mastered ATR there).
+The script takes `[compiler.xex] [source.s0] [overlay.bin]`, so it also
+compiles a custom program. The default source is the lowered Tetris.
 
-## Regression
-
-From the repository root:
-
-```sh
-python3 selfhost/tests/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX  # 34/34
-./selfhost/stage2/build-tetris.sh   # byte-identical Tetris (hash above)
-./selfhost/stage2/run-dos25-tetris.sh   # DOS build: POKEY 42, cmp identical
-```
-
-The wider probe matrix in `../tests/run-*.py` exercises the lifter
-and each lowerer pass; see [`../STATUS.md`](../STATUS.md) for the
-full list. Real-130XE boot verification is deferred by user decision
-(2026-12-09); the emulator DOS run above is the acceptance evidence.
-Current state and limits: [`../STATUS.md`](../STATUS.md).
+Next: [Using K0 on an Atari](../../docs/selfhost/atari.md). The full build
+guide is [Build K0](../../docs/selfhost/build.md); the language is the
+[K0 Reference](../../docs/reference/k0.md).

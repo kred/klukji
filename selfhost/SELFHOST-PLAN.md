@@ -1,5 +1,9 @@
 # Self-hosting plan, v2 (restart)
 
+> Historical planning document, kept for the acceptance criteria and the
+> development record. Current usage, build, language, and test documentation
+> starts at [`../docs/selfhost/README.md`](../docs/selfhost/README.md).
+
 Goal: a general, extensible Scheme compiler that runs on a 130XE with
 DOS 2.5 and on a host under CHICKEN/R7RS. Compiling `hw-lib` +
 `tetris-atari` is the minimum acceptance, not the ceiling: after Tetris
@@ -266,9 +270,9 @@ Acceptance per layer: new-feature probe passes on emulator AND on
   lambda lifter (free-variable analysis, generated definitions, new
   token ids) remains.
 
-- Build defaults: `build-tetris.sh`, `run-dos25-tetris.sh`, and
-  `run-k0-game-probes.py` now prefer the verified 18,640-byte loader K0
-  over the 18,044-byte bootstrap K0SELF.  The default Tetris build now
+- Build defaults: `build-tetris.sh` and `run-dos25-tetris.sh` now prefer
+  the verified 18,640-byte loader K0 over the 18,044-byte bootstrap
+  K0SELF.  The default Tetris build now
   reproduces `TETRIS.XEX` 23,993 bytes / sha256 `e7f0c933...`
   byte-identically; the bootstrap compiler produces 23,683 bytes.
 

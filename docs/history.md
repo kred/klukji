@@ -347,7 +347,9 @@ strings, lists, vectors, closures, floats, banks, and host-side macro
 evaluation.  Those features do not fit in the resident code window with the
 core; the next step is a segmented executable with cold feature code in
 banked overlays and fixed trampolines.  The bootstrap memory map, build
-commands, and verified hashes are in [`selfhost/README.md`](../selfhost/README.md).
+commands, and verified hashes are in
+[Build K0](selfhost/build.md); K0 later closed this gap and is described at
+[Self-Hosting (K0)](selfhost/README.md).
 
 ## 14. Publication
 

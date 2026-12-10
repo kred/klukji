@@ -1,0 +1,8 @@
+; hello.s0 -- write HELLO at the top-left of the screen.
+; Screen memory starts at $8000; each byte is an Atari screen code.
+; Compile: python3 selfhost/compile.py selfhost/examples/hello.s0
+(poke 32768 40)
+(poke 32769 37)
+(poke 32770 44)
+(poke 32771 44)
+(poke 32772 47)

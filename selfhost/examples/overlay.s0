@@ -1,0 +1,7 @@
+; overlay.s0 -- use the $8000 overlay from a program.
+; `let` and `when` are expanded by LAYER1.BIN before K0 generates code.
+; The result is HI in the first two columns of the screen.
+(let ((c 40))
+  (when (= 1 1)
+    (poke 32768 c)
+    (poke 32769 (+ c 1))))

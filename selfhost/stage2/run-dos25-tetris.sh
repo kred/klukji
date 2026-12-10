@@ -15,7 +15,8 @@ elif [ -f "$ROOT/atari/tests/tmp/k0loader/K0M4_LOADER.XEX" ]; then
 else
     K0SELF="$ROOT/selfhost/stage1/K0SELF.XEX"
 fi
-SRC=${2:-"$ROOT/atari/tests/tmp/tetris/build/tetris.s0"}
+DEFAULT_SRC="$ROOT/atari/tests/tmp/tetris/build/tetris.s0"
+SRC=${2:-"$DEFAULT_SRC"}
 OVERLAY=${3:-"$ROOT/selfhost/stage2/expander.bin"}
 WORK="$ROOT/atari/tests/tmp/dos25tetris"
 DOS="$ROOT/selfhost/dos25.atr"
@@ -65,7 +66,7 @@ PY
 "$ATR" "$WORK/dos.atr" ls -l | sed -n '1,12p'
 "$ATR" "$WORK/dos.atr" get out.xex "$WORK/OUT.XEX"
 shasum -a 256 "$WORK/OUT.XEX" "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX" 2>/dev/null || true
-if [ -f "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX" ]; then
+if [ "$SRC" = "$DEFAULT_SRC" ] && [ -f "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX" ]; then
     cmp "$WORK/OUT.XEX" "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX" &&
         echo "PASS: DOS-built TETRIS.XEX is byte-identical to the host build"
 fi

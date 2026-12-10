@@ -1,0 +1,7 @@
+; count.s0 -- write 0123 across the top row.
+; Digit glyphs are screen codes 16..25; 16 is 0.
+(define digit 0)
+(defun show (d) (aset! 32768 d (+ 16 d)))
+(while (< digit 4)
+  (show digit)
+  (set! digit (1+ digit)))

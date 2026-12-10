@@ -1,0 +1,253 @@
+# Building K0 from source
+
+This page builds the on-target compiler and the Tetris executable from the
+sources in this repository. It follows the same three stages as the compiler
+itself:
+
+| Stage | Source | Builds | Runs on |
+| --- | --- | --- | --- |
+| 0 | `selfhost/stage0/S0BAS.LST` (Atari BASIC) | `K0BASIC.XEX` from a small S0 program | atari800 with BASIC |
+| 1 | `selfhost/stage1/compiler.s0` (S0) | `K0M4_LOADER.XEX` from the checked-in seed | Python 6502 emulator |
+| 2 | `selfhost/stage2/expander.scm`, `lifter.scm` (Scheme) | overlay images; Tetris from `tetris-native.scm` | host compiler for overlays; Python for Tetris |
+
+Stage 0 proves the bootstrap path. Stage 1 builds the final compiler. Stage 2
+adds the expander overlay and uses the final compiler to build Tetris.
+
+## Prerequisites
+
+| Tool | Needed for |
+| --- | --- |
+| Python 3.10+ | Everything: the build drivers run a 6502 emulator |
+| `atari800` | Stage 0 (BASIC) and the DOS 2.5 run |
+| CHICKEN Scheme 5+ with `csc`, and `make` | Only rebuilding the overlay images from Scheme source |
+| DOS 2.5 disk image and the `atr` tool | Only the automated DOS 2.5 run |
+
+The seed compiler and the overlay images are checked in, so **CHICKEN is
+optional**. `make k0` and `make k0-tetris` work with Python alone.
+
+## Fast path: compiler and Tetris
+
+From the repository root:
+
+```sh
+make k0
+# -> atari/tests/tmp/k0loader/K0M4_LOADER.XEX (18,640 bytes)
+
+make k0-tetris
+# -> atari/tests/tmp/tetris/TETRIS.XEX (23,993 bytes)
+```
+
+Expected hashes:
+
+```text
+K0M4_LOADER.XEX   beb735ad7d75f6ffa0e055712a4fb3c526328c3180d2b3984e820e160ffc7e99
+TETRIS.XEX        e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
+```
+
+The Tetris hash must match the host compiler's Tetris build; that byte
+identity is the stage-2 acceptance check.
+
+## Stage 0: the BASIC bootstrap
+
+`selfhost/stage0/S0BAS.LST` is a compiler written in Atari BASIC. The build
+runs it on atari800 and compiles the small `stage0.s0` program.
+
+```sh
+python3 selfhost/stage0/build-stage0.py
+```
+
+Expected result:
+
+```text
+K0BASIC.XEX: 2376 bytes
+k0: XEX sets $0600 = 7 (expect 7)
+```
+
+The output is `atari/tests/tmp/k0/K0BASIC.XEX`. This proves that BASIC can
+read S0 source, compile it, and write a working XEX.
+
+The BASIC compiler is a bootstrap with tight per-statement limits. It built
+the early compiler generations, but it cannot compile today's larger
+`compiler.s0`; that is why the verified seed is checked in rather than
+rebuilt by Stage 0 on every run.
+
+The S0 regression suite uses the same BASIC compiler:
+
+```sh
+python3 selfhost/tests/run-s0-tests.py
+# s0-tests: 8/8 passed
+```
+
+## Stage 1: the resident compiler
+
+The input is `selfhost/stage1/compiler.s0`, the resident compiler source. The
+starting tool is the checked-in seed `selfhost/stage1/K0SELF.XEX` (18,044
+bytes). Its provenance is the verified Stage-0 lineage; it compiles this
+source to the loader image. The loader then proves the fixpoint below.
+
+### 1. Build the loader compiler
+
+The loader is the resident compiler plus startup code that loads
+`D1:LAYER1.BIN` into `$8000` and calls the expander before each form.
+
+```sh
+python3 selfhost/stage1/build-k0-loader.py
+```
+
+Prerequisite: `selfhost/stage2/expander.bin` must exist. It is checked in;
+rebuild it with Stage 2 if you changed `expander.scm`.
+
+Expected result:
+
+```text
+marker 42 error 0 ...
+wrote atari/tests/tmp/k0loader/K0M4_LOADER.XEX (18640 bytes)
+```
+
+### 2. Prove the fixpoint
+
+The loader recompiles its own source. The output must be byte-identical to the
+loader image:
+
+```sh
+python3 selfhost/stage1/self-compile.py \
+    atari/tests/tmp/k0loader/K0M4_LOADER.XEX \
+    selfhost/stage1/compiler.s0 atari/tests/tmp/selfcheck
+cmp atari/tests/tmp/selfcheck/OUT.XEX atari/tests/tmp/k0loader/K0M4_LOADER.XEX
+```
+
+Expected result: the self-compile ends with
+`OK: .../OUT.XEX 18640 bytes`, and `cmp` prints nothing. Identical output is
+the self-hosting proof: the source and the compiler in hand agree.
+
+### 3. Run the loader probes
+
+```sh
+python3 selfhost/tests/run-m4-tests.py \
+    atari/tests/tmp/k0loader/K0M4_LOADER.XEX
+# m4-tests: 34/34 passed
+```
+
+The probes compile small S0 programs and check the bytes they write when run.
+
+## Stage 2: overlays and Tetris
+
+### 1. Build the overlays (optional, needs CHICKEN)
+
+The two overlay images are checked in. Rebuild them only if you changed their
+Scheme sources.
+
+```sh
+python3 selfhost/stage2/build-expander.py
+# expander.bin 7798 bytes (origin $8000, limit $A000)
+
+python3 selfhost/stage2/build-bank-lifter.py
+# bank-lifter.bin 16337 bytes; program 8155 bytes
+```
+
+Both builders compile their Scheme source with the host compiler
+(`atari/build-game`, built by `make -C atari build-game`), check the 8 KB
+budget, and fail loudly if an image would overlap its limit.
+
+The expander is required by Stage 1: the loader loads it as `LAYER1.BIN` at
+startup. The bank-2 lifter is optional and is used by the closure and macro
+probes, not by the Tetris build.
+
+### 2. Build Tetris with the final compiler
+
+```sh
+./selfhost/stage2/build-tetris.sh
+# -> atari/tests/tmp/tetris/TETRIS.XEX (23,993 bytes, $2000-$7DAC)
+```
+
+The script:
+
+1. lowers `selfhost/tetris-native.scm` to S0 with
+   `selfhost/stage2/lowerers/lower-to-s0.py`;
+2. compiles the S0 with the loader K0,
+   `selfhost/stage1/self-compile.py`, which serves `expander.bin` as
+   `LAYER1.BIN`;
+3. checks that the code ends below `$8000`.
+
+Expected final lines:
+
+```text
+TETRIS.XEX 23993 bytes, segment $2000-$7DAC
+PASS: code fits below $8000
+```
+
+Verify the hash:
+
+```sh
+shasum -a 256 atari/tests/tmp/tetris/TETRIS.XEX
+# e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
+```
+
+`selfhost/tetris-native.scm` is already in the host-expanded native shape.
+`lower-to-s0.py` performs the final mechanical rewrite; there is no general
+host Scheme front end in this pipeline.
+
+## DOS 2.5 run
+
+The Tetris build under DOS 2.5 is the end-to-end check: the loader,
+expander, and lowered source go onto a DOS disk, and the resulting
+`OUT.XEX` must be byte-identical to the host build.
+
+Prerequisites:
+
+- a DOS 2.5 disk image at `selfhost/dos25.atr` (not in the repository);
+- the `atr` command-line disk tool, set with `ATR=/path/to/atr`.
+
+```sh
+ATR=/path/to/atr ./selfhost/stage2/run-dos25-tetris.sh
+```
+
+Expected result: the final POKEY frame starts with `42`, and:
+
+```text
+PASS: DOS-built TETRIS.XEX is byte-identical to the host build
+```
+
+The same script accepts a custom source and compiler:
+
+```sh
+ATR=/path/to/atr ./selfhost/stage2/run-dos25-tetris.sh \
+    atari/tests/tmp/k0loader/K0M4_LOADER.XEX \
+    selfhost/examples/hello.s0 \
+    selfhost/stage2/expander.bin
+```
+
+The script writes `OUT.XEX` back to
+`atari/tests/tmp/dos25tetris/OUT.XEX`.
+
+## Checked-in binaries
+
+| File | Size | Why it is checked in |
+| --- | --- | --- |
+| `selfhost/stage1/K0SELF.XEX` | 18,044 B | Starting tool for the loader build; the verified Stage-0 lineage image |
+| `selfhost/stage2/expander.bin` | 7,798 B | The loader needs it as `LAYER1.BIN`; avoids a CHICKEN build for every user |
+| `selfhost/stage2/bank-lifter.bin` | 16,337 B | Optional closure/macro overlay; avoids a CHICKEN build |
+| `selfhost/stage2/bank-*.bin` | small | Bank-2 queue, prep/finish, and loader services used by the probes |
+
+Build outputs go under `atari/tests/tmp/`, which is gitignored. Deleting that
+directory is safe; the next build recreates what it needs.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| `missing K0SELF` | The seed is not at `selfhost/stage1/K0SELF.XEX` | Restore it from the repository |
+| `missing expander.bin` | The overlay is not checked in or was deleted | `python3 selfhost/stage2/build-expander.py` (needs CHICKEN) |
+| `csc: command not found` | Rebuilding an overlay | Install CHICKEN or use the checked-in `.bin` |
+| `atari800: command not found` | Stage 0 or the DOS run | Install atari800; the loader and Tetris builds do not need it |
+| `cmp` reports a difference | Source and compiler disagree; or a different compiler image | Re-run the loader build and the fixpoint from a clean `atari/tests/tmp/` |
+| Tetris hash differs | Different compiler, overlay, or lowerer output | Rebuild the loader; rebuild `expander.bin`; check `git status` |
+| `missing atr tool` | DOS run without `ATR` | Set `ATR=/path/to/atr` |
+| `missing selfhost/dos25.atr` | DOS image not present | Copy a DOS 2.5-mastered ATR there |
+
+## Where next
+
+- Use the compiler and write programs: [Using K0 on an Atari](atari.md).
+- Language and limits: [K0 Reference](../reference/k0.md).
+- Internals: [How K0 works](internals.md).
+- Verification matrix: [Testing K0](testing.md).

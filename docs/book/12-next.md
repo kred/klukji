@@ -53,6 +53,20 @@ The compiler has clear extension points:
 Each one is a serious project. Start with a precise semantic definition and a
 test, then change the compiler. The mutation suite is a useful guardrail.
 
+## Run the compiler on the Atari itself
+
+The project also has a second compiler, K0, which runs on the 130XE under
+DOS 2.5. It compiles itself byte-identically and builds Tetris byte-identically
+to the host compiler. You can try it without CHICKEN:
+
+```sh
+python3 selfhost/compile.py selfhost/examples/hello.s0
+atari800 -xl -nobasic -run selfhost/examples/hello.xex
+```
+
+Start at [Self-Hosting (K0)](../selfhost/README.md) for the end-user guide,
+language reference, internals, and tests.
+
 ## If you publish the repository
 
 A clean public repository should have:

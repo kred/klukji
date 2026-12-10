@@ -1,0 +1,311 @@
+# Testing K0
+
+K0 is tested at three levels: the Atari BASIC bootstrap, the resident
+compiler, and the overlays plus host lowerers. The tests are small programs
+that are compiled and then run, either in the Python 6502 emulator or in
+atari800, with their results checked as bytes in memory or in the POKEY
+recording.
+
+Run commands from the repository root. The loader compiler must exist for the
+loader probes:
+
+```sh
+python3 selfhost/stage1/build-k0-loader.py
+```
+
+## Quick gates
+
+| Command | Expected |
+| --- | --- |
+| `python3 selfhost/stage0/build-stage0.py` | `K0BASIC.XEX: 2376 bytes`, `$0600 = 7` |
+| `python3 selfhost/tests/run-s0-tests.py` | `s0-tests: 8/8 passed` |
+| `python3 selfhost/tests/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX` | `m4-tests: 34/34 passed` |
+| self-compile + `cmp` (below) | `OK: ... 18640 bytes`, `cmp` silent |
+| `./selfhost/stage2/build-tetris.sh` | `TETRIS.XEX 23993 bytes`, hash `e7f0c933…` |
+| `./selfhost/stage2/run-dos25-tetris.sh` | POKEY frame starts with `42`, `cmp` identical |
+
+## Stage 0: the BASIC bootstrap
+
+```sh
+python3 selfhost/stage0/build-stage0.py
+```
+
+The build compiles `selfhost/stage0/stage0.s0` with the BASIC compiler and
+runs the result. Expected:
+
+```text
+K0BASIC.XEX: 2376 bytes
+k0: XEX sets $0600 = 7 (expect 7)
+```
+
+The S0 regression suite compiles eight checked-in programs and compares their
+bytes:
+
+```sh
+python3 selfhost/tests/run-s0-tests.py
+```
+
+```text
+ok   beginproc
+ok   core
+ok   forward
+ok   hello
+ok   memory
+ok   nest
+ok   procs
+ok   screen
+s0-tests: 8/8 passed
+```
+
+The cases cover arithmetic, comparisons, globals, parameters, calls,
+`if`/`while`/`begin`, `aset!`/`abyte`, bit operations, and `jsr`. This is the
+Stage-0 dialect; K0 itself is smaller (see the
+[K0 Reference](../reference/k0.md)).
+
+## Stage 1: the resident compiler
+
+### The 34 loader probes
+
+```sh
+python3 selfhost/tests/run-m4-tests.py \
+    atari/tests/tmp/k0loader/K0M4_LOADER.XEX
+```
+
+Each fixture is a small S0 program; the suite compiles it with K0, runs the
+output in the 6502 emulator, and checks one byte. The 34 cases cover:
+
+- literals, arithmetic, globals, `set!`, `1+`/`1-`;
+- `if` with and without `else`, nested `if`, `while`, `begin` in statement and
+  body positions;
+- procedures, forward calls, parameter passing, tail calls, `ret`;
+- `aset!`/`abyte` with literal and computed indices, `mw`, `ldx`, `jsr`;
+- `and`/`or`/`not`, bit operations, `defun` layout after top-level code.
+
+Expected: `m4-tests: 34/34 passed`.
+
+### The self-compile fixpoint
+
+```sh
+python3 selfhost/stage1/self-compile.py \
+    atari/tests/tmp/k0loader/K0M4_LOADER.XEX \
+    selfhost/stage1/compiler.s0 atari/tests/tmp/selfcheck
+cmp atari/tests/tmp/selfcheck/OUT.XEX atari/tests/tmp/k0loader/K0M4_LOADER.XEX
+```
+
+Expected: the run ends with `OK: .../OUT.XEX 18640 bytes` and `cmp` prints
+nothing. The loader recompiles its own source to the same bytes. This is the
+central self-hosting proof.
+
+### The checked-in seed
+
+`selfhost/stage1/K0SELF.XEX` is the compiler image that builds the loader. Its
+SHA-256 is:
+
+```text
+d89720a5957b9b844ae2e618a7824da8af2aef7a04b4b6df7fb13b199419e264
+```
+
+It is checked in because today's compiler source is beyond the BASIC
+compiler's limits, and rebuilding the seed from Stage 0 is not part of the
+normal path. The seed builds the loader; the fixpoint then proves that the
+loader and the current source agree.
+
+## Stage 2: overlays and lowerers
+
+### Overlay probes
+
+The `$8000` expander is exercised by:
+
+```sh
+python3 selfhost/tests/run-stage2b-layer1-overlay.py
+python3 selfhost/tests/run-stage2b-layer2-overlay.py
+python3 selfhost/tests/run-stage2b-layer2b-named.py
+python3 selfhost/tests/run-stage2b-layer2c-when.py
+python3 selfhost/tests/run-stage2b-layer2d-unless.py
+python3 selfhost/tests/run-stage2b-layer2f-inverted.py
+python3 selfhost/tests/run-stage2b-layer2g-cond.py
+python3 selfhost/tests/run-stage2b-layer2h-cond2.py
+python3 selfhost/tests/run-stage2b-layer2i-cond3.py
+python3 selfhost/tests/run-stage2b-layer2j-cond4.py
+python3 selfhost/tests/run-stage2b-layer2k-accum.py
+python3 selfhost/tests/run-showcase-screen.py
+```
+
+They cover `when`, `unless`, `cond`, `case`, `let`, `let*`, `letrec`, named
+`let` (including the accumulator shape), internal `define`, and the screen
+showcase. Each prints a `PASS` line with the bytes it checked.
+
+### Bank-2 lifter probes
+
+These build a bank loader image from the seed and serve
+`bank-lifter.bin` as `D1:LAYER2.BIN`:
+
+```sh
+python3 selfhost/tests/run-bank-token.py
+python3 selfhost/tests/run-bank-overlay.py
+python3 selfhost/tests/run-bank-queue.py
+python3 selfhost/tests/run-bank-lift.py
+python3 selfhost/tests/run-bank-loader.py
+python3 selfhost/tests/run-selfmacro.py
+python3 selfhost/tests/run-selfmacro-freeid.py
+python3 selfhost/tests/run-selfmacro-hygiene.py
+python3 selfhost/tests/run-selfmacro-lambda.py
+python3 selfhost/tests/run-selfmacro-unspaced.py
+```
+
+They cover the token mirror, the call/restore trampoline, the pending-form
+queue, `let`/`let*`/named `let` through the lifter, the CIO loader for
+`LAYER2.BIN`, and self-hosted macro expansion including hygiene and free
+identifiers.
+
+The closure probes are in the same group:
+
+```sh
+python3 selfhost/tests/run-stage3-funcall-overlay.py
+python3 selfhost/tests/run-stage3b-lambda-overlay.py
+python3 selfhost/tests/run-stage3c-funcall-args-overlay.py
+python3 selfhost/tests/run-stage3d-closure-abi.py
+python3 selfhost/tests/run-stage3e-closure-proc.py
+python3 selfhost/tests/run-stage3g-closure-generated.py
+python3 selfhost/tests/run-stage3h-nested-closure.py
+python3 selfhost/tests/run-stage3i-lambda-syntax.py
+python3 selfhost/tests/run-stage3j-multi-closure.py
+```
+
+### Host lowerer probes
+
+These test the mechanical passes that turn higher-level forms into S0:
+
+```sh
+python3 selfhost/tests/run-stage4-word.py
+python3 selfhost/tests/run-stage4b-word-define.py
+python3 selfhost/tests/run-stage4c-word-local.py
+python3 selfhost/tests/run-stage4d-word-calls.py
+python3 selfhost/tests/run-stage4e-word-mul.py
+python3 selfhost/tests/run-stage4f-word-div.py
+python3 selfhost/tests/run-stage5-data.py
+python3 selfhost/tests/run-stage5b-data-literals.py
+python3 selfhost/tests/run-stage6-quasiquote.py
+python3 selfhost/tests/run-stage6b-quasiquote-splice.py
+python3 selfhost/tests/run-stage6c-map-macro.py
+python3 selfhost/tests/run-stage6d-for-each.py
+python3 selfhost/tests/run-stage6e-runtime-splice.py
+python3 selfhost/tests/run-stage7-macro-hygiene.py
+python3 selfhost/tests/run-stage8-case-lambda.py
+python3 selfhost/tests/run-stage8-case-varargs.py
+python3 selfhost/tests/run-stage8-chars.py
+python3 selfhost/tests/run-stage8-do.py
+python3 selfhost/tests/run-stage8-floats.py
+python3 selfhost/tests/run-stage8-varargs.py
+```
+
+They cover words, strings/vectors, quoted data, quasiquote and splicing,
+`map`/`for-each`, host macro hygiene, `do`, characters, `case-lambda`,
+varargs, and software floats. Each prints the bytes it checked and a `PASS`
+line.
+
+## Tetris and DOS 2.5
+
+Build Tetris through K0:
+
+```sh
+./selfhost/stage2/build-tetris.sh
+shasum -a 256 atari/tests/tmp/tetris/TETRIS.XEX
+```
+
+Expected:
+
+```text
+TETRIS.XEX 23993 bytes, segment $2000-$7DAC
+PASS: code fits below $8000
+e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
+```
+
+The hash must match the host compiler's Tetris build. That byte identity is
+the stage-2 acceptance check.
+
+### DOS 2.5 build
+
+Prerequisites: `selfhost/dos25.atr` and the `atr` tool.
+
+```sh
+ATR=/path/to/atr ./selfhost/stage2/run-dos25-tetris.sh
+```
+
+Expected:
+
+```text
+DOS 2.5 final POKEY frame [42, ...]
+PASS: DOS-built TETRIS.XEX is byte-identical to the host build
+```
+
+The script writes the disk with the loader as `AUTORUN.SYS`, the expander as
+`LAYER1.BIN`, and the lowered Tetris as `IN.S0`, boots atari800, and reads
+`OUT.XEX` back.
+
+## Examples
+
+The checked-in examples are real programs and are part of the docs evidence:
+
+```sh
+python3 selfhost/compile.py selfhost/examples/hello.s0
+python3 selfhost/compile.py selfhost/examples/overlay.s0
+python3 selfhost/compile.py selfhost/examples/count.s0
+```
+
+| Source | Output | Screen |
+| --- | --- | --- |
+| `hello.s0` | 54 bytes | `HELLO` |
+| `overlay.s0` | 90 bytes | `HI` |
+| `count.s0` | 115 bytes | `0123` |
+
+The sizes are what the current loader produces. If they change, update the
+example table in [Using K0 on an Atari](atari.md) and this page.
+
+## The full matrix
+
+The `run-*.py` files are 55 probes and drivers. A full run needs the loader,
+the seed, the Stage-0 output, and atari800:
+
+```sh
+python3 selfhost/stage0/build-stage0.py
+python3 selfhost/stage1/build-k0-loader.py
+for t in selfhost/tests/run-*.py; do python3 "$t" || break; done
+```
+
+This takes a while: the bank and macro probes rebuild a compiler image for
+each run. The quick gates above are the fast checks; the full matrix is the
+pre-release sweep.
+
+## How the probes work
+
+Most probes share `selfhost/stage1/runk0lib.py`, a small CIO implementation
+for the Python 6502 emulator (`atari/tests/emu6502.py`). It maps:
+
+- `D1:IN.S0` to the probe source;
+- `D1:LAYER1.BIN` to `selfhost/stage2/expander.bin`;
+- `D1:LAYER2.BIN` to a named in-memory image (for the lifter);
+- `D1:OUT.XEX` to a host file.
+
+A probe compiles the source, loads the output in a second CPU, runs it, and
+reads the bytes it wrote. The atari800 probes instead record POKEY registers
+and read the last frame; this checks the real OS path.
+
+## Adding a probe
+
+1. Put the source under `selfhost/tests/` (`.s0` for the core, `.scm` for a
+   host-lowered probe).
+2. Copy the smallest existing `run-*.py` that uses the same compiler image.
+3. Check a small number of bytes at a known address; print `PASS` and return
+   0 on success.
+4. Add the command to this page and to `selfhost/STATUS.md` if it is a gate.
+
+Keep the check tiny. A probe that asserts ten unrelated things is hard to
+debug when one byte moves.
+
+## What is not tested
+
+Real 130XE hardware. Boot and photo verification is deferred by user decision
+(2026-12-09). The emulator uses the real Atari OS and DOS 2.5 disk path, so
+the DOS 2.5 result is the current hardware stand-in. See
+[`selfhost/STATUS.md`](../../selfhost/STATUS.md).

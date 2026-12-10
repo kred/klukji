@@ -1,4 +1,4 @@
-.PHONY: all build run test test-emulator test-mutation test-all dist clean
+.PHONY: all build run test test-emulator test-mutation test-all dist clean k0 k0-tetris
 
 all: build
 
@@ -18,6 +18,14 @@ test-mutation:
 	$(MAKE) -C atari test-mutation
 
 test-all: test test-emulator test-mutation
+
+# On-target compiler (K0). Python only; the seed and overlays are checked in.
+k0:
+	python3 selfhost/stage1/build-k0-loader.py
+
+# Tetris built by the on-target compiler.
+k0-tetris: k0
+	./selfhost/stage2/build-tetris.sh
 
 # Build the distributable XEX and copy it to dist/.
 dist: build

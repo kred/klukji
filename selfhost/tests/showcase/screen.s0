@@ -2,15 +2,16 @@
 ;;; Draws a border on rows 0 and 4 and the word SCHEME on row 2.
 ;;; Uses `when` so the layer-1 overlay performs the expansion, and
 ;;; separate procedures so the defun-skip layout is exercised.
+;;; Screen codes are OS font codes: S=51, C=35, H=40, E=37, M=45.
 (define i 0)
 (defun word () (begin
 (when (= 1 1)
-(aset! 32768 82 19)
-(aset! 32768 83 3)
-(aset! 32768 84 8)
-(aset! 32768 85 5)
-(aset! 32768 86 13)
-(aset! 32768 87 5))
+(aset! 32768 82 51)
+(aset! 32768 83 35)
+(aset! 32768 84 40)
+(aset! 32768 85 37)
+(aset! 32768 86 45)
+(aset! 32768 87 37))
 0))
 (defun border () (begin
 (set! i 0)

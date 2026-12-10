@@ -1,0 +1,88 @@
+# K0: the compiler that runs on the Atari
+
+K0 is a small Scheme-subset compiler that runs on an Atari 130XE under
+DOS 2.5. It compiles itself byte-identically and builds the full Tetris game
+byte-identically to the host compiler. The seed compiler, the overlay, and
+the build scripts are checked in, so you can compile a program without
+building CHICKEN Scheme or the host compiler.
+
+## Two ways to use K0
+
+| You want | Start with | Needs |
+| --- | --- | --- |
+| Compile a program and run it now | [Compile on your PC](atari.md#compile-on-your-pc) | Python 3, `atari800` for running |
+| Compile on the Atari itself | [Compile under DOS 2.5](atari.md#compile-on-the-atari-itself-dos-25) | 130XE or emulator, DOS 2.5 disk, a way to copy three files |
+| Build the compiler from source | [Build K0](build.md) | Python 3; CHICKEN only to rebuild the overlays |
+| Understand the language | [K0 Reference](../reference/k0.md) | — |
+| Understand the implementation | [How K0 works](internals.md) | — |
+| Verify a change | [Testing K0](testing.md) | Python 3, `atari800` |
+
+## Five-minute try
+
+From the repository root:
+
+```sh
+python3 selfhost/compile.py selfhost/examples/hello.s0
+# hello.xex: 54 bytes
+# OK: compiled with K0 (success marker 42)
+
+atari800 -xl -nobasic -run selfhost/examples/hello.xex
+```
+
+The emulator shows `HELLO` in the top-left corner. `compile.py` runs the
+on-target compiler in a Python 6502 emulator with DOS file calls, so the
+compiler is really K0 — it is just running on your PC instead of an Atari.
+The first run builds the loader image if it is missing; later runs start
+immediately.
+
+[`selfhost/examples/overlay.s0`](../../selfhost/examples/overlay.s0) uses
+`let` and `when`, which the `$8000` overlay expands. It builds a 90-byte XEX
+that shows `HI`.
+
+## What is here
+
+| Path | What it is |
+| --- | --- |
+| [`selfhost/stage0/`](../../selfhost/stage0/) | Atari BASIC bootstrap: `S0BAS.LST`, the small compiler it proves, and the S0 smoke test |
+| [`selfhost/stage1/`](../../selfhost/stage1/) | Resident compiler `compiler.s0`, checked-in seed `K0SELF.XEX`, loader build, self-compile driver |
+| [`selfhost/stage2/`](../../selfhost/stage2/) | `$8000` expander, bank-2 lifter, overlay builders, Tetris build, DOS runner, host lowerers |
+| [`selfhost/tests/`](../../selfhost/tests/) | Emulator probes and their source files |
+| [`selfhost/compile.py`](../../selfhost/compile.py) | Compile an S0 program with the on-target compiler |
+| [`selfhost/examples/`](../../selfhost/examples/) | Two small programs to compile and run |
+| [`selfhost/tetris-native.scm`](../../selfhost/tetris-native.scm) | The game source the K0 Tetris build consumes |
+| [`selfhost/STATUS.md`](../../selfhost/STATUS.md) | Current sizes, regression commands, limits |
+| [`selfhost/SELFHOST-PLAN.md`](../../selfhost/SELFHOST-PLAN.md) | Plan and acceptance criteria |
+| [`selfhost/HISTORY.md`](../../selfhost/HISTORY.md), [`HISTORY-STAGE2B.md`](../../selfhost/HISTORY-STAGE2B.md) | The development record |
+
+## What is verified today
+
+All of these run in this repository; exact commands and outputs are in
+[Testing K0](testing.md).
+
+```text
+K0 loader compiler        18,640 bytes  sha256 beb735ad…  self-compiles byte-identically
+Tetris through K0         23,993 bytes  sha256 e7f0c933…  same hash as the host and DOS builds
+Loader probes             34/34
+Stage-0 S0 probes         8/8
+Compiler source           compiler.s0, 29,705 bytes (224-symbol limit)
+Seed compiler             18,044 bytes  sha256 d89720a5…  checked in
+$8000 expander            7,798 bytes   sha256 b62ab75e…  checked in
+Bank-2 lifter             8,155-byte program, 16,337-byte image
+```
+
+The 130XE hardware is emulated with atari800. Real-hardware boot verification
+is deferred by user decision (2026-12-09); the emulator and DOS 2.5 results
+are the acceptance evidence for now.
+
+## Vocabulary
+
+- **S0** — the small Scheme subset the BASIC compiler accepts and K0 is
+  written in. The reference is the [K0 Reference](../reference/k0.md).
+- **K0SELF** — the seed compiler, `selfhost/stage1/K0SELF.XEX`.
+- **Loader K0** — the final on-target compiler, built from the seed; it loads
+  `LAYER1.BIN` (the expander) at startup. `selfhost/stage1/build-k0-loader.py`
+  builds it.
+- **Layer 1 / `LAYER1.BIN`** — the `$8000` expander overlay,
+  `selfhost/stage2/expander.bin`.
+- **Layer 2 / `LAYER2.BIN`** — the optional bank-2 lifter,
+  `selfhost/stage2/bank-lifter.bin`, used by closure and macro probes.

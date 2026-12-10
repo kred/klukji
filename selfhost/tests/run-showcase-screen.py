@@ -61,7 +61,7 @@ def main():
             and all(b == 3 for b in row4[1:-1])):
         print("FAIL: row 4 border")
         return 1
-    if word != [19, 3, 8, 5, 13, 5]:
+    if word != [51, 35, 40, 37, 45, 37]:
         print("FAIL: SCHEME word")
         return 1
     print("PASS: K0SELF + $8000 overlay drew border and SCHEME")
