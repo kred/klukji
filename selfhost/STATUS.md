@@ -33,7 +33,7 @@ python3 selfhost/tests/run-s0-tests.py                                          
 python3 selfhost/stage1/self-compile.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX \
     selfhost/stage1/compiler.s0 atari/tests/tmp/selfcheck && \
   cmp atari/tests/tmp/selfcheck/OUT.XEX atari/tests/tmp/k0loader/K0M4_LOADER.XEX
-for t in selfhost/tests/run-*.py; do python3 "$t" || exit 1; done              # 55 probes
+for t in selfhost/tests/run-*.py; do python3 "$t" || exit 1; done              # 55/55 probes
 ./selfhost/stage2/build-tetris.sh                                                # then check e7f0c933…
 ./selfhost/stage2/run-dos25.sh                                            # needs local dos25.atr; POKEY 42
 ```

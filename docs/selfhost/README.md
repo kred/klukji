@@ -75,6 +75,7 @@ K0 loader compiler        18,640 bytes  sha256 beb735ad…  self-compiles byte-i
 Tetris through K0         23,993 bytes  sha256 e7f0c933…  same as K0's PC-side and DOS builds
 Loader probes             34/34
 Stage-0 S0 probes         8/8
+Full probe matrix         55/55 scripts, clean checkout (2026-12-10)
 Seed compiler             18,044 bytes  sha256 d89720a5…  checked in
 $8000 expander            7,798 bytes   sha256 b62ab75e…  checked in
 Bank-2 lifter             8,155-byte program, 16,337-byte image
