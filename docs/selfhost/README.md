@@ -17,13 +17,21 @@ building CHICKEN Scheme or the host compiler.
 | Understand the implementation | [How K0 works](internals.md) | — |
 | Verify a change | [Testing K0](testing.md) | Python 3, `atari800` |
 
+## How the pieces fit
+
+Stage 0 is the BASIC proof. Stage 1 uses the checked-in seed to build the
+loader compiler. The loader loads `LAYER1.BIN` — the `$8000` expander built
+from a Stage 2 source — and that pair compiles programs. Stage 2 also builds
+Tetris. `selfhost/compile.py` drives the loader and expander for you; the
+full sequence is in [Build K0](build.md#the-chain-in-one-view).
+
 ## Five-minute try
 
 From the repository root:
 
 ```sh
 python3 selfhost/compile.py selfhost/examples/hello.s0
-# hello.xex: 54 bytes
+# hello.xex: 54 bytes ($2000-$2029)
 # OK: compiled with K0 (success marker 42)
 
 atari800 -xl -nobasic -run selfhost/examples/hello.xex
@@ -43,6 +51,7 @@ that shows `HI`.
 
 | Path | What it is |
 | --- | --- |
+| [`selfhost/README.md`](../../selfhost/README.md) | Source-tree map and quick commands |
 | [`selfhost/stage0/`](../../selfhost/stage0/) | Atari BASIC bootstrap: `S0BAS.LST`, the small compiler it proves, and the S0 smoke test |
 | [`selfhost/stage1/`](../../selfhost/stage1/) | Resident compiler `compiler.s0`, checked-in seed `K0SELF.XEX`, loader build, self-compile driver |
 | [`selfhost/stage2/`](../../selfhost/stage2/) | `$8000` expander, bank-2 lifter, overlay builders, Tetris build, DOS runner, host lowerers |
@@ -64,7 +73,6 @@ K0 loader compiler        18,640 bytes  sha256 beb735ad…  self-compiles byte-i
 Tetris through K0         23,993 bytes  sha256 e7f0c933…  same hash as the host and DOS builds
 Loader probes             34/34
 Stage-0 S0 probes         8/8
-Compiler source           compiler.s0, 29,705 bytes (224-symbol limit)
 Seed compiler             18,044 bytes  sha256 d89720a5…  checked in
 $8000 expander            7,798 bytes   sha256 b62ab75e…  checked in
 Bank-2 lifter             8,155-byte program, 16,337-byte image

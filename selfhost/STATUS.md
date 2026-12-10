@@ -25,6 +25,7 @@ Budgets: resident ≤ 32 KB + 8 KB tables; ≤ 8 KB per overlay layer.
 Build the loader first; most probes use it:
 
 ```sh
+python3 selfhost/stage0/build-stage0.py                                          # stage 0 bootstrap
 python3 selfhost/stage1/build-k0-loader.py
 python3 selfhost/tests/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX  # 34/34
 python3 selfhost/tests/run-s0-tests.py                                          # 8/8 (stage 0)
@@ -33,7 +34,7 @@ python3 selfhost/stage1/self-compile.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX
   cmp atari/tests/tmp/selfcheck/OUT.XEX atari/tests/tmp/k0loader/K0M4_LOADER.XEX
 for t in selfhost/tests/run-*.py; do python3 "$t" || break; done                 # 55 probes
 ./selfhost/stage2/build-tetris.sh                                                # then check e7f0c933…
-./selfhost/stage2/run-dos25-tetris.sh                                            # needs local dos25.atr; POKEY 42
+./selfhost/stage2/run-dos25.sh                                            # needs local dos25.atr; POKEY 42
 ```
 
 The full probe list and what each group proves are in

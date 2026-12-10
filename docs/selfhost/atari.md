@@ -40,7 +40,7 @@ python3 selfhost/compile.py selfhost/examples/hello.s0
 Expected result:
 
 ```text
-hello.xex: 54 bytes
+hello.xex: 54 bytes ($2000-$2029)
 OK: compiled with K0 (success marker 42)
 ```
 
@@ -63,7 +63,7 @@ python3 selfhost/compile.py selfhost/examples/overlay.s0
 atari800 -xl -nobasic -run selfhost/examples/overlay.xex
 ```
 
-Expected result: `overlay.xex: 90 bytes`, then `HI` on screen. This example
+Expected result: `overlay.xex: 90 bytes ($2000-$204D)`, then `HI` on screen. This example
 uses `let` and `when`; the `$8000` overlay expands them before code
 generation.
 
@@ -73,6 +73,26 @@ You can run both steps at once with `--run`:
 python3 selfhost/compile.py selfhost/examples/hello.s0 --run
 ```
 
+### 4. Build Tetris with the same compiler
+
+Tetris is larger than a one-file S0 program: its checked-in source is in the
+host-expanded "native" shape, so it gets one mechanical lowering pass before
+K0 sees it. The script does both steps:
+
+```sh
+./selfhost/stage2/build-tetris.sh
+# TETRIS.XEX 23993 bytes, segment $2000-$7DAC
+# PASS: code fits below $8000
+```
+
+The output is `atari/tests/tmp/tetris/TETRIS.XEX`; its SHA-256 must be
+`e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2`.
+That is the same compiler you used for `hello.s0`; the only extra step is
+`lowerers/lower-to-s0.py`. The lowered source is left at
+`atari/tests/tmp/tetris/build/tetris.s0`; that is the file to put on a DOS
+disk as `IN.S0` if you want to compile Tetris on the Atari itself. The full
+stage-by-stage build is in [Build K0](build.md).
+
 ### What `compile.py` does
 
 1. Finds the loader compiler
@@ -81,7 +101,8 @@ python3 selfhost/compile.py selfhost/examples/hello.s0 --run
 2. Converts your source to `D1:IN.S0` with Atari `$9B` line endings.
 3. Runs K0 with `D1:LAYER1.BIN` set to
    `selfhost/stage2/expander.bin`.
-4. Copies the compiler's `OUT.XEX` to `SOURCE.xex` next to your source.
+4. Checks that the code ends below `$8000`, then copies the compiler's
+   `OUT.XEX` to `SOURCE.xex` next to your source.
 
 The compiler really is K0 — the same 18,640-byte image that runs on the
 Atari. The Python harness only supplies the CPU and the DOS file calls.
@@ -148,7 +169,7 @@ addition.
 
 ```sh
 python3 selfhost/compile.py selfhost/examples/count.s0
-# count.xex: 115 bytes
+# count.xex: 115 bytes ($2000-$2066)
 ```
 
 Expected result: `0123` at the top-left. Digit glyphs are screen codes
@@ -164,18 +185,46 @@ work.
 
 ### The disk
 
-Put three files on a DOS 2.5 disk in drive `D1:`:
+First build the loader if it is not there yet:
+
+```sh
+make k0
+# or: python3 selfhost/stage1/build-k0-loader.py
+# -> atari/tests/tmp/k0loader/K0M4_LOADER.XEX (18,640 bytes)
+```
+
+Then put three files on a DOS 2.5 disk in drive `D1:`:
 
 | File on disk | Copy from | What it is |
 | --- | --- | --- |
-| `AUTORUN.SYS` | `atari/tests/tmp/k0loader/K0M4_LOADER.XEX` | The loader compiler |
+| `K0.XEX` | `atari/tests/tmp/k0loader/K0M4_LOADER.XEX` | The loader compiler |
 | `LAYER1.BIN` | `selfhost/stage2/expander.bin` | The `$8000` expander |
 | `IN.S0` | your source | The program to compile, with Atari `$9B` line endings |
 
-`AUTORUN.SYS` is the name DOS runs automatically at boot. The loader reads
-`IN.S0`, writes `TMP.S0` (the raw code) and then `OUT.XEX` (the executable)
-on the same disk. The disk must have room for all three; the Tetris build
-removes unused DOS utilities to make room.
+**Do not name the compiler `AUTORUN.SYS` for interactive use.** DOS runs
+`AUTORUN.SYS` automatically on every boot from that disk, so after compiling,
+pressing Reset would start the compiler again instead of returning to DOS.
+Name it `K0.XEX` and load it from the DOS menu.
+
+The loader reads `IN.S0`, writes `TMP.S0` (the raw code) and then `OUT.XEX`
+(the executable) on the same disk. The disk must have room for the source,
+`TMP.S0`, `OUT.XEX`, and the two compiler files; the Tetris run removes
+unused DOS utilities to make room.
+
+If you use the `atr` command-line tool, start from a copy of a DOS 2.5 disk
+image and run:
+
+```sh
+cp selfhost/dos25.atr mydisk.atr
+atr mydisk.atr put atari/tests/tmp/k0loader/K0M4_LOADER.XEX K0.XEX
+atr mydisk.atr put selfhost/stage2/expander.bin LAYER1.BIN
+atr mydisk.atr put -l myprog.s0 IN.S0
+```
+
+`mydisk.atr` must have enough free space. The `-l` option converts PC line
+endings to Atari `$9B`. On a real Atari, use your usual PC-to-Atari disk tool
+(SIO2PC, SIO2SD, FujiNet, or similar) to put the same three files on the
+disk.
 
 **Line endings:** `IN.S0` must use byte `$9B` at the end of every line. The
 Atari RETURN key produces that byte. PC text files use `$0A`; convert them
@@ -184,27 +233,37 @@ before copying. The PC-side `compile.py` converts automatically.
 ### The run
 
 1. Boot DOS 2.5 with BASIC disabled (the compiler does not need BASIC).
-2. DOS runs `AUTORUN.SYS`. K0 loads `LAYER1.BIN` and starts compiling.
+2. In the DOS menu choose **L (Binary Load)** and enter `D1:K0.XEX`. K0
+   loads `LAYER1.BIN` and starts compiling.
 3. Wait until the disk stops. K0 does not print anything to the screen. When
-   it finishes it writes `OUT.XEX` and stops in a loop; press **Reset** to
-   return to DOS.
-4. Run the result: in DOS 2.5 choose **L (Binary Load)** and enter
-   `D1:OUT.XEX`. Or copy `OUT.XEX` to your PC and run it with
-   `atari800 -xl -nobasic -run OUT.XEX`.
+   it finishes it writes `OUT.XEX` and stops in a loop; press **Reset**. DOS
+   boots to its menu; nothing starts automatically because the disk has no
+   `AUTORUN.SYS`.
+4. Choose **L (Binary Load)** again and enter `D1:OUT.XEX` to run your
+   program. If the program returns, you are back at the DOS menu; if it
+   loops, press Reset.
+
+You can also copy `OUT.XEX` to your PC and run it with
+`atari800 -xl -nobasic -run OUT.XEX`.
 
 If `OUT.XEX` does not appear, the compiler hit an error. The error code is
 in memory at `$D201` (53761); the code table is in the
 [K0 Reference](../reference/k0.md#errors-and-diagnostics). There is no
 on-screen error message.
 
+The automated test scripts use the name `AUTORUN.SYS` so the emulator
+compiles without keyboard input. That is convenient for testing, but it is
+not the interactive flow above: an `AUTORUN.SYS` reruns on every reset.
+
 ### Automating the DOS disk on a PC
 
-`selfhost/stage2/run-dos25-tetris.sh` builds this disk layout in an ATR,
+`selfhost/stage2/run-dos25.sh` builds this disk layout in an ATR,
 boots atari800, and reads `OUT.XEX` back. It defaults to the Tetris source
-and the loader compiler. Its arguments are:
+and the loader compiler; build Tetris first if you use the defaults. Its
+arguments are:
 
 ```sh
-./selfhost/stage2/run-dos25-tetris.sh [compiler.xex] [source.s0] [overlay.bin]
+./selfhost/stage2/run-dos25.sh [compiler.xex] [source.s0] [overlay.bin]
 ```
 
 The script needs:
@@ -233,9 +292,13 @@ K0 accepts the S0 core plus the forms the `$8000` overlay expands:
   `let`, internal `define`, `funcall`.
 
 It does **not** accept `peek`, `screen!`, `band`, `bor`, `bxor`, `shl`, `shr`,
-strings, vectors, characters, floats, or closures in the resident compiler.
-Those names are treated as procedure calls, so a typo can compile and then
-fail at run time. The reference lists the replacements.
+strings, vectors, characters, or floats. Those names are treated as procedure
+calls, so a typo can compile and then fail at run time. Strings, vectors,
+characters, floats, quasiquote, `map`, words, and `case-lambda` are
+host-lowered forms: they can be prepared on the PC, but they are not part of
+a program compiled directly on the Atari. Closures and self-hosted macros
+need the optional bank-2 lifter, not the standard DOS compiler disk. The
+reference lists the exact forms and replacements.
 
 The most common limits:
 

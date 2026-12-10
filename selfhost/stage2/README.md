@@ -12,7 +12,7 @@ higher-level sources for K0.
 | `bank-queue.{s,bin}`, `bank-lift-prep/finish.{s,bin}` | Pending-form queue and prep/finish services used by the lifter |
 | `build-expander.py`, `build-bank-lifter.py` | Build the overlays with the host compiler |
 | `build-tetris.sh` | Lower `../tetris-native.scm` and compile it with the loader K0 |
-| `run-dos25-tetris.sh` | The Tetris build end to end under emulated DOS 2.5 |
+| `run-dos25.sh` | Compile an S0 source under emulated DOS 2.5 (Tetris by default) |
 | `lowerers/` | Host passes: `lower-to-s0.py` (Tetris) plus data, quasiquote, map, words, floats |
 
 ## Build the overlays (optional, needs CHICKEN)
@@ -51,7 +51,7 @@ as `LAYER1.BIN`), and checks that the code ends below `$8000`.
 Prerequisites: `selfhost/dos25.atr` and the `atr` tool.
 
 ```sh
-ATR=/path/to/atr ./selfhost/stage2/run-dos25-tetris.sh
+ATR=/path/to/atr ./selfhost/stage2/run-dos25.sh
 ```
 
 It writes the loader as `AUTORUN.SYS`, the expander as `LAYER1.BIN`, and the
@@ -59,7 +59,10 @@ lowered source as `IN.S0`; boots atari800; reads `OUT.XEX` back; and checks
 the POKEY success marker. The final `cmp` must be silent.
 
 The script takes `[compiler.xex] [source.s0] [overlay.bin]`, so it also
-compiles a custom program. The default source is the lowered Tetris.
+compiles a custom program. The default source is the lowered Tetris. It uses
+`AUTORUN.SYS` so the emulator compiles without keystrokes; the interactive
+disk layout uses `K0.XEX` instead (see
+[Using K0 on an Atari](../../docs/selfhost/atari.md#the-disk)).
 
 Next: [Using K0 on an Atari](../../docs/selfhost/atari.md). The full build
 guide is [Build K0](../../docs/selfhost/build.md); the language is the

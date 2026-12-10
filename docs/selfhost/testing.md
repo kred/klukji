@@ -22,7 +22,23 @@ python3 selfhost/stage1/build-k0-loader.py
 | `python3 selfhost/tests/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX` | `m4-tests: 34/34 passed` |
 | self-compile + `cmp` (below) | `OK: ... 18640 bytes`, `cmp` silent |
 | `./selfhost/stage2/build-tetris.sh` | `TETRIS.XEX 23993 bytes`, hash `e7f0c933…` |
-| `./selfhost/stage2/run-dos25-tetris.sh` | POKEY frame starts with `42`, `cmp` identical |
+| `./selfhost/stage2/run-dos25.sh` | POKEY frame starts with `42`, `cmp` identical |
+
+## Current results (2026-12-10)
+
+These are the results from a clean checkout on the emulator:
+
+```text
+Stage-0 build:            K0BASIC.XEX 2,376 bytes; hello probe $0600 = 7
+Stage-0 S0 probes:        8/8
+Loader probes:            34/34
+Self-compile fixpoint:    18,640 bytes; cmp identical
+Tetris through K0:        23,993 bytes; sha256 e7f0c933…
+DOS 2.5 Tetris:           POKEY frame 42; cmp identical to the host build
+Examples:                 hello 54 B, overlay 90 B, count 115 B
+```
+
+The full 55-script matrix and its groups are below.
 
 ## Stage 0: the BASIC bootstrap
 
@@ -229,7 +245,7 @@ the stage-2 acceptance check.
 Prerequisites: `selfhost/dos25.atr` and the `atr` tool.
 
 ```sh
-ATR=/path/to/atr ./selfhost/stage2/run-dos25-tetris.sh
+ATR=/path/to/atr ./selfhost/stage2/run-dos25.sh
 ```
 
 Expected:
@@ -241,7 +257,9 @@ PASS: DOS-built TETRIS.XEX is byte-identical to the host build
 
 The script writes the disk with the loader as `AUTORUN.SYS`, the expander as
 `LAYER1.BIN`, and the lowered Tetris as `IN.S0`, boots atari800, and reads
-`OUT.XEX` back.
+`OUT.XEX` back. `AUTORUN.SYS` is for hands-free emulator testing; the
+interactive disk layout uses `K0.XEX` (see
+[Using K0 on an Atari](atari.md#the-disk)).
 
 ## Examples
 
@@ -255,9 +273,9 @@ python3 selfhost/compile.py selfhost/examples/count.s0
 
 | Source | Output | Screen |
 | --- | --- | --- |
-| `hello.s0` | 54 bytes | `HELLO` |
-| `overlay.s0` | 90 bytes | `HI` |
-| `count.s0` | 115 bytes | `0123` |
+| `hello.s0` | 54 bytes ($2000-$2029) | `HELLO` |
+| `overlay.s0` | 90 bytes ($2000-$204D) | `HI` |
+| `count.s0` | 115 bytes ($2000-$2066) | `0123` |
 
 The sizes are what the current loader produces. If they change, update the
 example table in [Using K0 on an Atari](atari.md) and this page.

@@ -1,8 +1,9 @@
 #!/bin/sh
 # Compile the full lowered TETRIS source under DOS 2.5 on an ATR.
 #
-# Usage: run-dos25-tetris.sh [K0SELF.xex] [IN.S0]
-# Defaults: the verified loader K0 and atari/tests/tmp/tetris/build/tetris.s0.
+# Usage: run-dos25.sh [compiler.xex] [source.s0] [overlay.bin]
+# Compile an S0 source under DOS 2.5 and read OUT.XEX back.
+# Defaults: the verified loader K0, the lowered Tetris, and expander.bin.
 # Requires the DOS-disk tool 'atr' (ATR=... to override).
 set -eu
 
@@ -27,6 +28,10 @@ if [ ! -x "$ATR" ]; then
 fi
 if [ ! -f "$K0SELF" ] || [ ! -f "$SRC" ]; then
     echo "missing compiler or source: $K0SELF / $SRC" >&2
+    exit 1
+fi
+if [ ! -f "$DOS" ]; then
+    echo "missing DOS 2.5 image: $DOS" >&2
     exit 1
 fi
 mkdir -p "$WORK"

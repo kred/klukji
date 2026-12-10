@@ -40,6 +40,17 @@ make test-emulator
 
 If you change the compiler, also run `make test-mutation`.
 
+If you change `selfhost/`, also run the K0 gates:
+
+```sh
+make k0
+python3 selfhost/tests/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX
+./selfhost/stage2/build-tetris.sh
+```
+
+The self-compile fixpoint and the full probe matrix are in
+[docs/selfhost/testing.md](docs/selfhost/testing.md).
+
 ## What to change
 
 ### Compiler (`atari/compiler.scm`)
@@ -69,6 +80,19 @@ If you change the compiler, also run `make test-mutation`.
 - Update the [Tetris Guide](docs/tetris.md) and controls in the README when
   behavior changes.
 - Respect the zero-page, `$8000` code, and `$7000` heap budgets.
+
+### Self-hosting (`selfhost/`)
+
+- K0 is byte-oriented and space-constrained; keep the resident compiler and
+  each overlay within its budget.
+- Never hand-edit the game source to make K0 build it. Fix the lowering
+  pipeline.
+- After a K0 change, run the loader probes, the self-compile fixpoint, the
+  Tetris build, and the DOS run. Update
+  [docs/selfhost/build.md](docs/selfhost/build.md) and
+  [selfhost/STATUS.md](selfhost/STATUS.md) with any size or hash change.
+- `python3 selfhost/compile.py SOURCE.s0` is the quickest way to try a
+  language change on the on-target compiler.
 
 ### Documentation
 

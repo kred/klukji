@@ -13,6 +13,41 @@ itself:
 Stage 0 proves the bootstrap path. Stage 1 builds the final compiler. Stage 2
 adds the expander overlay and uses the final compiler to build Tetris.
 
+## The chain in one view
+
+```text
+Stage 0  S0BAS.LST + stage0.s0  -> K0BASIC.XEX        proves the BASIC path
+         Stage-0 lineage        -> K0SELF.XEX          checked-in seed
+Stage 1  K0SELF.XEX + compiler.s0 + LAYER1.BIN
+                                -> K0M4_LOADER.XEX    the final compiler
+         K0M4_LOADER.XEX + compiler.s0
+                                -> selfcheck/OUT.XEX   must equal the loader
+Stage 2  expander.scm           -> expander.bin        served as LAYER1.BIN
+         tetris-native.scm      -> tetris.s0           via lower-to-s0.py
+         tetris.s0 + loader     -> TETRIS.XEX          the game
+         TETRIS.XEX under DOS   -> OUT.XEX             must equal TETRIS.XEX
+```
+
+The loader is the hand-off point: Stage 1 produces it, and Stage 2 (and
+`selfhost/compile.py`) consume it. The expander is the other hand-off: it is
+built from a Stage 2 source but needed by the Stage 1 loader at startup,
+which is why it is checked in.
+
+### Build order when rebuilding everything
+
+The stage numbers are the compiler's bootstrapping order, not the order of
+commands. Use this order:
+
+1. **Stage 0** (optional): prove the BASIC path.
+2. **Expander** (Stage 2 source): needed by the loader at startup. Skip if
+   you use the checked-in `expander.bin`.
+3. **Loader and fixpoint** (Stage 1): build the final compiler and prove it
+   reproduces itself.
+4. **Tetris and DOS** (Stage 2): use the loader.
+
+If you are not changing `expander.scm`, steps 1 and 2 are already done by the
+checked-in files; `make k0` and `make k0-tetris` are enough.
+
 ## Prerequisites
 
 | Tool | Needed for |
@@ -66,8 +101,9 @@ k0: XEX sets $0600 = 7 (expect 7)
 The output is `atari/tests/tmp/k0/K0BASIC.XEX`. This proves that BASIC can
 read S0 source, compile it, and write a working XEX.
 
-The BASIC compiler is a bootstrap with tight per-statement limits. It built
-the early compiler generations, but it cannot compile today's larger
+The BASIC compiler is a bootstrap with tight limits: 224 symbols,
+200-character lines, and a 256-byte code buffer per statement. It built the
+early compiler generations, but it cannot compile today's larger
 `compiler.s0`; that is why the verified seed is checked in rather than
 rebuilt by Stage 0 on every run.
 
@@ -191,7 +227,10 @@ host Scheme front end in this pipeline.
 
 The Tetris build under DOS 2.5 is the end-to-end check: the loader,
 expander, and lowered source go onto a DOS disk, and the resulting
-`OUT.XEX` must be byte-identical to the host build.
+`OUT.XEX` must be byte-identical to the host build. The script names the
+loader `AUTORUN.SYS` so the emulator compiles without keyboard input; the
+interactive disk layout in [Using K0 on an Atari](atari.md#the-disk) uses
+`K0.XEX` instead.
 
 Prerequisites:
 
@@ -199,7 +238,7 @@ Prerequisites:
 - the `atr` command-line disk tool, set with `ATR=/path/to/atr`.
 
 ```sh
-ATR=/path/to/atr ./selfhost/stage2/run-dos25-tetris.sh
+ATR=/path/to/atr ./selfhost/stage2/run-dos25.sh
 ```
 
 Expected result: the final POKEY frame starts with `42`, and:
@@ -211,7 +250,7 @@ PASS: DOS-built TETRIS.XEX is byte-identical to the host build
 The same script accepts a custom source and compiler:
 
 ```sh
-ATR=/path/to/atr ./selfhost/stage2/run-dos25-tetris.sh \
+ATR=/path/to/atr ./selfhost/stage2/run-dos25.sh \
     atari/tests/tmp/k0loader/K0M4_LOADER.XEX \
     selfhost/examples/hello.s0 \
     selfhost/stage2/expander.bin

@@ -39,6 +39,8 @@ Useful companions:
 - [Library Reference](../reference/library.md) — every hardware procedure.
 - [Atari Reference](../reference/atari.md) — memory map, registers, colors.
 - [Compiler Internals](../compiler.md) — the full implementation.
+- [Self-Hosting (K0)](../selfhost/README.md) — the compiler that runs on the
+  Atari, with the end-user guide, language reference, and build steps.
 - [Tetris Guide](../tetris.md) — a detailed source tour.
 - [Testing](../testing.md) — how the project proves things work.
 

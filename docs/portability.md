@@ -48,9 +48,9 @@ overlays, and memory map.
 | Compiler size | Host binary | 18,640-byte loader image |
 | Self-hosting | — | Byte-identical fixpoint |
 
-The two compilers share the output format and the Tetris source, but not the
-implementation. Tetris built by K0 is byte-identical to Tetris built by the
-host compiler; that is the parity check between them.
+The two compilers share the output format and are checked against the same
+game, but not the implementation. Tetris built by K0 is byte-identical to
+Tetris built by the host compiler; that is the parity check between them.
 
 ## What remains host-only
 

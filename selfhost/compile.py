@@ -18,6 +18,9 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "atari", "tests"))
+from emu6502 import load_xex  # noqa: E402
+
 LOADER = os.path.join(ROOT, "atari", "tests", "tmp", "k0loader",
                       "K0M4_LOADER.XEX")
 BUILD = os.path.join(ROOT, "selfhost", "stage1", "build-k0-loader.py")
@@ -48,7 +51,9 @@ def compile_source(source, compiler):
         text=True, capture_output=True)
     if proc.returncode != 0 or not os.path.exists(out):
         tail = "\n".join((proc.stdout + proc.stderr).strip().splitlines()[-4:])
-        sys.exit("K0 did not produce OUT.XEX:\n" + tail)
+        sys.exit("K0 did not produce OUT.XEX:\n" + tail +
+                 "\nSee docs/reference/k0.md#errors-and-diagnostics "
+                 "for the error codes.")
     return out
 
 
@@ -74,9 +79,15 @@ def main():
     out = os.path.abspath(out)
 
     built = compile_source(source, compiler)
+    _, segments, _, _ = load_xex(built)
+    end = max(addr + len(data) for addr, _, data in segments)
+    if end > 0x8000:
+        sys.exit(f"compiled code reaches ${end - 1:04X}, which overlaps "
+                 "screen memory at $8000; split the program")
     shutil.copyfile(built, out)
     size = os.path.getsize(out)
-    print(f"{os.path.basename(out)}: {size} bytes")
+    print(f"{os.path.basename(out)}: {size} bytes "
+          f"($2000-${end - 1:04X})")
     print("OK: compiled with K0 (success marker 42)")
 
     if args.run:

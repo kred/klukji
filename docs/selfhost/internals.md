@@ -25,20 +25,17 @@ and compile itself.
 
 The loader compiler is 18,640 bytes and loads at `$2000`. At startup it
 reads `D1:LAYER1.BIN` into `$8000`, then compiles `D1:IN.S0` to
-`D1:OUT.XEX`. The seed is 18,044 bytes and has no loader startup; it is the
-starting tool, not the final DOS compiler.
+`D1:OUT.XEX`. The seed is 18,044 bytes; it is the starting tool that builds
+the loader, not the final DOS compiler.
 
 ## The pipeline
 
 ```text
 D1:IN.S0
-  -> read one line (up to 200 characters)
-  -> tokenize: numbers, symbols (8 characters), parentheses, keywords
-  -> if the line completes a top-level form:
-       call the $8000 expander with the token stream
-       compile the rewritten form
-  -> pass 1: record procedure addresses and form sizes
-  -> pass 2: emit code into D1:TMP.S0
+  -> read one line (up to 200 characters), tokenize it
+  -> when a top-level form is complete:
+       pass 1: call the $8000 expander, record sizes and addresses
+       pass 2: call the expander again, emit code to D1:TMP.S0
   -> wrap TMP.S0 into D1:OUT.XEX (header, data, run address, EOF)
 ```
 
@@ -47,7 +44,8 @@ K0 is a two-pass compiler. Pass 1 walks the source and records where each
 emits bytes. The second pass re-checks the addresses and lengths recorded in
 pass 1; a mismatch is an internal error (codes 3, 5, 10, 12, 13). This is how
 a compiler running in 64 KB can support forward calls without keeping the
-whole program in memory: it reads the source twice and writes the code twice.
+whole program in memory: it reads the source twice, once to lay it out and
+once to emit it.
 
 The generated code is accumulated in `D1:TMP.S0`; only the current form is
 buffered in the 1 KB code buffer in RAM. After pass 2, the XEX writer copies
@@ -81,20 +79,21 @@ The compiler's other tables sit above the symbol table:
 | `$B200` | XEX copy buffer |
 | `$B300` | Parameter slots for the compiler's own procedures |
 
-The compiler's code occupies `$2000-$68C3` in the loader image. The token
-pages, tables, and buffers sit above it; the `$8000` overlay is above those.
+The compiler's code occupies `$2000-$68C3` in the loader image. Above it are
+the token pages at `$7000-$75FF` and the 1 KB code buffer at `$7600-$79FF`,
+then the `$8000` overlay, then the compiler tables at `$A000-$B3FF`.
 
 ## The expander interface
 
-The loader calls the `$8000` overlay before generating code for each top-level
-form. The interface is four bytes:
+The loader calls the `$8000` overlay before compiling each top-level form.
+The interface uses these addresses:
 
 | Address | Meaning |
 | --- | --- |
 | `$B401` | Number of tokens in the form (in/out) |
 | `$B402` | Token pointer (out) |
 | `$B403` | Symbol count (out) |
-| `$B500` | Trampoline: `JSR $8000`, patched by the loader |
+| `$B500` | Trampoline: `JSR $8000`, patched at startup |
 
 The overlay reads the token stream, rewrites derived forms into core forms,
 and writes the new stream back into the same token arrays. Its scratch area
@@ -135,14 +134,17 @@ runs the program's executable forms in order, then returns.
 
 | Address | Use |
 | --- | --- |
+| `$0100-$01FF` | 6502 hardware stack; call arguments are staged here |
 | `$0400-$05FF` | Globals, in definition order |
 | `$0600-$0601` | Expression temporaries |
+| `$F0-$F1` | `mw` page/offset pointer |
 | `$2000` | Entry and generated code |
 | `$B300` | Parameter slots |
 | `$8000` | Screen memory |
 
-Generated code must end below `$8000`; the Tetris build checks this. There is
-no heap in the resident subset, so there is nothing to place above the code.
+Generated code must end below `$8000`; the Tetris build and
+`selfhost/compile.py` check this. There is no heap in the resident subset, so
+there is nothing to place above the code.
 
 ## Why byte-only
 
@@ -150,8 +152,7 @@ The host compiler is a full teaching language with words, lists, strings,
 vectors, floats, closures, and a heap. K0's resident core has none of those.
 That is not an accident: every feature costs tables, code, and a runtime that
 must itself fit in the 64 KB machine. The resident compiler is 18,640 bytes;
-the remaining space is used by source, token tables, and the generated
-program.
+the rest of the address space holds its token pages, tables, and overlays.
 
 Features return as overlays or host passes:
 

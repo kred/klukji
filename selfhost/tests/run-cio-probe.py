@@ -83,6 +83,7 @@ def atari_eol(path, text):
 
 def compile_probe(listing):
     os.makedirs(WORK, exist_ok=True)
+    atari_eol(os.path.join(WORK, "STAGE0.S0"), open(PROBE).read())
     atari_eol(os.path.join(WORK, "IN.S0"), open(PROBE).read())
     for f in ("TMP.S0", "OUT.XEX", "pokey.dat"):
         try:
