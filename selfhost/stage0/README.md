@@ -10,11 +10,17 @@ memory address `53760` ($D200) so other programs can tell it finished.
 You need a DOS disk in drive `D1:` containing two files:
 
 - `S0BAS.LST` — this BASIC program (copy it from the repo onto the disk)
-- `IN.S0` — the S0 source you want compiled, as plain text, one
-  statement per line (for example `stage0.s0` from this directory)
+- `IN.S0` — the source to compile. There is no file called `IN.S0`
+  in the repo: at build time you copy the `.s0` file you want compiled
+  onto the disk under this name. To build the compiler itself, that
+  file is `stage0.s0` from this directory (copied as `IN.S0`, plain
+  text, one statement per line)
 
 `IN.S0` is a file on the disk — you do not type its name anywhere.
-The compiler opens it by itself when it runs.
+The compiler opens it by itself when it runs. (The emulator build
+below creates it for you from `stage0.s0`; on a real machine you put
+the file there yourself, e.g. by copying `stage0.s0` to the disk as
+`IN.S0` with your DOS tools.)
 
 1. Boot the machine with the BASIC cartridge enabled.
 2. Type `ENTER "D1:S0BAS.LST"` and press RETURN. This loads the
