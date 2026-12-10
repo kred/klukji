@@ -66,4 +66,5 @@ disk layout uses `K0.XEX` instead (see
 
 Next: [Using K0 on an Atari](../../docs/selfhost/atari.md). The full build
 guide is [Build K0](../../docs/selfhost/build.md); the language is the
-[K0 Reference](../../docs/reference/k0.md).
+[K0 Reference](../../docs/reference/k0.md); the implementation tour is
+[Stage 2 internals](../../docs/selfhost/internals/stage2.md).

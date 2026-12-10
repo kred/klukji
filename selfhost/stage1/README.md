@@ -47,4 +47,5 @@ python3 selfhost/tests/run-s0-tests.py         # 8/8 (stage 0)
 
 Next: [`../stage2/README.md`](../stage2/README.md). The full build and
 troubleshooting guide is [Build K0](../../docs/selfhost/build.md); the
-language is the [K0 Reference](../../docs/reference/k0.md).
+language is the [K0 Reference](../../docs/reference/k0.md); the implementation
+tour is [Stage 1 internals](../../docs/selfhost/internals/stage1.md).

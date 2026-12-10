@@ -92,6 +92,8 @@ runs it on atari800 and compiles the small `stage0.s0` program.
 python3 selfhost/stage0/build-stage0.py
 ```
 
+How the BASIC compiler is put together: [Stage 0 internals](internals/stage0.md).
+
 Expected result:
 
 ```text
@@ -156,6 +158,8 @@ cmp atari/tests/tmp/selfcheck/OUT.XEX atari/tests/tmp/k0loader/K0M4_LOADER.XEX
 Expected result: the self-compile ends with
 `OK: .../OUT.XEX 18640 bytes`, and `cmp` prints nothing. Identical output is
 the self-hosting proof: the source and the compiler in hand agree.
+
+How the resident compiler is put together: [Stage 1 internals](internals/stage1.md).
 
 ### 3. Run the loader probes
 
@@ -228,6 +232,10 @@ shasum -a 256 atari/tests/tmp/tetris/TETRIS.XEX
 `lower-to-s0.py` performs the final mechanical rewrite; there is no general
 host Scheme front end in this pipeline.
 
+How the expander, lifter, and lowerers work:
+[Stage 2 internals](internals/stage2.md) and
+[host lowerers](internals/lowerers.md).
+
 ## DOS 2.5 run
 
 The Tetris build under DOS 2.5 is the end-to-end check: the loader,
@@ -293,5 +301,5 @@ directory is safe; the next build recreates what it needs.
 
 - Use the compiler and write programs: [Using K0 on an Atari](atari.md).
 - Language and limits: [K0 Reference](../reference/k0.md).
-- Internals: [How K0 works](internals.md).
+- Internals overview: [Inside K0](internals.md), then the stage deep dives.
 - Verification matrix: [Testing K0](testing.md).

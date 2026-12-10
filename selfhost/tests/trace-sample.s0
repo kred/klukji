@@ -1,0 +1,5 @@
+; trace-sample.s0 -- a tiny program for selfhost/tests/trace-k0.py.
+; It has a global, a procedure, and a call, so the trace shows all three.
+(define score 0)
+(defun bump (n) (+ n 1))
+(poke 1536 (bump 7))

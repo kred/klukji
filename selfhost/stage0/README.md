@@ -16,6 +16,7 @@ there.
 | `stage0.s0` | A small S0 program used as the build smoke test |
 | `hello.s0` | The smallest S0 program: `(poke 1536 7)` |
 | `build-stage0.py` | Emulator build: BASIC compiles `stage0.s0` |
+| `trace-s0.py` | Compile one source and print the generated XEX bytes |
 
 ## Build it
 
@@ -57,4 +58,5 @@ bytes in the Python 6502 emulator.
 
 Next: [`../stage1/README.md`](../stage1/README.md). The full build story is
 in [Build K0](../../docs/selfhost/build.md); the language is in the
-[K0 Reference](../../docs/reference/k0.md).
+[K0 Reference](../../docs/reference/k0.md); the implementation tour is in
+[Stage 0 internals](../../docs/selfhost/internals/stage0.md).

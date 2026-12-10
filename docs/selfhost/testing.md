@@ -282,6 +282,20 @@ python3 selfhost/compile.py selfhost/examples/count.s0
 The sizes are what the current loader produces. If they change, update the
 example table in [Using K0 on an Atari](atari.md) and this page.
 
+## Teaching traces
+
+Two small tools print what the compilers actually produced. They are not
+pass/fail tests; they are for reading the internals:
+
+```sh
+python3 selfhost/stage0/trace-s0.py   # BASIC -> source -> 34-byte hello XEX
+python3 selfhost/tests/trace-k0.py    # K0 -> tokens, symbols, code bytes
+```
+
+The first needs atari800; the second needs the loader image. Use
+[Stage 0 internals](internals/stage0.md) and
+[Stage 1 internals](internals/stage1.md) as the commentary.
+
 ## The full matrix
 
 The `run-*.py` files are 55 probes and drivers. A full run needs the loader,

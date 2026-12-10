@@ -27,6 +27,18 @@ from a Stage 2 source — and that pair compiles programs. Stage 2 also builds
 Tetris. `selfhost/compile.py` drives the loader and expander for you; the
 full sequence is in [Build K0](build.md#the-chain-in-one-view).
 
+## Read the internals
+
+The overview is [Inside K0](internals.md). Each stage has a deep dive with
+source maps, data structures, worked traces, and the design lessons:
+
+| Stage | Page | What you will see |
+| --- | --- | --- |
+| 0 | [A compiler in Atari BASIC](internals/stage0.md) | tokenizer, hash symbols, two passes, fixups, hello XEX |
+| 1 | [K0 in S0](internals/stage1.md) | token tables, symbol table, staged calls, entry layout, fixpoint |
+| 2 | [Expander and lifter](internals/stage2.md) | token rewriting, bank switching, closure lifting, macros |
+| host | [Host lowerers](internals/lowerers.md) | data, quasiquote, map, words, floats |
+
 ## Five-minute try
 
 From the repository root:
