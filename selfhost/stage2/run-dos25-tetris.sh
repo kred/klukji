@@ -2,7 +2,7 @@
 # Compile the full lowered TETRIS source under DOS 2.5 on an ATR.
 #
 # Usage: run-dos25-tetris.sh [K0SELF.xex] [IN.S0]
-# Defaults: the verified loader K0 and atari/tests/tmp/tetris/tetris.s0.
+# Defaults: the verified loader K0 and atari/tests/tmp/tetris/build/tetris.s0.
 # Requires the DOS-disk tool 'atr' (ATR=... to override).
 set -eu
 
@@ -15,7 +15,7 @@ elif [ -f "$ROOT/atari/tests/tmp/k0loader/K0M4_LOADER.XEX" ]; then
 else
     K0SELF="$ROOT/selfhost/stage1/K0SELF.XEX"
 fi
-SRC=${2:-"$ROOT/atari/tests/tmp/tetris/tetris.s0"}
+SRC=${2:-"$ROOT/atari/tests/tmp/tetris/build/tetris.s0"}
 OVERLAY=${3:-"$ROOT/selfhost/stage2/expander.bin"}
 WORK="$ROOT/atari/tests/tmp/dos25tetris"
 DOS="$ROOT/selfhost/dos25.atr"
