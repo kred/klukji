@@ -48,7 +48,7 @@ def run_case(name, listing):
         return f"missing {src}"
     if not os.path.exists(exp):
         return f"missing {exp}"
-    atari_eol(os.path.join(WORK, "IN.S0"), open(src).read())
+    atari_eol(os.path.join(WORK, "STAGE0.S0"), open(src).read())
     for f in ("TMP.S0", "OUT.XEX", "pokey.dat"):
         try:
             os.remove(os.path.join(WORK, f))

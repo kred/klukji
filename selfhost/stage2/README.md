@@ -54,9 +54,8 @@ code fits below `$8000` (screen memory).
 
 This copies a DOS 2.5 disk image and writes onto it: the loader as
 `AUTORUN.SYS`, `expander.bin` as `LAYER1.BIN`, and the lowered Tetris
-source as `IN.S0` (Atari `$9B` line endings — see
-[`../stage0/README.md`](../stage0/README.md); the script generates it
-from the lowered Tetris source, there is no `IN.S0` in the repo). It boots atari800 on
+the lowered Tetris source (the script generates it with Atari `$9B`
+line endings — see [`../stage0/README.md`](../stage0/README.md)). It boots atari800 on
 that disk, then reads `OUT.XEX` back and compares it byte-for-byte
 with the host build; the final POKEY frame must start with `42`
 (K0's success marker).

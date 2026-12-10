@@ -17,7 +17,7 @@ def main():
     os.makedirs(WORK, exist_ok=True)
     listing = os.path.join(WORK, "S0BAS.LST")
     open(listing, "w").write(open(LISTING).read().replace("D1:", "H1:"))
-    with open(os.path.join(WORK, "IN.S0"), "wb") as f:
+    with open(os.path.join(WORK, "STAGE0.S0"), "wb") as f:
         for line in open(K0SRC).read().splitlines():
             f.write(line.encode("latin-1") + b"\x9b")
     for f in ("TMP.S0", "OUT.XEX", "pokey.dat"):
