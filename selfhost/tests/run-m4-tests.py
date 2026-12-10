@@ -4,8 +4,8 @@
 Usage: run-m4-tests.py [K0.xex]
 
 Each fixture compiles a small source and checks a byte in the generated XEX
-when it runs.  The compiler image is expected to have been built by Stage 0
-from selfhost/stage1/compiler.s0 (see build-stage0.py for the older M2 flow).
+when it runs.  The default compiler image is the loader built by
+selfhost/stage1/build-k0-loader.py; pass a different image as argv[1].
 """
 import os
 import sys
@@ -89,9 +89,9 @@ def run_one(k0, src, work, addr, want):
 
 def main():
     k0 = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-        ATARI, "tests", "tmp", "k4", "K0M4.XEX")
+        ATARI, "tests", "tmp", "k0loader", "K0M4_LOADER.XEX")
     if not os.path.exists(k0):
-        print(f"missing K0 image {k0}")
+        print(f"missing K0 image {k0}; run build-k0-loader.py")
         return 1
     passed = 0
     for src, addr, want in TESTS:

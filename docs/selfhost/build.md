@@ -79,8 +79,9 @@ K0M4_LOADER.XEX   beb735ad7d75f6ffa0e055712a4fb3c526328c3180d2b3984e820e160ffc7e
 TETRIS.XEX        e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
 ```
 
-The Tetris hash must match the host compiler's Tetris build; that byte
-identity is the stage-2 acceptance check.
+The DOS run below must reproduce this hash; that byte identity is the
+stage-2 acceptance check. The CHICKEN host compiler's Tetris is a different
+binary, so its hash is not the comparison here.
 
 ## Stage 0: the BASIC bootstrap
 
@@ -196,6 +197,10 @@ probes, not by the Tetris build.
 # -> atari/tests/tmp/tetris/TETRIS.XEX (23,993 bytes, $2000-$7DAC)
 ```
 
+Build the loader first. If it is missing, the script falls back to the
+smaller seed compiler and the resulting size and hash are different; the
+expected result above is the loader build.
+
 The script:
 
 1. lowers `selfhost/tetris-native.scm` to S0 with
@@ -227,7 +232,7 @@ host Scheme front end in this pipeline.
 
 The Tetris build under DOS 2.5 is the end-to-end check: the loader,
 expander, and lowered source go onto a DOS disk, and the resulting
-`OUT.XEX` must be byte-identical to the host build. The script names the
+`OUT.XEX` must be byte-identical to the PC-side K0 build. The script names the
 loader `AUTORUN.SYS` so the emulator compiles without keyboard input; the
 interactive disk layout in [Using K0 on an Atari](atari.md#the-disk) uses
 `K0.XEX` instead.
@@ -244,7 +249,7 @@ ATR=/path/to/atr ./selfhost/stage2/run-dos25.sh
 Expected result: the final POKEY frame starts with `42`, and:
 
 ```text
-PASS: DOS-built TETRIS.XEX is byte-identical to the host build
+PASS: DOS-built TETRIS.XEX is byte-identical to the PC-side K0 build
 ```
 
 The same script accepts a custom source and compiler:

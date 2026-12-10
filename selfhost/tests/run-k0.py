@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run the Stage-0-built K0 compiler and check its output XEX.
 
-K0BASIC.XEX is expected at atari/tests/tmp/k0/OUT.XEX (or K0_XEX passed as
-argv[1]). The harness implements real Atari IOCB semantics and maps
+K0BASIC.XEX is expected at atari/tests/tmp/k0/K0BASIC.XEX (or a K0 image
+passed as argv[1]). The harness implements real Atari IOCB semantics and maps
 D1:IN.S0, D1:TMP.S0, D1:OUT.XEX to the work directory.
 """
 import io
@@ -94,7 +94,8 @@ def atari_eol(path, text):
 
 
 def main():
-    k0 = sys.argv[1] if len(sys.argv) > 1 else os.path.join(WORK, "OUT.XEX")
+    k0 = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+        WORK, "K0BASIC.XEX")
     if not os.path.exists(k0):
         print(f"missing K0 image {k0}")
         return 1

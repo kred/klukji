@@ -1,8 +1,9 @@
 # K0 current state
 
 K0 is the Scheme-subset compiler that runs on the Atari 130XE under DOS 2.5.
-It compiles itself byte-identically and builds the full Tetris game
-byte-identically to the host compiler. This page is the short current-state
+It compiles itself byte-identically and builds the full Tetris game; the
+Atari, PC-side K0, and DOS builds are the same 23,993-byte XEX. This page is
+the short current-state
 summary; start with [the K0 documentation](../docs/selfhost/README.md) if you
 want to use or build it. The language is in the
 [K0 Reference](../docs/reference/k0.md); the layer-by-layer record is in
@@ -16,7 +17,7 @@ want to use or build it. The language is in the
 | Resident compiler | `stage1/compiler.s0` | loader `K0M4_LOADER.XEX` 18,640 B (`beb735ad…`) | Built by the seed; self-compile is a fixpoint |
 | `$8000` expander | `stage2/expander.scm` | `expander.bin` 7,798 B (`b62ab75e…`, 394 free) | `when`/`unless`/`cond`/`case`, `let*`/`letrec`, named `let`, internal `define` |
 | Bank-2 lifter | `stage2/lifter.scm` | `bank-lifter.bin` 8,155-B program in a 16,337-B image (37 free) | Lambda lifting with captures, closure runtime, self-hosted `define-macro` |
-| Tetris built by K0 | `tetris-native.scm` via `stage2/build-tetris.sh` | 23,993 B (`e7f0c933…`), `$2000-$7DAC` | Byte-identical to host and DOS builds |
+| Tetris built by K0 | `tetris-native.scm` via `stage2/build-tetris.sh` | 23,993 B (`e7f0c933…`), `$2000-$7DAC` | Byte-identical to the PC-side K0 and DOS builds |
 
 Budgets: resident ≤ 32 KB + 8 KB tables; ≤ 8 KB per overlay layer.
 

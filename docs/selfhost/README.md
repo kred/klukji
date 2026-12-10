@@ -1,10 +1,12 @@
 # K0: the compiler that runs on the Atari
 
 K0 is a small Scheme-subset compiler that runs on an Atari 130XE under
-DOS 2.5. It compiles itself byte-identically and builds the full Tetris game
-byte-identically to the host compiler. The seed compiler, the overlay, and
-the build scripts are checked in, so you can compile a program without
-building CHICKEN Scheme or the host compiler.
+DOS 2.5. It compiles itself byte-identically and builds the full Tetris game;
+the Atari, PC-side K0, and DOS builds are the same 23,993-byte XEX. The
+CHICKEN host compiler has its own 20,141-byte Tetris: same game, different
+binary. The seed compiler, the overlay, and the build scripts are checked in,
+so you can compile a program without building CHICKEN Scheme or the host
+compiler.
 
 ## Two ways to use K0
 
@@ -70,7 +72,7 @@ All of these run in this repository; exact commands and outputs are in
 
 ```text
 K0 loader compiler        18,640 bytes  sha256 beb735ad…  self-compiles byte-identically
-Tetris through K0         23,993 bytes  sha256 e7f0c933…  same hash as the host and DOS builds
+Tetris through K0         23,993 bytes  sha256 e7f0c933…  same as K0's PC-side and DOS builds
 Loader probes             34/34
 Stage-0 S0 probes         8/8
 Seed compiler             18,044 bytes  sha256 d89720a5…  checked in

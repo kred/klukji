@@ -49,8 +49,10 @@ overlays, and memory map.
 | Self-hosting | — | Byte-identical fixpoint |
 
 The two compilers share the output format and are checked against the same
-game, but not the implementation. Tetris built by K0 is byte-identical to
-Tetris built by the host compiler; that is the parity check between them.
+game, but not the implementation. K0's PC-side, Atari, and DOS Tetris builds
+are byte-identical. The CHICKEN host compiler produces its own 20,141-byte
+Tetris: the same game, a different binary, because the code generators
+differ.
 
 ## What remains host-only
 

@@ -34,7 +34,7 @@ Stage-0 S0 probes:        8/8
 Loader probes:            34/34
 Self-compile fixpoint:    18,640 bytes; cmp identical
 Tetris through K0:        23,993 bytes; sha256 e7f0c933…
-DOS 2.5 Tetris:           POKEY frame 42; cmp identical to the host build
+DOS 2.5 Tetris:           POKEY frame 42; cmp identical to the PC-side K0 build
 Examples:                 hello 54 B, overlay 90 B, count 115 B
 ```
 
@@ -95,7 +95,7 @@ output in the 6502 emulator, and checks one byte. The 34 cases cover:
   body positions;
 - procedures, forward calls, parameter passing, tail calls, `ret`;
 - `aset!`/`abyte` with literal and computed indices, `mw`, `ldx`, `jsr`;
-- `and`/`or`/`not`, bit operations, `defun` layout after top-level code.
+- `and`/`or`/`not`, `defun` layout after top-level code.
 
 Expected: `m4-tests: 34/34 passed`.
 
@@ -222,7 +222,9 @@ line.
 
 ## Tetris and DOS 2.5
 
-Build Tetris through K0:
+Build Tetris through K0. Prerequisite: the loader from the quick gates. If
+the loader is missing, the script falls back to the smaller seed compiler and
+the size and hash are different; build the loader first.
 
 ```sh
 ./selfhost/stage2/build-tetris.sh
@@ -237,8 +239,9 @@ PASS: code fits below $8000
 e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
 ```
 
-The hash must match the host compiler's Tetris build. That byte identity is
-the stage-2 acceptance check.
+The DOS build below must reproduce this hash. That byte identity is the
+stage-2 acceptance check. The CHICKEN host compiler's Tetris is a different
+binary, so its hash is not the comparison here.
 
 ### DOS 2.5 build
 
@@ -252,7 +255,7 @@ Expected:
 
 ```text
 DOS 2.5 final POKEY frame [42, ...]
-PASS: DOS-built TETRIS.XEX is byte-identical to the host build
+PASS: DOS-built TETRIS.XEX is byte-identical to the PC-side K0 build
 ```
 
 The script writes the disk with the loader as `AUTORUN.SYS`, the expander as

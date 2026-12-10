@@ -6,8 +6,8 @@ the end you will have compiled the checked-in examples and your own small
 program, on the PC or on the Atari itself.
 
 K0 is a compiler, not an editor or an IDE. It reads one source file and writes
-one executable. The source is the small Scheme subset described in the
-[K0 Reference](../reference/k0.md).
+one `.xex` file, a standard Atari executable. The source is the small Scheme
+subset described in the [K0 Reference](../reference/k0.md).
 
 ## Before you start
 
@@ -193,7 +193,8 @@ make k0
 # -> atari/tests/tmp/k0loader/K0M4_LOADER.XEX (18,640 bytes)
 ```
 
-Then put three files on a DOS 2.5 disk in drive `D1:`:
+Then put three files on a DOS 2.5 disk in drive `D1:` (`D1:` means disk
+drive 1):
 
 | File on disk | Copy from | What it is |
 | --- | --- | --- |

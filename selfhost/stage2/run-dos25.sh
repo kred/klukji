@@ -70,8 +70,11 @@ PY
 
 "$ATR" "$WORK/dos.atr" ls -l | sed -n '1,12p'
 "$ATR" "$WORK/dos.atr" get out.xex "$WORK/OUT.XEX"
-shasum -a 256 "$WORK/OUT.XEX" "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX" 2>/dev/null || true
 if [ "$SRC" = "$DEFAULT_SRC" ] && [ -f "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX" ]; then
+    shasum -a 256 "$WORK/OUT.XEX" "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX"
     cmp "$WORK/OUT.XEX" "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX" &&
-        echo "PASS: DOS-built TETRIS.XEX is byte-identical to the host build"
+        echo "PASS: DOS-built TETRIS.XEX is byte-identical to the PC-side K0 build"
+else
+    shasum -a 256 "$WORK/OUT.XEX"
+    echo "DOS-built OUT.XEX: $WORK/OUT.XEX"
 fi
