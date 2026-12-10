@@ -2,8 +2,8 @@
 
 K0 is the Scheme-subset compiler that runs on the Atari 130XE under DOS 2.5.
 It compiles itself byte-identically and builds the full Tetris game; the
-Atari, PC-side K0, and DOS builds are the same 23,993-byte XEX. This page is
-the short current-state
+PC-side K0 and DOS 2.5 builds are the same 23,993-byte XEX. This page is the
+short current-state
 summary; start with [the K0 documentation](../docs/selfhost/README.md) if you
 want to use or build it. The language is in the
 [K0 Reference](../docs/reference/k0.md); the layer-by-layer record is in
@@ -33,7 +33,7 @@ python3 selfhost/tests/run-s0-tests.py                                          
 python3 selfhost/stage1/self-compile.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX \
     selfhost/stage1/compiler.s0 atari/tests/tmp/selfcheck && \
   cmp atari/tests/tmp/selfcheck/OUT.XEX atari/tests/tmp/k0loader/K0M4_LOADER.XEX
-for t in selfhost/tests/run-*.py; do python3 "$t" || break; done                 # 55 probes
+for t in selfhost/tests/run-*.py; do python3 "$t" || exit 1; done              # 55 probes
 ./selfhost/stage2/build-tetris.sh                                                # then check e7f0c933…
 ./selfhost/stage2/run-dos25.sh                                            # needs local dos25.atr; POKEY 42
 ```

@@ -28,7 +28,7 @@ Klukji is a self-contained 8-bit development stack:
   in three stages (BASIC bootstrap, resident compiler, Scheme overlays) that
   runs on the 130XE under DOS 2.5. It compiles itself byte-identically and
   builds the full Tetris game (23,993 bytes) from
-  `selfhost/tetris-native.scm`; the Atari, PC-side K0, and DOS builds are
+  `selfhost/tetris-native.scm`; the PC-side K0 and DOS 2.5 builds are
   identical. (The CHICKEN host compiler produces its own 20,141-byte Tetris:
   the same game, a different binary.) You can
   compile an S0 program with `python3 selfhost/compile.py SOURCE.s0`; the

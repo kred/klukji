@@ -5,9 +5,9 @@ compiles it, and writes `D1:OUT.XEX`. It is the proof that the bootstrap path
 works: BASIC reads S0 source and produces a runnable Atari executable.
 
 Stage 0 starts the chain. It built the early resident compiler generations.
-Today's `compiler.s0` is larger than the BASIC compiler's limits, so the
-verified result of that lineage is checked in as
-[`../stage1/K0SELF.XEX`](../stage1/K0SELF.XEX) and Stage 1 takes it from
+Rebuilding today's larger compiler from Stage 0 is not part of the normal
+workflow; the verified result of that lineage is checked in as
+[`../stage1/K0SELF.XEX`](../stage1/K0SELF.XEX), and Stage 1 takes it from
 there.
 
 | File | What |

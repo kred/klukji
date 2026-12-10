@@ -121,8 +121,7 @@ SHA-256 is:
 d89720a5957b9b844ae2e618a7824da8af2aef7a04b4b6df7fb13b199419e264
 ```
 
-It is checked in because today's compiler source is beyond the BASIC
-compiler's limits, and rebuilding the seed from Stage 0 is not part of the
+It is checked in because rebuilding the seed from Stage 0 is not part of the
 normal path. The seed builds the loader; the fixpoint then proves that the
 loader and the current source agree.
 
@@ -291,7 +290,7 @@ the seed, the Stage-0 output, and atari800:
 ```sh
 python3 selfhost/stage0/build-stage0.py
 python3 selfhost/stage1/build-k0-loader.py
-for t in selfhost/tests/run-*.py; do python3 "$t" || break; done
+for t in selfhost/tests/run-*.py; do python3 "$t" || exit 1; done
 ```
 
 This takes a while: the bank and macro probes rebuild a compiler image for

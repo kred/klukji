@@ -2,7 +2,8 @@
 
 The project tests the compiler, the generated 6502 code, the hardware library,
 and the game at several levels. This document describes the suites, how the
-emulator probes work, and how to add new tests.
+emulator probes work, and how to add new tests. The on-target K0 compiler has
+its own suites and results: [Testing K0](selfhost/testing.md).
 
 ## Commands
 

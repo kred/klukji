@@ -2,7 +2,9 @@
 
 `atari/compiler.scm` is a single-file Scheme → 6502 compiler written in
 CHICKEN Scheme. This document explains its architecture, its calling
-convention, and the constraints that leak into the language.
+convention, and the constraints that leak into the language. The compiler
+that runs on the Atari itself is K0; its architecture is in
+[How K0 works](selfhost/internals.md).
 
 The compiler is intentionally small and readable. It is not a full Scheme
 implementation or a research optimizer, but it now has two real late passes:

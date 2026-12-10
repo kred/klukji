@@ -104,9 +104,9 @@ read S0 source, compile it, and write a working XEX.
 
 The BASIC compiler is a bootstrap with tight limits: 224 symbols,
 200-character lines, and a 256-byte code buffer per statement. It built the
-early compiler generations, but it cannot compile today's larger
-`compiler.s0`; that is why the verified seed is checked in rather than
-rebuilt by Stage 0 on every run.
+early compiler generations. Rebuilding today's larger compiler from Stage 0
+is not part of the normal path: the verified seed is checked in, and Stage 1's
+fixpoint proves that the loader and the current source agree.
 
 The S0 regression suite uses the same BASIC compiler:
 
