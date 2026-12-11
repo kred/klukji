@@ -17,41 +17,73 @@ python3 selfhost/stage1/build-k0-loader.py
 
 | Command | Expected |
 | --- | --- |
+| `python3 selfhost/tests/run-s0-tiny.py` | `ok: tiny Stage 0 -> 34-byte hello XEX` |
 | `python3 selfhost/stage0/build-stage0.py` | `K0BASIC.XEX: 2376 bytes`, `$0600 = 7` |
 | `python3 selfhost/tests/run-s0-tests.py` | `s0-tests: 8/8 passed` |
+| `python3 selfhost/stage0/build-k0-from-basic.py` | `K0STAGE0.XEX 19792`, loader `18640`, `fixpoint: IDENTICAL` |
 | `python3 selfhost/tests/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX` | `m4-tests: 34/34 passed` |
 | self-compile + `cmp` (below) | `OK: ... 18640 bytes`, `cmp` silent |
 | `./selfhost/stage2/build-tetris.sh` | `TETRIS.XEX 23993 bytes`, hash `e7f0c933…` |
 | `./selfhost/stage2/run-dos25.sh` | POKEY frame starts with `42`, `cmp` identical |
 
-## Current results (2026-12-10)
+## Current results (2026-12-11)
 
 These are the results from a clean checkout on the emulator:
 
 ```text
-Stage-0 build:            K0BASIC.XEX 2,376 bytes; hello probe $0600 = 7
-Stage-0 S0 probes:        8/8
-Loader probes:            34/34
-Self-compile fixpoint:    18,640 bytes; cmp identical
-Tetris through K0:        23,993 bytes; sha256 e7f0c933…
-DOS 2.5 Tetris:           POKEY frame 42; cmp identical to the PC-side K0 build
-Examples:                 hello 54 B, overlay 90 B, count 115 B
+Stage-0 tiny rung:       34-byte hello XEX, byte-identical to K0
+Stage-0 build:           K0BASIC.XEX 2,376 bytes; hello probe $0600 = 7
+Stage-0 S0 probes:       8/8
+Stage-0 -> K0:           K0STAGE0 19,792 bytes; loader 18,640 bytes
+Loader probes:           34/34
+Self-compile fixpoint:   18,640 bytes; cmp identical
+Tetris through K0:       23,993 bytes; sha256 e7f0c933…
+DOS 2.5 Tetris:          POKEY frame 42; cmp identical to the PC-side K0 build
+Examples:                hello 54 B, overlay 90 B, count 115 B
 ```
 
-The full 55-script matrix and its groups are below.
+The full 56-script matrix and its groups are below. The 2026-12-10 clean run
+passed 55/55; the new S0TINY gate adds one more script and is verified
+separately in the quick gates.
 
 ## Stage 0: the BASIC bootstrap
+
+The first rung is a one-form compiler. It is the smallest end-to-end test of
+the BASIC file path and the XEX writer:
+
+```sh
+python3 selfhost/tests/run-s0-tiny.py
+```
+
+```text
+ok: tiny Stage 0 -> 34-byte hello XEX
+```
+
+The grown compiler builds K0M1 and runs it:
 
 ```sh
 python3 selfhost/stage0/build-stage0.py
 ```
 
-The build compiles `selfhost/stage0/stage0.s0` with the BASIC compiler and
-runs the result. Expected:
+Expected:
 
 ```text
 K0BASIC.XEX: 2376 bytes
 k0: XEX sets $0600 = 7 (expect 7)
+```
+
+The from-source chain is the strong test: the same BASIC compiler builds the
+current Stage-1 source, and the result converges on the same loader as the
+checked-in seed:
+
+```sh
+python3 selfhost/stage0/build-k0-from-basic.py
+```
+
+```text
+K0STAGE0.XEX: 19792 bytes 4ae7db69465b4e29
+K0M4_LOADER.XEX: 18640 bytes beb735ad7d75f6ff
+fixpoint: IDENTICAL beb735ad7d75f6ff
 ```
 
 The S0 regression suite compiles eight checked-in programs and compares their
@@ -114,16 +146,18 @@ central self-hosting proof.
 
 ### The checked-in seed
 
-`selfhost/stage1/K0SELF.XEX` is the compiler image that builds the loader. Its
-SHA-256 is:
+`selfhost/stage1/K0SELF.XEX` is the fast-path compiler image that builds the
+loader. Its SHA-256 is:
 
 ```text
 d89720a5957b9b844ae2e618a7824da8af2aef7a04b4b6df7fb13b199419e264
 ```
 
-It is checked in because rebuilding the seed from Stage 0 is not part of the
-normal path. The seed builds the loader; the fixpoint then proves that the
-loader and the current source agree.
+It is an older 18,044-byte Stage-0 build. The current Stage-0 compiler builds
+the same `compiler.s0` from scratch into a 19,792-byte `K0STAGE0.XEX`; both
+images produce the same 18,640-byte loader. The seed is checked in for speed,
+not because the Stage-0 path is missing. The from-source test above is the
+reproducibility proof.
 
 ## Stage 2: overlays and lowerers
 
@@ -298,7 +332,7 @@ The first needs atari800; the second needs the loader image. Use
 
 ## The full matrix
 
-The `run-*.py` files are 55 probes and drivers. A full run needs the loader,
+The `run-*.py` files are 56 probes and drivers. A full run needs the loader,
 the seed, the Stage-0 output, and atari800:
 
 ```sh
@@ -309,7 +343,8 @@ for t in selfhost/tests/run-*.py; do python3 "$t" || exit 1; done
 
 This takes a while: the bank and macro probes rebuild a compiler image for
 each run. The quick gates above are the fast checks; the full matrix is the
-pre-release sweep. A clean-checkout run on 2026-12-10 passed all 55 scripts.
+pre-release sweep. A clean-checkout run on 2026-12-10 passed 55/55; the new
+S0TINY gate adds the 56th script and is verified in the quick gates.
 
 ## How the probes work
 

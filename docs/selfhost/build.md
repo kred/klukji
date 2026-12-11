@@ -6,26 +6,30 @@ itself:
 
 | Stage | Source | Builds | Runs on |
 | --- | --- | --- | --- |
-| 0 | `selfhost/stage0/S0BAS.LST` (Atari BASIC) | `K0BASIC.XEX` from a small S0 program | atari800 with BASIC |
-| 1 | `selfhost/stage1/compiler.s0` (S0) | `K0M4_LOADER.XEX` from the checked-in seed | Python 6502 emulator |
+| 0 | `selfhost/stage0/S0TINY.LST`, `S0BAS.LST` (Atari BASIC) | the tiny hello XEX, `K0BASIC.XEX`, and optionally `K0STAGE0.XEX` from `compiler.s0` | atari800 with BASIC |
+| 1 | `selfhost/stage1/compiler.s0` (S0) | `K0M4_LOADER.XEX` from the seed or from `K0STAGE0.XEX` | Python 6502 emulator |
 | 2 | `selfhost/stage2/expander.scm`, `lifter.scm` (Scheme) | overlay images; Tetris from `tetris-native.scm` | host compiler for overlays; Python for Tetris |
 
-Stage 0 proves the bootstrap path. Stage 1 builds the final compiler. Stage 2
-adds the expander overlay and uses the final compiler to build Tetris.
+Stage 0 proves the bootstrap path and can now build the current Stage-1 source
+from scratch. Stage 1 builds the final compiler. Stage 2 adds the expander
+overlay and uses the final compiler to build Tetris.
 
 ## The chain in one view
 
 ```text
-Stage 0  S0BAS.LST + stage0.s0  -> K0BASIC.XEX        proves the BASIC path
-         Stage-0 lineage        -> K0SELF.XEX          checked-in seed
+Stage 0  S0TINY.LST + hello.s0   -> 34-byte hello XEX   first rung
+         S0BAS.LST + stage0.s0   -> K0BASIC.XEX        proves the BASIC path
+         S0BAS.LST + compiler.s0 -> K0STAGE0.XEX       from-source path
 Stage 1  K0SELF.XEX + compiler.s0 + LAYER1.BIN
-                                -> K0M4_LOADER.XEX    the final compiler
+                                 -> K0M4_LOADER.XEX    the final compiler
+         K0STAGE0.XEX + compiler.s0
+                                 -> K0M4_LOADER.XEX    same bytes
          K0M4_LOADER.XEX + compiler.s0
-                                -> selfcheck/OUT.XEX   must equal the loader
-Stage 2  expander.scm           -> expander.bin        served as LAYER1.BIN
-         tetris-native.scm      -> tetris.s0           via lower-to-s0.py
-         tetris.s0 + loader     -> TETRIS.XEX          the game
-         TETRIS.XEX under DOS   -> OUT.XEX             must equal TETRIS.XEX
+                                 -> selfcheck/OUT.XEX  must equal the loader
+Stage 2  expander.scm            -> expander.bin       served as LAYER1.BIN
+         tetris-native.scm       -> tetris.s0          via lower-to-s0.py
+         tetris.s0 + loader      -> TETRIS.XEX         the game
+         TETRIS.XEX under DOS    -> OUT.XEX            must equal TETRIS.XEX
 ```
 
 The loader is the hand-off point: Stage 1 produces it, and Stage 2 (and
@@ -38,15 +42,17 @@ which is why it is checked in.
 The stage numbers are the compiler's bootstrapping order, not the order of
 commands. Use this order:
 
-1. **Stage 0** (optional): prove the BASIC path.
+1. **Stage 0** (optional): prove the BASIC path with `S0TINY`, or build the
+   current Stage-1 source from scratch with `build-k0-from-basic.py`.
 2. **Expander** (Stage 2 source): needed by the loader at startup. Skip if
    you use the checked-in `expander.bin`.
 3. **Loader and fixpoint** (Stage 1): build the final compiler and prove it
    reproduces itself.
 4. **Tetris and DOS** (Stage 2): use the loader.
 
-If you are not changing `expander.scm`, steps 1 and 2 are already done by the
-checked-in files; `make k0` and `make k0-tetris` are enough.
+If you are not changing `expander.scm`, step 2 is already done by the
+checked-in file; `make k0` and `make k0-tetris` are enough. Use the Stage-0
+from-source path when you want to verify the bootstrap itself.
 
 ## Prerequisites
 
@@ -85,8 +91,21 @@ binary, so its hash is not the comparison here.
 
 ## Stage 0: the BASIC bootstrap
 
-`selfhost/stage0/S0BAS.LST` is a compiler written in Atari BASIC. The build
-runs it on atari800 and compiles the small `stage0.s0` program.
+Stage 0 has two runnable rungs:
+
+- `S0TINY.LST` compiles one `(poke addr value)` form to a 34-byte XEX. It is
+  the smallest end-to-end check.
+- `S0BAS.LST` is the grown compiler: tokens, symbols, expressions, control
+  flow, procedures, two passes, and the XEX writer.
+
+First the tiny rung:
+
+```sh
+python3 selfhost/tests/run-s0-tiny.py
+# ok: tiny Stage 0 -> 34-byte hello XEX
+```
+
+Then the grown listing compiles K0M1:
 
 ```sh
 python3 selfhost/stage0/build-stage0.py
@@ -104,11 +123,28 @@ k0: XEX sets $0600 = 7 (expect 7)
 The output is `atari/tests/tmp/k0/K0BASIC.XEX`. This proves that BASIC can
 read S0 source, compile it, and write a working XEX.
 
-The BASIC compiler is a bootstrap with tight limits: 224 symbols,
-200-character lines, and a 256-byte code buffer per statement. It built the
-early compiler generations. Rebuilding today's larger compiler from Stage 0
-is not part of the normal path: the verified seed is checked in, and Stage 1's
-fixpoint proves that the loader and the current source agree.
+The BASIC compiler is still tight: 224 symbols, 200-character lines, and a
+319-byte code buffer per form. The buffer started at 255 bytes, but the current
+Stage-1 source's `compf` form needs more; 255 stops with error 3. The 319-byte
+buffer is enough, and it leaves more BASIC memory than a 1 KB buffer.
+
+The current Stage-1 source can be built from Stage 0 from scratch. This is the
+reproducibility path, not a historical note:
+
+```sh
+python3 selfhost/stage0/build-k0-from-basic.py
+```
+
+```text
+K0STAGE0.XEX: 19792 bytes 4ae7db69465b4e29
+K0M4_LOADER.XEX: 18640 bytes beb735ad7d75f6ff
+fixpoint: IDENTICAL beb735ad7d75f6ff
+```
+
+The result is a working K0. It is larger than the checked-in 18,044-byte seed
+because it comes from the current BASIC compiler rather than the older seed
+generation; the byte size is not the contract. It produces the same
+18,640-byte loader. The seed remains the fast path.
 
 The S0 regression suite uses the same BASIC compiler:
 
@@ -119,10 +155,15 @@ python3 selfhost/tests/run-s0-tests.py
 
 ## Stage 1: the resident compiler
 
-The input is `selfhost/stage1/compiler.s0`, the resident compiler source. The
-starting tool is the checked-in seed `selfhost/stage1/K0SELF.XEX` (18,044
-bytes). Its provenance is the verified Stage-0 lineage; it compiles this
-source to the loader image. The loader then proves the fixpoint below.
+The input is `selfhost/stage1/compiler.s0`, the resident compiler source. You
+can start from the checked-in seed `selfhost/stage1/K0SELF.XEX` (18,044 bytes)
+or from the from-source `K0STAGE0.XEX` (19,792 bytes). Both compile this
+source to the same loader image. The loader then proves the fixpoint below.
+
+To build the from-source image first, run
+`python3 selfhost/stage0/build-k0-from-basic.py`; it leaves
+`atari/tests/tmp/frombasic/K0STAGE0.XEX` and the loader. The normal fast path
+uses the checked-in seed.
 
 ### 1. Build the loader compiler
 
@@ -276,7 +317,7 @@ The script writes `OUT.XEX` back to
 
 | File | Size | Why it is checked in |
 | --- | --- | --- |
-| `selfhost/stage1/K0SELF.XEX` | 18,044 B | Starting tool for the loader build; the verified Stage-0 lineage image |
+| `selfhost/stage1/K0SELF.XEX` | 18,044 B | Fast-path starting tool for the loader build; an older Stage-0 image |
 | `selfhost/stage2/expander.bin` | 7,798 B | The loader needs it as `LAYER1.BIN`; avoids a CHICKEN build for every user |
 | `selfhost/stage2/bank-lifter.bin` | 16,337 B | Optional closure/macro overlay; avoids a CHICKEN build |
 | `selfhost/stage2/bank-*.bin` | small | Bank-2 queue, prep/finish, and loader services used by the probes |
@@ -288,7 +329,7 @@ directory is safe; the next build recreates what it needs.
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| `missing K0SELF` | The seed is not at `selfhost/stage1/K0SELF.XEX` | Restore it from the repository |
+| `missing K0SELF` | The seed is not at `selfhost/stage1/K0SELF.XEX` | Restore it, or run `python3 selfhost/stage0/build-k0-from-basic.py` and pass `K0STAGE0.XEX` to the loader build |
 | `missing expander.bin` | The overlay is not checked in or was deleted | `python3 selfhost/stage2/build-expander.py` (needs CHICKEN) |
 | `csc: command not found` | Rebuilding an overlay | Install CHICKEN or use the checked-in `.bin` |
 | `atari800: command not found` | Stage 0 or the DOS run | Install atari800; the loader and Tetris builds do not need it |

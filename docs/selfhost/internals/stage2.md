@@ -34,6 +34,25 @@ The price is an interface, a load step, and an 8 KB budget per layer. The
 resident compiler does not know what `when` means; it only knows that a
 function at `$8000` may rewrite the current form.
 
+### The layer ladder
+
+Stage 2 is a ladder, not one big pass. Each row was added to a working compiler
+and checked by its own probe before the next row:
+
+| Layer | Source | What it adds | Probe |
+| --- | --- | --- | --- |
+| 1 | `expander.scm` | `when`, `unless`, `cond`, `case` | `run-stage2b-layer1-overlay.py` |
+| 2 | `expander.scm` | `let`, `let*`, `letrec`, named `let` | `run-stage2b-layer2*.py` |
+| 3 | `lifter.scm` | `lambda`, closures, `funcall` | `run-stage3*.py` |
+| 4 | `lifter.scm` | `define-macro`, hygiene | `run-selfmacro*.py` |
+| host | `lowerers/` | strings, quasiquote, `map`, words, floats | `run-stage4`–`run-stage8` |
+
+The resident compiler did not change for any of these rows. That is the point
+of the ladder: the language grows, the code that must fit in low memory does
+not. The source looks compact because each layer has to fit an 8 KB budget.
+The layer order in the source and the probe names is the design history; it is
+not a single pass that was optimized after the fact.
+
 ## The expander at `$8000`
 
 ### Interface

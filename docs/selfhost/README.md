@@ -21,21 +21,32 @@ compiler.
 
 ## How the pieces fit
 
-Stage 0 is the BASIC proof. Stage 1 uses the checked-in seed to build the
-loader compiler. The loader loads `LAYER1.BIN` — the `$8000` expander built
-from a Stage 2 source — and that pair compiles programs. Stage 2 also builds
-Tetris. `selfhost/compile.py` drives the loader and expander for you; the
-full sequence is in [Build K0](build.md#the-chain-in-one-view).
+Stage 0 is the BASIC bootstrap. It starts with a 50-line compiler for one
+`(poke addr value)` form and grows into a full S0 compiler. That compiler can
+build the current Stage-1 source from scratch, or you can use the checked-in
+seed as a fast path.
+
+Stage 1 is the resident compiler. Its rungs are a fixed poke parser, a
+tokens/symbols/expressions/control-flow snapshot, and the full loader compiler.
+The loader loads `LAYER1.BIN` — the `$8000` expander built from a Stage 2
+source — and that pair compiles programs.
+
+Stage 2 adds language features in overlay layers and host passes. It also
+builds Tetris. `selfhost/compile.py` drives the loader and expander for you;
+the full sequence is in [Build K0](build.md#the-chain-in-one-view).
 
 ## Read the internals
 
-The overview is [Inside K0](internals.md). Each stage has a deep dive with
+The overview is [Inside K0](internals.md). If the stage code looks finished
+rather than grown, start with its
+[root-cause section](internals.md#root-cause-why-the-stages-used-to-look-finished);
+the rungs and the buffer story explain why. Each stage then has a deep dive with
 source maps, data structures, worked traces, and the design lessons:
 
 | Stage | Page | What you will see |
 | --- | --- | --- |
-| 0 | [A compiler in Atari BASIC](internals/stage0.md) | tokenizer, hash symbols, two passes, fixups, hello XEX |
-| 1 | [K0 in S0](internals/stage1.md) | token tables, symbol table, staged calls, entry layout, fixpoint |
+| 0 | [A compiler in Atari BASIC](internals/stage0.md) | tiny poke compiler, the 255-byte wall, tokenizer, hash symbols, two passes, fixups, hello XEX |
+| 1 | [K0 in S0](internals/stage1.md) | three rungs, token tables, symbol table, staged calls, entry layout, fixpoint |
 | 2 | [Expander and lifter](internals/stage2.md) | token rewriting, bank switching, closure lifting, macros |
 | host | [Host lowerers](internals/lowerers.md) | data, quasiquote, map, words, floats |
 
@@ -66,7 +77,7 @@ that shows `HI`.
 | Path | What it is |
 | --- | --- |
 | [`selfhost/README.md`](../../selfhost/README.md) | Source-tree map and quick commands |
-| [`selfhost/stage0/`](../../selfhost/stage0/) | Atari BASIC bootstrap: `S0BAS.LST`, the small compiler it proves, and the S0 smoke test |
+| [`selfhost/stage0/`](../../selfhost/stage0/) | Atari BASIC bootstrap: `S0TINY.LST`, `S0BAS.LST`, K0M1, and the from-source driver |
 | [`selfhost/stage1/`](../../selfhost/stage1/) | Resident compiler `compiler.s0`, checked-in seed `K0SELF.XEX`, loader build, self-compile driver |
 | [`selfhost/stage2/`](../../selfhost/stage2/) | `$8000` expander, bank-2 lifter, overlay builders, Tetris build, DOS runner, host lowerers |
 | [`selfhost/tests/`](../../selfhost/tests/) | Emulator probes and their source files |
@@ -83,14 +94,16 @@ All of these run in this repository; exact commands and outputs are in
 [Testing K0](testing.md).
 
 ```text
-K0 loader compiler        18,640 bytes  sha256 beb735ad…  self-compiles byte-identically
-Tetris through K0         23,993 bytes  sha256 e7f0c933…  same as K0's PC-side and DOS builds
-Loader probes             34/34
-Stage-0 S0 probes         8/8
-Full probe matrix         55/55 scripts, clean checkout (2026-12-10)
-Seed compiler             18,044 bytes  sha256 d89720a5…  checked in
-$8000 expander            7,798 bytes   sha256 b62ab75e…  checked in
-Bank-2 lifter             8,155-byte program, 16,337-byte image
+Stage-0 tiny rung         34-byte hello XEX, byte-identical to K0
+Stage-0 -> K0             K0STAGE0 19,792 bytes -> loader 18,640 bytes
+K0 loader compiler       18,640 bytes  sha256 beb735ad…  self-compiles byte-identically
+Tetris through K0        23,993 bytes  sha256 e7f0c933…  same as K0's PC-side and DOS builds
+Loader probes            34/34
+Stage-0 S0 probes        8/8
+Full probe matrix        56 scripts; 55/55 clean checkout (2026-12-10), S0TINY added (2026-12-11)
+Seed compiler            18,044 bytes  sha256 d89720a5…  fast path
+$8000 expander           7,798 bytes   sha256 b62ab75e…  checked in
+Bank-2 lifter            8,155-byte program, 16,337-byte image
 ```
 
 The 130XE hardware is emulated with atari800. Real-hardware boot verification
@@ -101,10 +114,14 @@ are the acceptance evidence for now.
 
 - **S0** — the small Scheme subset the BASIC compiler accepts and K0 is
   written in. The reference is the [K0 Reference](../reference/k0.md).
-- **K0SELF** — the seed compiler, `selfhost/stage1/K0SELF.XEX`.
-- **Loader K0** — the final on-target compiler, built from the seed; it loads
-  `LAYER1.BIN` (the expander) at startup. `selfhost/stage1/build-k0-loader.py`
-  builds it.
+- **K0SELF** — the fast-path seed compiler, `selfhost/stage1/K0SELF.XEX`
+  (18,044 bytes). It is an older Stage-0 build; the current Stage 0 can build
+  a 19,792-byte K0 from the same source.
+- **K0STAGE0** — the compiler built from source by the current BASIC compiler,
+  `atari/tests/tmp/frombasic/K0STAGE0.XEX`.
+- **Loader K0** — the final on-target compiler, built from the seed or
+  K0STAGE0; it loads `LAYER1.BIN` (the expander) at startup.
+  `selfhost/stage1/build-k0-loader.py` builds it.
 - **Layer 1 / `LAYER1.BIN`** — the `$8000` expander overlay,
   `selfhost/stage2/expander.bin`.
 - **Layer 2 / `LAYER2.BIN`** — the optional bank-2 lifter,

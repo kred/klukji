@@ -147,7 +147,7 @@ $04 × 23             remaining mode-4 rows, no new LMS
 $41 $00 $8C          JVB: jump to $8C00, wait for VBLANK
 ```
 
-```$44` is a mode-4 line with an LMS address; `$04` continues with the next 40
+`$44` is a mode-4 line with an LMS address; `$04` continues with the next 40
 bytes; `$41` is a JVB instruction. The `display-list` macro and the `dl-*`
 procedures in `hw-lib.scm` generate this pattern for any mix of modes, with
 automatic LMS placement and optional DLI bits.

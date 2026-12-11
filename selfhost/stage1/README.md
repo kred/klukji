@@ -1,18 +1,28 @@
 # Stage 1: the resident compiler
 
 `compiler.s0` is the resident K0 compiler, written in S0 and compiled to
-6502. This stage turns the checked-in seed compiler into the final loader
-compiler and proves that it reproduces itself.
+6502. This stage turns a Stage-0 compiler into the final loader compiler and
+proves that it reproduces itself.
+
+The source is the third rung of the stage:
+
+| Rung | Source | What it adds | Size |
+| --- | --- | --- | --- |
+| 1 | `../stage0/stage0.s0` | fixed `(poke addr value)` parser | 2,376 B |
+| 2 | `history/k0m3.s0` | tokens, symbols, expressions, control flow | 11,921 B |
+| 3 | `compiler.s0` | procedures, calls, two passes, overlay loader | 18,640 B |
+
+Rung 2 is an archive. The current build uses rung 3.
 
 | File | What |
 | --- | --- |
-| `compiler.s0` | Resident compiler source |
-| `K0SELF.XEX` | Checked-in seed compiler, 18,044 bytes; the starting tool |
-| `build-k0-loader.py` | Seed compiles `compiler.s0` → loader image |
+| `compiler.s0` | Resident compiler source (rung 3) |
+| `K0SELF.XEX` | Fast-path seed compiler, 18,044 bytes; an older Stage-0 build |
+| `build-k0-loader.py` | Seed or K0STAGE0 compiles `compiler.s0` → loader image |
 | `self-compile.py` | Run any K0 image on a `.s0` source |
 | `runk0lib.py` | CIO harness shared by the builds and probes |
 | `empty.scm` | Empty form used as padding by the overlay builders |
-| `history/k0m2.s0` | Archived milestone-2 source |
+| `history/k0m3.s0` | Archived middle-rung source |
 
 ## Build the loader
 
@@ -25,6 +35,15 @@ python3 selfhost/stage1/build-k0-loader.py
 
 The loader is the resident compiler plus startup code that loads
 `D1:LAYER1.BIN` into `$8000` and calls the expander before each form.
+
+To start from the current Stage-0 compiler instead of the seed:
+
+```sh
+python3 selfhost/stage0/build-k0-from-basic.py
+```
+
+This builds `K0STAGE0.XEX` (19,792 bytes), then the same 18,640-byte loader,
+then the fixpoint. The seed remains the fast path.
 
 ## Prove the fixpoint
 

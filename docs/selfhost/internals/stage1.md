@@ -1,21 +1,63 @@
 # Stage 1: K0 in S0
 
 Stage 1 is the compiler that runs on the Atari and compiles itself. It is
-written in S0, the language Stage 0 accepts, and built by the checked-in seed
-`K0SELF.XEX`. The result is the loader compiler
+written in S0, the language Stage 0 accepts. The current source is
+`selfhost/stage1/compiler.s0`; the result is the loader compiler
 `K0M4_LOADER.XEX`: the resident K0 plus startup code that loads the `$8000`
 expander overlay.
 
-This page is the tour of `selfhost/stage1/compiler.s0`. The language is in the
-[K0 Reference](../../reference/k0.md); the build is in
+This page is the tour of the three rungs that led there. The language is in
+the [K0 Reference](../../reference/k0.md); the build is in
 [Build K0](../build.md); the probes are in [Testing K0](../testing.md).
+
+## The rungs
+
+| Rung | Source | What it adds | Built by | Size |
+| --- | --- | --- | --- | --- |
+| 1 | `selfhost/stage0/stage0.s0` | fixed `(poke addr value)` parser, XEX writer | S0BAS | 2,376 B |
+| 2 | `selfhost/stage1/history/k0m3.s0` | tokens, symbols, expressions, `define`/`set!`, `if`/`while`/`begin` | S0BAS | 11,921 B |
+| 3 | `selfhost/stage1/compiler.s0` | procedures, calls, two passes, overlay loader | seed or K0STAGE0 | 18,640 B |
+
+Rung 1 is the same `stage0.s0` used by `build-stage0.py`. The name is
+historical: it is a Stage-1 source, compiled by Stage 0. Rung 2 is the archived
+middle source. Its file was once called `k0m2.s0`, but it builds the 11,921-byte
+M3 image, so the current name is `k0m3.s0`. Rung 3 is the full compiler; its
+source includes the optional overlay loader.
+
+The source is compact because it has to run in 18 KB and fit four 256-byte
+code pages. The pretty-printer only changes whitespace; the reader still sees
+direct table addresses and raw opcode bytes. That is the target's style, not a
+first draft. The rungs and the comments are the human layer; the compact code
+is the memory-budget layer.
+
+The current build starts at rung 3 because the checked-in seed is already a
+working K0. The from-source path starts at Stage 0, compiles the current
+source directly, and closes the fixpoint; the lower rungs are for reading the
+construction, not required build steps.
+
+```sh
+python3 selfhost/stage0/build-k0-from-basic.py
+# K0STAGE0.XEX: 19792 bytes 4ae7db69465b4e29
+# K0M4_LOADER.XEX: 18640 bytes beb735ad7d75f6ff
+# fixpoint: IDENTICAL beb735ad7d75f6ff
+```
+
+There are two ways to get the same loader:
+
+- **From source:** Stage 0 compiles `compiler.s0` → `K0STAGE0.XEX` (19,792 B);
+  K0STAGE0 compiles it again → 18,640-B loader.
+- **Fast path:** the checked-in `K0SELF.XEX` (18,044 B, sha256
+  `d89720a5...`) compiles `compiler.s0` → the same 18,640-B loader.
+
+The seed is smaller because it was built by an earlier Stage-0 generation; the
+exact byte size is not the contract. It is kept for speed and as a historical
+hand-off; it is no longer the only way to build K0.
 
 ## Why this stage exists
 
-Stage 0 can compile a small S0 program, but writing a production compiler in
-BASIC would be painful: no procedures with many locals, no good tables, no
-comfortable source. The way out is to write the compiler in the language it
-compiles.
+Stage 0 can compile S0, but writing a production compiler in BASIC would be
+painful: no procedures with many locals, no comfortable tables, no good source
+layout. The way out is to write the compiler in the language it compiles.
 
 Stage 1 does that. The source is S0; the seed compiler builds it; the result is
 a compiler that can compile the same source again. That second generation is
@@ -29,12 +71,11 @@ python3 selfhost/stage1/self-compile.py \
 cmp atari/tests/tmp/selfcheck/OUT.XEX atari/tests/tmp/k0loader/K0M4_LOADER.XEX
 ```
 
-The compiler also becomes the hand-off to Stage 2: the loader is the image that
-loads `LAYER1.BIN` and compiles Tetris.
-
 ## The moving parts
 
-`compiler.s0` is 466 lines and 29,705 bytes. It reads a line at a time from
+`compiler.s0` is 894 lines and 32,788 bytes. It is pretty-printed one form per
+block, so the structure is visible without changing the token stream; the
+loader still hashes to `beb735ad...`. It reads a line at a time from
 `D1:IN.S0`, writes raw code to `D1:TMP.S0`, and wraps that file into
 `D1:OUT.XEX`.
 
@@ -66,19 +107,20 @@ Source map:
 
 | Functions | Area |
 | --- | --- |
-| `getc1`–`flush` (8-18) | CIO reads, code buffer, TMP writes |
-| `tadd`–`tokenize` (19-68) | tokenizer and keyword matcher |
-| `scmp1`–`symadd3` (69-80) | symbol lookup and insertion |
-| `newlab`–`fin2` (81-93) | labels, branches, fixups |
-| `genint`–`genab` (95-125) | expression code generation |
-| `def1`–`compf` (126-139) | define, top-level dispatch, XEX |
-| `xhdr1`–`xex` (140-151) | XEX writer |
-| `kw7`–`statf` (152-178) | keyword tables and statement dispatch |
-| `beginf`–`jmp` (179-195) | `begin`, `if`, `while`, `JMP` |
-| `ec`–`stbody` (196-226) | errors, calls, defun layout |
-| `ovl`–`runpass` (227-235) | overlay loader and pass driver |
-| `ecv`–`abh` (236-305) | compiler globals |
-| startup (416-466) | pass 1, pass 2, XEX, success marker |
+| `getc1`–`flush` (13-44) | CIO reads, code buffer, TMP writes |
+| `tadd`–`tokenize` (51-207) | tokenizer and keyword matcher |
+| `scmp1`–`symadd3` (209-226) | symbol lookup and insertion |
+| `newlab`–`fin2` (236-274) | labels, branches, fixups |
+| `genint`–`genabd` (278-316) | expression code generation |
+| `def1`–`compf` (366-391) | define, top-level dispatch |
+| `xhdr1`–`xex` (404-435) | XEX writer |
+| `kw7`–`statf` (439-505) | keyword tables and statement dispatch |
+| `beginf`–`jmp` (512-548) | `begin`, `if`, `while`, `JMP` |
+| `ec`–`stbody` (554-632) | errors, calls, defun layout |
+| `ovl`–`runpass` (634-652) | overlay loader and pass driver |
+| `ecv`–`abh` (662-731) | compiler globals |
+| static bytes (733-845) | helper byte sequences and file names |
+| startup (846-894) | pass 1, pass 2, XEX, success marker |
 
 ## Tokenizing
 
@@ -123,8 +165,8 @@ stored in the first free slot; lookup is a linear scan comparing the columns.
 Every new symbol is first given a global byte at `$0400 + gbl`. A `defun`
 later overwrites that address with its code address; a parameter is resolved
 through the current procedure's parameter list, and its slot is at `$B300`.
-The unused global slot remains reserved. That is a compact design: one symbol record, one
-address field, context decides how to read it.
+The unused global slot remains reserved. That is a compact design: one symbol
+record, one address field, context decides how to read it.
 
 The trace tool shows the result:
 
@@ -336,7 +378,6 @@ At the end, `xex` writes:
 FF FF 00 20 <end>     load header
 <TMP.S0 contents>
 E0 02 E1 02 00 20     run address $2000
-00 00                 end of file
 ```
 
 The XEX writer copies `TMP.S0` in 128-byte blocks through `$B200`.
@@ -366,10 +407,13 @@ The seed `K0SELF.XEX` was built by Stage 0, so its own parameter slots are at
 generated by K0, so its own parameter slots are at `$B300`. From that point
 on, K0's compiler code and the programs it emits share the `$B300` ABI.
 
-That is a subtle self-hosting property: the compiler's target calling
-convention becomes the compiler's own runtime convention. The fixpoint check
-(`cmp` after recompiling `compiler.s0`) proves the source, the seed-built
-loader, and the loader-built loader all agree.
+The from-source `K0STAGE0.XEX` is also a Stage-0 build, so it also uses `$0700`
+for its own parameters. It produces the same `$B300` loader. That is the
+practical proof that the ABI shift is real and that both bootstrap paths
+converge.
+
+The fixpoint check (`cmp` after recompiling `compiler.s0`) proves the source,
+the seed-built loader, and the loader-built loader all agree.
 
 ## What Stage 1 teaches
 
@@ -401,19 +445,21 @@ The complete list is in the [K0 Reference](../../reference/k0.md#limits-at-a-gla
 ## Try it
 
 ```sh
+python3 selfhost/stage0/build-stage0.py
+python3 selfhost/stage0/build-k0-from-basic.py
 python3 selfhost/stage1/build-k0-loader.py
 python3 selfhost/tests/trace-k0.py
 ```
 
-Then edit `selfhost/tests/trace-sample.s0`:
+Then read the three rungs in order:
 
-1. remove `(define score 0)` and see the entry jump and body layout change;
-2. add a second parameter to `bump` and watch the parameter base and call
-   staging change;
-3. replace the literal `7` with `score` and see the symbol load replace
-   `LDA #7`.
+1. `selfhost/stage0/stage0.s0` — the fixed poke parser.
+2. `selfhost/stage1/history/k0m3.s0` — tokens, symbols, expressions, control
+   flow, one pass, no procedures.
+3. `selfhost/stage1/compiler.s0` — procedures, two passes, overlay loader.
 
-The trace prints the token stream, the symbol table, and the first 64 bytes of
-the output. That is enough to connect the source to the generated code.
+The differences between rung 2 and rung 3 are the best lesson in the stage:
+procedure layout, call staging, and the second pass are what turn a form
+compiler into a self-hosting compiler.
 
 Next: [Stage 2](stage2.md) adds forms without growing the resident compiler.

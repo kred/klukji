@@ -1,12 +1,19 @@
-# Inside K0: three compilers, one design
+# Inside K0: a bootstrap ladder
 
-K0 is not one compiler. It is three compilers that solve the same problem at
-three levels: a BASIC program that proves the path, a resident Scheme compiler
-that can compile itself, and a pair of overlays that teach the resident
-compiler new forms without making it bigger. This page is the map. The deep
-dives go into each stage's source, data structures, and code generation:
+K0 is not one compiler and it is not three finished compilers. It is a
+bootstrap ladder:
 
-- [Stage 0: a compiler in Atari BASIC](internals/stage0.md)
+- **Stage 0** starts in Atari BASIC and grows from a 50-line fixed-form
+  compiler to the full S0 compiler.
+- **Stage 1** starts with a fixed poke parser written in S0 and grows into the
+  resident K0 that compiles itself.
+- **Stage 2** adds language features in overlays and host passes without
+  growing the resident compiler.
+
+This page is the map. The deep dives go into each rung's source, data
+structures, and code generation:
+
+- [Stage 0: the BASIC bootstrap](internals/stage0.md)
 - [Stage 1: K0 in S0](internals/stage1.md)
 - [Stage 2: the expander and the bank-2 lifter](internals/stage2.md)
 - [The host lowerers](internals/lowerers.md)
@@ -14,30 +21,63 @@ dives go into each stage's source, data structures, and code generation:
 The language is in the [K0 Reference](../reference/k0.md); the build steps are
 in [Build K0](build.md); the probes are in [Testing K0](testing.md).
 
-## Why three compilers?
+## Root cause: why the stages used to look finished
 
-You cannot write a Scheme compiler on a machine that has no Scheme compiler.
+The code in this repository is the endpoint of a bootstrap, not a first draft.
+That is the root cause of a real documentation problem:
 
-The 130XE has Atari BASIC in ROM and a DOS that can run programs. That is
-enough to start:
+- Stage 0 was written to compile the final K0 source, so its BASIC listing has
+  the full tokenizer, symbol table, two passes, expression generator, and XEX
+  writer from the beginning. It does not look like a learner's first BASIC
+  program because it is not one.
+- Stage 1 was written for the 64 KB target, so `compiler.s0` uses compact
+  tables, raw opcode bytes, and unrolled keyword matchers. It does not look
+  like a first Scheme compiler because it is not one.
+- The checked-in Stage-0 listing had a 255-byte form buffer. The current
+  `compiler.s0` outgrew it: `compf` needs more than one BASIC string page.
+  The bootstrap chain was therefore carried by a checked-in seed binary, not by
+  a reproducible Stage-0 build.
+- The docs described the final internals but not the rungs. A reader saw three
+  polished stages with no visible construction path, which is exactly the
+  wrong impression.
 
-1. **Stage 0** is a compiler written in BASIC. It accepts a small language
-   called S0 and emits an Atari XEX. It is slow and limited, but it breaks the
-   dependency: now the machine can compile a program.
-2. **Stage 1** is a compiler written in S0, compiled by Stage 0. This is the
-   compiler usually called **K0**. Once it exists, it can compile its own
-   source. The self-compile fixpoint proves the source and the binary agree.
-3. **Stage 2** is not a replacement compiler. It is a set of overlays and host
-   passes that extend K0: derived forms, `let`, named `let`, closures, macros,
-   data, words, floats. The resident compiler stays small; the features arrive
-   when a program asks for them.
+The rework fixes the chain and makes the rungs explicit:
 
-Each stage is a complete tool, not a sketch. Stage 0 really compiles, Stage 1
-really self-hosts, and Stage 2 really builds Tetris. The chain is the proof.
+- Stage 0 now has a real first rung, `S0TINY.LST`, that compiles one form to a
+  34-byte XEX.
+- The grown listing's buffer is 319 bytes, enough for `compf`. Stage 0 now
+  builds the current Stage-1 source from scratch.
+- Stage 1 is documented as three rungs: `stage0.s0` (fixed poke parser),
+  `history/k0m3.s0` (tokens, symbols, expressions, control flow), and
+  `compiler.s0` (procedures, two passes, overlay loader).
+- Stage 2 is documented as a layer ladder, with a probe for each layer.
 
-## The shape every stage shares
+The checked-in `K0SELF.XEX` is still useful as a fast path, but it is no longer
+the only way to start. The from-source path is
+`python3 selfhost/stage0/build-k0-from-basic.py`.
 
-All three compilers use the same architecture:
+## The ladder at a glance
+
+| Stage | Rung | Source | Written in | Built by | Result |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 0 | `stage0/S0TINY.LST` | Atari BASIC | hand-typed | 34-byte hello XEX |
+| 0 | 1 | `stage0/S0BAS.LST` | Atari BASIC | hand-typed | full S0 compiler |
+| 1 | 1 | `stage0/stage0.s0` | S0 | Stage 0 | K0M1, 2,376 B |
+| 1 | 2 | `stage1/history/k0m3.s0` | S0 | Stage 0 | M3-era source, 11,921 B |
+| 1 | 3 | `stage1/compiler.s0` | S0 | seed or Stage 0 | loader, 18,640 B |
+| 2 | 1 | `stage2/expander.scm` | Scheme | host compiler | `$8000` overlay, 7,798 B |
+| 2 | 2 | `stage2/lifter.scm` | Scheme | host compiler | bank-2 overlay, 8,155-B program |
+| host | — | `stage2/lowerers/` | Python | host | S0 source |
+
+Stage 1 rung 2 is an archive. The current build uses rung 3; the from-source
+build uses Stage 0 rung 1 to compile Stage 1 rung 3 directly. The archive is
+kept because the jump from rung 2 to rung 3 is the most important lesson in the
+stage: procedures, call staging, and the second pass are what make
+self-hosting possible.
+
+## The shape every compiler shares
+
+Both compilers use the same architecture:
 
 ```text
 source text
@@ -111,11 +151,16 @@ the language it emits. That is why the parameter move matters: the loader K0
 is compiled by the seed, and from then on K0's own procedures use `$B300`, the
 same slots it gives to the programs it compiles.
 
+The from-source `K0STAGE0.XEX` is a Stage-0 build, so its own parameters are at
+`$0700`; it still emits the `$B300` loader. Both paths converge on the same
+18,640-byte image and the same fixpoint.
+
 ### Code is a stream, not a buffer
 
-Each form is generated into a small buffer (255 bytes in Stage 0, 1 KB in
-Stage 1). When the form is complete, the buffer is flushed to `TMP.S0`; the
-file, not RAM, holds the whole program.
+Each form is generated into a small buffer: 319 bytes in the grown Stage 0,
+1 KB in Stage 1. When the form is complete, the buffer is flushed to `TMP.S0`;
+the file, not RAM, holds the whole program.
+
 After pass 2, the XEX writer puts a load header in front, copies `TMP.S0`
 through a small buffer, appends the run address, and closes the file. This is
 why a 64 KB machine can compile a 24 KB program: only one form is in the code
@@ -141,35 +186,29 @@ data structures, large token tables, or compile-time expansion that would not
 fit in the resident 18 KB and its 8 KB overlays. The boundary is explicit:
 K0 accepts S0 plus the overlay forms; everything else is prepared on the PC.
 
-## The stages at a glance
-
-| Stage | Written in | Built by | Main artifact | Deep dive |
-| --- | --- | --- | --- | --- |
-| 0 | Atari BASIC | hand-typed listing | `K0BASIC.XEX`, 2,376 B | [Stage 0](internals/stage0.md) |
-| 1 | S0 | Stage 0 → seed → loader | `K0M4_LOADER.XEX`, 18,640 B | [Stage 1](internals/stage1.md) |
-| 2a | Scheme | host compiler | `expander.bin`, 7,798 B | [Stage 2](internals/stage2.md) |
-| 2b | Scheme | host compiler | `bank-lifter.bin`, 8,155-B program | [Stage 2](internals/stage2.md) |
-| host | Python | — | lowered `.s0` | [Lowerers](internals/lowerers.md) |
-
-The chain in command form is in
-[Build K0](build.md#the-chain-in-one-view).
-
 ## Read the sources in this order
 
-If you want to learn compiler construction from this repository, read:
+If you want to learn compiler construction from this repository, read the
+rungs in order:
 
-1. **`selfhost/stage0/S0BAS.LST`** for the smallest complete compiler. It has
-   no abstractions to hide behind: one BASIC file, arrays, `GOSUB`s, and a
-   working XEX writer. Follow one `(poke 1536 7)` from line to file.
-2. **`selfhost/stage1/compiler.s0`** for the same ideas in S0. Compare the
+1. **`selfhost/stage0/S0TINY.LST`** for the base. It has no abstractions: one
+   BASIC file, a scan, 22 bytes, an XEX writer. Follow `(poke 1536 7)` from
+   line to file.
+2. **`selfhost/stage0/S0BAS.LST`** for the grown BASIC compiler. Compare its
+   tokenizer, hash table, and two passes with the previous rung. The comments
+   mark the blocks; the line-number table in the [Stage 0 page](internals/stage0.md)
+   maps them.
+3. **`selfhost/stage0/stage0.s0`** for K0M1. It is small enough to read in one
+   sitting and shows the same ABI on the target.
+4. **`selfhost/stage1/compiler.s0`** for the resident compiler. Compare the
    tokenizer, the two passes, and the expression generator with Stage 0. The
    code is longer, but the skeleton is the same.
-3. **`selfhost/stage2/expander.scm`** for token-level rewriting. It is a
+5. **`selfhost/stage2/expander.scm`** for token-level rewriting. It is a
    compiler pass whose input and output are both token streams.
-4. **`selfhost/stage2/lifter.scm`** for the ambitious part: lexical capture,
+6. **`selfhost/stage2/lifter.scm`** for the ambitious part: lexical capture,
    hidden definitions, a queued compiler, bank switching, and macro hygiene.
 
-The two trace tools print what the compilers actually produced:
+The trace tools print what the compilers actually produced:
 
 ```sh
 python3 selfhost/stage0/trace-s0.py   # BASIC compiler -> hello XEX bytes
@@ -194,8 +233,8 @@ buys and what it costs.
 
 ## Where to go next
 
-- Start at the smallest compiler: [Stage 0](internals/stage0.md).
-- See how K0 compiles itself: [Stage 1](internals/stage1.md).
+- Start at the base: [Stage 0](internals/stage0.md).
+- Follow the rungs to self-hosting: [Stage 1](internals/stage1.md).
 - See how the language grows without growing the compiler:
   [Stage 2](internals/stage2.md).
 - See what runs on the PC: [Host lowerers](internals/lowerers.md).
