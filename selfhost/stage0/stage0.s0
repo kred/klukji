@@ -1,5 +1,5 @@
 ; stage0.s0 -- minimal self-hosted S0 compiler (hello/poke milestone).
-; Reads D1:IN.S0 as one "(poke ADDR VALUE)" line, writes D1:OUT.XEX.
+; Reads D1:IN.S0 as one "(poke ADDR VALUE)" line, writes D1:OUT.COM.
 ; Code/data: filenames $0880/$0898/$08B0, line $0900, code buffer $0C00,
 ; header $0D00. IOCB #1 $0350, IOCB #2 $0360.
 (defun getc1 ()
@@ -120,9 +120,9 @@
 (aset! 2224 4 85)
 (aset! 2224 5 84)
 (aset! 2224 6 46)
-(aset! 2224 7 88)
-(aset! 2224 8 69)
-(aset! 2224 9 88)
+(aset! 2224 7 67)
+(aset! 2224 8 79)
+(aset! 2224 9 77)
 (poke 850 3)
 (poke 852 128)
 (poke 853 8)

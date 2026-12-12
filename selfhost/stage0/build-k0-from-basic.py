@@ -56,7 +56,7 @@ def main():
             loader, SRC, checkdir]):
         print("FAIL: loader did not self-compile")
         return 1
-    again = os.path.join(checkdir, "OUT.XEX")
+    again = os.path.join(checkdir, "OUT.COM")
     if open(loader, "rb").read() != open(again, "rb").read():
         print("FAIL: self-compiled loader differs")
         return 1

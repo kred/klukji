@@ -29,7 +29,7 @@ def compile_with_basic(source, workdir, listing=LISTING, timeout=1800):
     with open(listing_copy, "w") as f:
         f.write(open(listing).read().replace("D1:", "H1:"))
     atari_eol(os.path.join(workdir, "STAGE0.S0"), open(source).read())
-    for name in ("TMP.S0", "OUT.XEX", "pokey.dat"):
+    for name in ("TMP.S0", "OUT.COM", "pokey.dat"):
         try:
             os.remove(os.path.join(workdir, name))
         except FileNotFoundError:
@@ -65,7 +65,7 @@ def compile_with_basic(source, workdir, listing=LISTING, timeout=1800):
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
-    out = os.path.join(workdir, "OUT.XEX")
+    out = os.path.join(workdir, "OUT.COM")
     return status, out if os.path.exists(out) else None
 
 

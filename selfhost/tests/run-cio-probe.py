@@ -85,7 +85,7 @@ def compile_probe(listing):
     os.makedirs(WORK, exist_ok=True)
     atari_eol(os.path.join(WORK, "STAGE0.S0"), open(PROBE).read())
     atari_eol(os.path.join(WORK, "IN.S0"), open(PROBE).read())
-    for f in ("TMP.S0", "OUT.XEX", "pokey.dat"):
+    for f in ("TMP.S0", "OUT.COM", "pokey.dat"):
         try:
             os.remove(os.path.join(WORK, f))
         except FileNotFoundError:
@@ -131,7 +131,7 @@ def main():
     if status != 42:
         print(f"compile failed: pokey {status}")
         return 1
-    out = os.path.join(WORK, "OUT.XEX")
+    out = os.path.join(WORK, "OUT.COM")
     mem, segs, run, raw = load_xex(out)
     cpu = CPU(mem)
     cpu.pc = run

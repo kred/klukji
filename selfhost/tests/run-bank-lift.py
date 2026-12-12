@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compile and run a nested/capture lambda probe through the bank-2 lifter."""
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
@@ -43,6 +44,8 @@ NEW_RUNPASS = (
     "(set! nt (abyte 46081 0)) (set! tp (abyte 46082 0)) "
     "(set! sn (abyte 46083 0)) (jsr 32768) "
     "(set! nt (abyte 46081 0)) (set! tp (abyte 46082 0)) (compf))")
+
+RUNPASS_RE = re.compile(r"\(begin \(aset! 46081 0 nt\).*?\(compf\)\)", re.S)
 
 
 def wrap(text):
@@ -87,15 +90,15 @@ def build_k0():
         forms.append(f"(aset! 45264 {i} {b})")
     idx = s.index("(ovl)\n(openin)")
     s = s[:idx] + "(ovl)\n" + "\n".join(forms) + "\n(openin)" + s[idx + len("(ovl)\n(openin)"):]
-    assert OLD_RUNPASS in s, "runpass patch target not found"
-    s = s.replace(OLD_RUNPASS, NEW_RUNPASS, 1)
+    s, n = RUNPASS_RE.subn(NEW_RUNPASS, s, count=1)
+    assert n == 1, "runpass patch target not found"
     s = wrap(s)
     os.makedirs(WORK, exist_ok=True)
     with open(os.path.join(WORK, "K0BANK.S0"), "wb") as f:
         for line in s.splitlines():
             f.write(line.encode("latin-1") + b"\x9b")
     try:
-        os.remove(os.path.join(WORK, "OUT.XEX"))
+        os.remove(os.path.join(WORK, "OUT.COM"))
     except FileNotFoundError:
         pass
     mem, segs, run, raw = load_xex(BASE)
@@ -106,11 +109,11 @@ def build_k0():
     cio.named["D1:LAYER2.BIN"] = open(LIFTER, "rb").read()
     cpu.cio_hook = cio.handle
     cpu.run(250_000_000)
-    if cpu.mem[53760] != 42 or not os.path.exists(os.path.join(WORK, "OUT.XEX")):
+    if cpu.mem[53760] != 42 or not os.path.exists(os.path.join(WORK, "OUT.COM")):
         print(f"FAIL: bank lift K0 build marker {cpu.mem[53760]} error {cpu.mem[53761]}")
         return None
     bank_k0 = os.path.join(WORK, "K0BANKLIFT.XEX")
-    os.replace(os.path.join(WORK, "OUT.XEX"), bank_k0)
+    os.replace(os.path.join(WORK, "OUT.COM"), bank_k0)
     return bank_k0
 
 
@@ -127,7 +130,7 @@ def run_case(bank_k0, name, lines, want):
     cio.named["D1:LAYER2.BIN"] = open(LIFTER, "rb").read()
     cpu.cio_hook = cio.handle
     cpu.run(150_000_000)
-    out = os.path.join(WORK, "OUT.XEX")
+    out = os.path.join(WORK, "OUT.COM")
     if cpu.mem[53760] != 42 or not os.path.exists(out):
         print(f"FAIL {name}: lifter marker {cpu.mem[53760]} "
               f"error {cpu.mem[53761]} pc ${cpu.pc:04X}")
@@ -138,7 +141,7 @@ def run_case(bank_k0, name, lines, want):
     ocpu.sp = 0xFD
     ocpu.run(2_000_000)
     got = ocpu.mem[0x0900]
-    print(f"{name}: OUT.XEX {len(oraw)} bytes, $0900 = {got} (want {want})")
+    print(f"{name}: OUT.COM {len(oraw)} bytes, $0900 = {got} (want {want})")
     try:
         os.remove(out)
     except FileNotFoundError:

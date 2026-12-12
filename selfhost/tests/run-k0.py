@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Run the Stage-0-built K0 compiler and check its output XEX.
+"""Run the Stage-0-built K0 compiler and check its output binary load file.
 
 K0BASIC.XEX is expected at atari/tests/tmp/k0/K0BASIC.XEX (or a K0 image
 passed as argv[1]). The harness implements real Atari IOCB semantics and maps
-D1:IN.S0, D1:TMP.S0, D1:OUT.XEX to the work directory.
+D1:IN.S0, D1:TMP.S0, D1:OUT.COM to the work directory.
 """
 import io
 import os
@@ -78,8 +78,8 @@ class CioFiles:
                 data = bytes(item[1])
                 name = item[2]
                 self.named[name] = data
-                if name.endswith("OUT.XEX"):
-                    open(os.path.join(self.workdir, "OUT.XEX"), "wb").write(data)
+                if name.endswith("OUT.COM"):
+                    open(os.path.join(self.workdir, "OUT.COM"), "wb").write(data)
             else:
                 item[1].close()
         else:
@@ -101,7 +101,7 @@ def main():
         return 1
     test_src = sys.argv[2] if len(sys.argv) > 2 else os.path.join(TESTS, "hello.s0")
     atari_eol(os.path.join(WORK, "IN.S0"), open(test_src).read())
-    for f in ("OUT.XEX", "K0OUT.XEX"):
+    for f in ("OUT.COM", "K0OUT.COM"):
         try:
             os.remove(os.path.join(WORK, f))
         except FileNotFoundError:
@@ -116,12 +116,12 @@ def main():
     if cpu.mem[53760] != 42:
         print(f"K0 did not finish: marker {cpu.mem[53760]}, pc ${cpu.pc:04X}")
         return 1
-    out = os.path.join(WORK, "OUT.XEX")
+    out = os.path.join(WORK, "OUT.COM")
     if not os.path.exists(out):
-        print("K0 finished but wrote no OUT.XEX")
+        print("K0 finished but wrote no OUT.COM")
         return 1
     if os.path.getsize(out) < 8:
-        print(f"K0 OUT.XEX is too small: {os.path.getsize(out)}")
+        print(f"K0 OUT.COM is too small: {os.path.getsize(out)}")
         return 1
     omem, oseg, orun, oraw = load_xex(out)
     ocpu = CPU(omem)
@@ -131,7 +131,7 @@ def main():
     addr = int(sys.argv[3], 0) if len(sys.argv) > 3 else 0x0600
     want = int(sys.argv[4], 0) if len(sys.argv) > 4 else 7
     got = ocpu.mem[addr]
-    print(f"k0: XEX sets ${addr:04X} = {got} (expect {want})")
+    print(f"k0: output sets ${addr:04X} = {got} (expect {want})")
     return 0 if got == want else 1
 
 

@@ -27,7 +27,7 @@ def main():
         for line in open(SRC).read().splitlines():
             f.write(line.encode("latin-1") + b"\x9b")
     try:
-        os.remove(os.path.join(WORK, "OUT.XEX"))
+        os.remove(os.path.join(WORK, "OUT.COM"))
     except FileNotFoundError:
         pass
     mem, segs, run, raw = load_xex(k0self)
@@ -39,7 +39,7 @@ def main():
     cpu.run(250_000_000)
     print(f"marker {cpu.mem[53760]} error {cpu.mem[53761]} pc ${cpu.pc:04X} "
           f"steps {cpu.steps} read {cio.total_read}")
-    path = os.path.join(WORK, "OUT.XEX")
+    path = os.path.join(WORK, "OUT.COM")
     if cpu.mem[53760] != 42 or not os.path.exists(path):
         print("FAIL: loader K0 did not build")
         return 1

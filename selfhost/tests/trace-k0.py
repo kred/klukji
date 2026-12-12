@@ -112,7 +112,7 @@ def dump_symbols(mem, params):
 
 def dump_xex(path):
     mem, segs, run, raw = load_xex(path)
-    print(f"\nOUT.XEX: {len(raw)} bytes, run ${run:04X}")
+    print(f"\nOUT.COM: {len(raw)} bytes, run ${run:04X}")
     for addr, _, data in segs:
         print(f"  segment ${addr:04X}-${addr + len(data) - 1:04X} "
               f"({len(data)} bytes)")
@@ -133,7 +133,7 @@ def main():
     os.makedirs(WORK, exist_ok=True)
     inp = os.path.join(WORK, "IN.S0")
     atari_eol(inp, open(src).read())
-    out = os.path.join(WORK, "OUT.XEX")
+    out = os.path.join(WORK, "OUT.COM")
     try:
         os.remove(out)
     except FileNotFoundError:

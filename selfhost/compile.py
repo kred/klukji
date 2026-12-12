@@ -2,7 +2,7 @@
 """Compile an S0 program with the on-target K0 compiler.
 
 Usage:
-    python3 selfhost/compile.py SOURCE.s0 [-o OUT.XEX] [--run]
+    python3 selfhost/compile.py SOURCE.s0 [-o SOURCE.xex] [--run]
 
 K0 itself runs on an Atari.  This script runs the same compiler image in a
 small Python 6502 emulator with DOS file calls, so you do not need an
@@ -41,7 +41,7 @@ def compile_source(source, compiler):
     work = os.path.join(ROOT, "atari", "tests", "tmp", "k0-compile",
                         os.path.splitext(os.path.basename(source))[0])
     os.makedirs(work, exist_ok=True)
-    out = os.path.join(work, "OUT.XEX")
+    out = os.path.join(work, "OUT.COM")
     try:
         os.remove(out)
     except FileNotFoundError:
@@ -51,7 +51,7 @@ def compile_source(source, compiler):
         text=True, capture_output=True)
     if proc.returncode != 0 or not os.path.exists(out):
         tail = "\n".join((proc.stdout + proc.stderr).strip().splitlines()[-4:])
-        sys.exit("K0 did not produce OUT.XEX:\n" + tail +
+        sys.exit("K0 did not produce OUT.COM:\n" + tail +
                  "\nSee docs/reference/k0.md#errors-and-diagnostics "
                  "for the error codes.")
     return out

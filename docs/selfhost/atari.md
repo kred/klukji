@@ -106,7 +106,7 @@ stage-by-stage build is in [Build K0](build.md).
 3. Runs K0 with `D1:LAYER1.BIN` set to
    `selfhost/stage2/expander.bin`.
 4. Checks that the code ends below `$8000`, then copies the compiler's
-   `OUT.XEX` to `SOURCE.xex` next to your source.
+   `OUT.COM` to `SOURCE.xex` next to your source.
 
 The compiler really is K0 — the same 18,640-byte image that runs on the
 Atari. The Python harness only supplies the CPU and the DOS file calls.
@@ -216,9 +216,9 @@ use the extension to decide what to load. `.COM` is the Atari DOS convention;
 pressing Reset would start the compiler again instead of returning to DOS.
 Name it `K0.COM` and load it from the DOS menu.
 
-The loader reads `IN.S0`, writes `TMP.S0` (the raw code) and then `OUT.XEX`
+The loader reads `IN.S0`, writes `TMP.S0` (the raw code) and then `OUT.COM`
 (the executable) on the same disk. The disk must have room for the source,
-`TMP.S0`, `OUT.XEX`, and the two compiler files. The Tetris source is about
+`TMP.S0`, `OUT.COM`, and the two compiler files. The Tetris source is about
 30 KB and needs room for two more files of similar size, so the automated
 Tetris run removes unused DOS utilities first; do the same on a manually
 prepared disk.
@@ -248,20 +248,17 @@ before copying. The PC-side `compile.py` converts automatically.
 2. In the DOS menu choose **L (Binary Load)** and enter `D1:K0.COM`. K0
    loads `LAYER1.BIN` and starts compiling.
 3. Wait until the disk stops. K0 does not print anything to the screen. When
-   it finishes it writes `OUT.XEX` and stops in a loop; press **Reset**. DOS
+   it finishes it writes `OUT.COM` and stops in a loop; press **Reset**. DOS
    boots to its menu; nothing starts automatically because the disk has no
    `AUTORUN.SYS`.
-4. Rename `OUT.XEX` to `OUT.COM` with the DOS rename command. (Or skip the
-   rename and load `D1:OUT.XEX` directly; DOS reads the binary header, not
-   the extension.)
-5. Choose **L (Binary Load)** again and enter `D1:OUT.COM` to run your
+4. Choose **L (Binary Load)** again and enter `D1:OUT.COM` to run your
    program. If the program returns, you are back at the DOS menu; if it
    loops, press Reset.
 
-You can also copy `OUT.XEX` to your PC and run it with
-`atari800 -xl -nobasic -run OUT.XEX`.
+You can also copy `OUT.COM` to your PC and run it with
+`atari800 -xl -nobasic -run OUT.COM`.
 
-If `OUT.XEX` does not appear, the compiler hit an error. The error code is
+If `OUT.COM` does not appear, the compiler hit an error. The error code is
 in memory at `$D201` (53761); the code table is in the
 [K0 Reference](../reference/k0.md#errors-and-diagnostics). There is no
 on-screen error message.
@@ -273,7 +270,7 @@ not the interactive flow above: an `AUTORUN.SYS` reruns on every reset.
 ### Automating the DOS disk on a PC
 
 `selfhost/stage2/run-dos25.sh` builds this disk layout in an ATR,
-boots atari800, and reads `OUT.XEX` back. It defaults to the Tetris source
+boots atari800, and reads `OUT.COM` back. It defaults to the Tetris source
 and the loader compiler; build Tetris first if you use the defaults. Its
 arguments are:
 
@@ -287,7 +284,7 @@ The script needs:
 - the `atr` disk tool, set with `ATR=/path/to/atr`.
 
 The ATR listing after a run shows `autorun.sys (load=2000-68c3 run=2000)`
-and `out.xex (load=2000-7dac run=2000)`. DOS 2.5 booted and ran the first;
+and `out.com (load=2000-7dac run=2000)`. DOS 2.5 booted and ran the first;
 the second is the Tetris output. Same format, different names.
 
 It is the same path the automated tests use; see
@@ -335,7 +332,7 @@ The most common limits:
 | Symptom | Likely cause | Where to look |
 | --- | --- | --- |
 | `missing source` | Wrong path | Pass the `.s0` file path |
-| `K0 did not produce OUT.XEX` with error code 11 | Wrong number of arguments at a call | Count the `defun` parameters and the call arguments |
+| `K0 did not produce OUT.COM` with error code 11 | Wrong number of arguments at a call | Count the `defun` parameters and the call arguments |
 | Error code 1 | Two `defun`s with the same 8-character name | Shorten or rename |
 | Error code 21 | One form is over 1 KB, or the program has an outer wrapper | Split the form; remove the wrapper |
 | Error code 24 | `LAYER1.BIN` missing from the disk | Put `expander.bin` on the disk as `LAYER1.BIN` |

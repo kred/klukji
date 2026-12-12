@@ -5,12 +5,12 @@ listing:
 
 | File | What |
 | --- | --- |
-| `S0BAS.LST` | tokens, symbols, expressions, control flow, procedures, two passes, XEX; DATA tables and block comments |
+| `S0BAS.LST` | tokens, symbols, expressions, control flow, procedures, two passes, binary load output; DATA tables and block comments |
 | `stage0.s0` | K0M1, the first Stage-1 source, not the Stage-0 compiler |
 | `build-stage0.py` | compile K0M1 with S0BAS and run it |
 | `build-k0-from-basic.py` | build the current Stage-1 source from scratch and close the fixpoint |
 | `basic_build.py` | shared atari800 runner for the BASIC compiler |
-| `trace-s0.py` | compile one source and print the generated XEX bytes |
+| `trace-s0.py` | compile one source and print the generated load-file bytes |
 
 ## Build it
 
@@ -19,16 +19,16 @@ From the repository root:
 ```sh
 python3 selfhost/stage0/build-stage0.py
 # K0BASIC.XEX: 2376 bytes
-# k0: XEX sets $0600 = 7 (expect 7)
+# k0: output sets $0600 = 7 (expect 7)
 ```
 
 The strong test builds the current Stage-1 source with Stage 0:
 
 ```sh
 python3 selfhost/stage0/build-k0-from-basic.py
-# K0STAGE0.XEX: 19792 bytes 4ae7db69465b4e29
-# K0M4_LOADER.XEX: 18640 bytes beb735ad7d75f6ff
-# fixpoint: IDENTICAL beb735ad7d75f6ff
+# K0STAGE0.XEX: 19792 bytes 42dd03559af7f284
+# K0M4_LOADER.XEX: 18640 bytes c8e7b236d1803a51
+# fixpoint: IDENTICAL c8e7b236d1803a51
 ```
 
 The BASIC compiler's form buffer is 319 bytes. It started at 255 bytes, but
@@ -38,7 +38,7 @@ for comments and DATA tables.
 
 Outputs go under `atari/tests/tmp/`. The scripts copy the listing to a virtual
 disk, write the source as `STAGE0.S0` with Atari `$9B` line endings, run
-atari800 in BASIC, and collect `OUT.XEX`.
+atari800 in BASIC, and collect `OUT.COM`.
 
 ## On a real 130XE
 
@@ -47,7 +47,7 @@ with BASIC enabled, then:
 
 1. `ENTER "D1:S0BAS.LST"` and press RETURN.
 2. `RUN` and press RETURN.
-3. When it finishes, `OUT.XEX` is on the disk.
+3. When it finishes, `OUT.COM` is on the disk.
 
 Every line of `STAGE0.S0` must end with byte `$9B` (the RETURN key byte).
 PC/Mac text files use `$0A`; convert them first.

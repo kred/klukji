@@ -28,7 +28,7 @@ The code in this repository is the endpoint of a bootstrap, not a first draft.
 That is the root cause of a real documentation problem:
 
 - Stage 0 was written to compile the final K0 source, so its BASIC listing has
-  the full tokenizer, symbol table, two passes, expression generator, and XEX
+  the full tokenizer, symbol table, two passes, expression generator, and binary-load
   writer from the beginning. It does not look like a learner's first BASIC
   program because it is not one.
 - Stage 1 was written for the 64 KB target, so `compiler.s0` uses compact
@@ -88,7 +88,7 @@ source text
   -> pass 1: read, expand, lay out (no output)
   -> pass 2: read, expand, emit bytes
   -> TMP.S0 (raw code)
-  -> OUT.XEX (header + code + run address)
+  -> OUT.COM (header + code + run address)
 ```
 
 The details change, the shape does not.
@@ -164,7 +164,7 @@ Each form is generated into a small buffer: 319 bytes in the grown Stage 0,
 1 KB in Stage 1. When the form is complete, the buffer is flushed to `TMP.S0`;
 the file, not RAM, holds the whole program.
 
-After pass 2, the XEX writer puts a load header in front, copies `TMP.S0`
+After pass 2, the load-file writer puts a load header in front, copies `TMP.S0`
 through a small buffer, appends the run address, and closes the file. This is
 why a 64 KB machine can compile a 24 KB program: only one form is in the code
 buffer at a time.
@@ -210,8 +210,8 @@ rungs in order:
 The trace tools print what the compilers actually produced:
 
 ```sh
-python3 selfhost/stage0/trace-s0.py   # BASIC compiler -> hello XEX bytes
-python3 selfhost/tests/trace-k0.py    # K0 -> tokens, symbols, XEX bytes
+python3 selfhost/stage0/trace-s0.py   # BASIC compiler -> hello load bytes
+python3 selfhost/tests/trace-k0.py    # K0 -> tokens, symbols, load bytes
 ```
 
 ## What the design deliberately does not do

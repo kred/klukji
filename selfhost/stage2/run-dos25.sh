@@ -2,7 +2,7 @@
 # Compile the full lowered TETRIS source under DOS 2.5 on an ATR.
 #
 # Usage: run-dos25.sh [compiler.xex] [source.s0] [overlay.bin]
-# Compile an S0 source under DOS 2.5 and read OUT.XEX back.
+# Compile an S0 source under DOS 2.5 and read OUT.COM back.
 # Defaults: the verified loader K0, the lowered Tetris, and expander.bin.
 # Requires the DOS-disk tool 'atr' (ATR=... to override).
 set -eu
@@ -44,7 +44,7 @@ done
 if [ -f "$OVERLAY" ]; then
     "$ATR" "$WORK/dos.atr" put "$OVERLAY" LAYER1.BIN
 fi
-rm -f "$WORK/pokey.dat" "$WORK/OUT.XEX"
+rm -f "$WORK/pokey.dat" "$WORK/OUT.COM"
 
 cd "$ROOT/atari"
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
@@ -69,12 +69,12 @@ if not frame or frame[0] != 42:
 PY
 
 "$ATR" "$WORK/dos.atr" ls -l | sed -n '1,12p'
-"$ATR" "$WORK/dos.atr" get out.xex "$WORK/OUT.XEX"
+"$ATR" "$WORK/dos.atr" get out.com "$WORK/OUT.COM"
 if [ "$SRC" = "$DEFAULT_SRC" ] && [ -f "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX" ]; then
-    shasum -a 256 "$WORK/OUT.XEX" "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX"
-    cmp "$WORK/OUT.XEX" "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX" &&
-        echo "PASS: DOS-built TETRIS.XEX is byte-identical to the PC-side K0 build"
+    shasum -a 256 "$WORK/OUT.COM" "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX"
+    cmp "$WORK/OUT.COM" "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX" &&
+        echo "PASS: DOS-built OUT.COM is byte-identical to the PC-side TETRIS.XEX build"
 else
-    shasum -a 256 "$WORK/OUT.XEX"
-    echo "DOS-built OUT.XEX: $WORK/OUT.XEX"
+    shasum -a 256 "$WORK/OUT.COM"
+    echo "DOS-built OUT.COM: $WORK/OUT.COM"
 fi

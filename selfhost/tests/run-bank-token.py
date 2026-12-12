@@ -77,7 +77,7 @@ def main():
         for line in s.splitlines():
             f.write(line.encode("latin-1") + b"\x9b")
     try:
-        os.remove(os.path.join(WORK, "OUT.XEX"))
+        os.remove(os.path.join(WORK, "OUT.COM"))
     except FileNotFoundError:
         pass
     mem, segs, run, raw = load_xex(BASE)
@@ -88,11 +88,11 @@ def main():
     cio.named["D1:LAYER2.BIN"] = TOKEN
     cpu.cio_hook = cio.handle
     cpu.run(250_000_000)
-    if cpu.mem[53760] != 42 or not os.path.exists(os.path.join(WORK, "OUT.XEX")):
+    if cpu.mem[53760] != 42 or not os.path.exists(os.path.join(WORK, "OUT.COM")):
         print(f"FAIL: bank token K0 build marker {cpu.mem[53760]} error {cpu.mem[53761]}")
         return 1
     bank_k0 = os.path.join(WORK, "K0BANKTOKEN.XEX")
-    os.replace(os.path.join(WORK, "OUT.XEX"), bank_k0)
+    os.replace(os.path.join(WORK, "OUT.COM"), bank_k0)
 
     test = "(poke 2304 7)\n"
     with open(os.path.join(WORK, "IN.S0"), "wb") as f:
@@ -109,7 +109,7 @@ def main():
     marker = cpu.mem[0x0900]
     nt = cpu.mem[0x0901]
     tok0 = cpu.mem[0x0902]
-    out = os.path.join(WORK, "OUT.XEX")
+    out = os.path.join(WORK, "OUT.COM")
     if cpu.mem[53760] != 42 or nt == 0 or tok0 != 1 or not os.path.exists(out):
         print(f"FAIL: token service nt={nt} tok0={tok0} K0={cpu.mem[53760]} error={cpu.mem[53761]}")
         return 1

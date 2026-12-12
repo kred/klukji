@@ -82,8 +82,8 @@ class CioFiles:
                 data = bytes(item[1])
                 name = item[2]
                 self.named[name] = data
-                if name.endswith("OUT.XEX"):
-                    open(os.path.join(self.workdir, "OUT.XEX"), "wb").write(data)
+                if name.endswith("OUT.COM"):
+                    open(os.path.join(self.workdir, "OUT.COM"), "wb").write(data)
             else:
                 item[1].close()
         else:

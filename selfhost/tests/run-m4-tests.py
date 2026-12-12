@@ -62,7 +62,7 @@ def run_one(k0, src, work, addr, want):
     os.makedirs(work, exist_ok=True)
     inp = os.path.join(work, "IN.S0")
     atari_eol(inp, open(os.path.join(ROOT, "selfhost", "tests", src)).read())
-    out = os.path.join(work, "OUT.XEX")
+    out = os.path.join(work, "OUT.COM")
     try:
         os.remove(out)
     except FileNotFoundError:
@@ -77,7 +77,7 @@ def run_one(k0, src, work, addr, want):
     if cpu.mem[53760] != 42:
         return False, f"compiler marker {cpu.mem[53760]} code {cpu.mem[53761]}"
     if not os.path.exists(out):
-        return False, "no OUT.XEX"
+        return False, "no OUT.COM"
     omem, oseg, orun, oraw = load_xex(out)
     ocpu = CPU(omem)
     ocpu.pc = orun

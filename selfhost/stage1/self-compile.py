@@ -26,7 +26,7 @@ def main():
     os.makedirs(workdir, exist_ok=True)
     inp = os.path.join(workdir, "IN.S0")
     atari_eol(inp, open(source).read())
-    out = os.path.join(workdir, "OUT.XEX")
+    out = os.path.join(workdir, "OUT.COM")
     for f in (out,):
         try:
             os.remove(f)
@@ -55,7 +55,7 @@ def main():
               f"pc ${cpu.pc:04X}, steps {done}")
         return 1
     if not os.path.exists(out):
-        print("FAILED: K0 finished but wrote no OUT.XEX")
+        print("FAILED: K0 finished but wrote no OUT.COM")
         return 1
     print(f"OK: {out} {os.path.getsize(out)} bytes, steps {done}")
     return 0

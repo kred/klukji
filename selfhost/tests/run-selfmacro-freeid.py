@@ -39,7 +39,7 @@ def main():
     inp = os.path.join(WORK, "IN.S0")
     atari_eol(inp, open(SRC).read())
     try:
-        os.remove(os.path.join(WORK, "OUT.XEX"))
+        os.remove(os.path.join(WORK, "OUT.COM"))
     except FileNotFoundError:
         pass
     mem, segs, run, raw = load_xex(bank_k0)
@@ -50,7 +50,7 @@ def main():
     cio.named["D1:LAYER2.BIN"] = open(LIFTER, "rb").read()
     cpu.cio_hook = cio.handle
     cpu.run(150_000_000)
-    out = os.path.join(WORK, "OUT.XEX")
+    out = os.path.join(WORK, "OUT.COM")
     if cpu.mem[53760] != 42 or not os.path.exists(out):
         print(f"FAIL: self-hosted macro marker {cpu.mem[53760]} "
               f"error {cpu.mem[53761]} pc ${cpu.pc:04X}")

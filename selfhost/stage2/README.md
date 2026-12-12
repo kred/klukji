@@ -55,7 +55,7 @@ ATR=/path/to/atr ./selfhost/stage2/run-dos25.sh
 ```
 
 It writes the loader as `AUTORUN.SYS`, the expander as `LAYER1.BIN`, and the
-lowered source as `IN.S0`; boots atari800; reads `OUT.XEX` back; and checks
+lowered source as `IN.S0`; boots atari800; reads `OUT.COM` back; and checks
 the POKEY success marker. The final `cmp` must be silent.
 
 The script takes `[compiler.xex] [source.s0] [overlay.bin]`, so it also

@@ -3,7 +3,7 @@
 > Archived layer-by-layer development log (Stages 0-8). For the current
 > state see [`STATUS.md`](STATUS.md); for orientation see
 > [`README.md`](README.md). Entries below are historical and may describe
-> superseded sizes and shapes.
+> superseded sizes, shapes, and filename conventions.
 
 Stage 0 (`selfhost/stage0/S0BAS.LST`) now implements the S0 subset documented
 in `S0.md`:

@@ -6,7 +6,7 @@
 ; Symbols: $A000-$A6FF (8 columns x 224); KI/AD/IC/PB $A700-$AC3F.
 ; HDR $AC40; FP $AC50/$AC90; FT $ACD0; FK $AD10; LP $AD50/$AD90;
 ; SEQ $ADD0; stacks $AE40-$AF9F; line $B000; filenames $B0D0;
-; token name $B100; CIO byte $B110; XEX buffer $B200; params $B300.
+; token name $B100; CIO byte $B110; load buffer $B200; params $B300.
 ; Tokens: TT $7000, TVL $7200, TVH $7400 (512 entries).
 ; Code buffer: four 256-byte pages at $7600-$79FF.
 ; --- I/O: CIO byte reads, 4-page code buffer, TMP writes ---
@@ -400,7 +400,7 @@
             (set! eb 96) (emit)
             (if (= bd 1) (begin (set! pl (abyte 46085 0)) (place)))) (comp2))
         (comp2)) (comp2)) (fin1) (fin2) 0))
-; --- XEX WRITER: TMP.S0 -> OUT.XEX ---
+; --- BINARY LOAD WRITER: TMP.S0 -> OUT.COM ---
 (defun xhdr1 ()
   (begin (aset! 44096 0 255) (aset! 44096 1 255) (aset! 44096 2 0)
     (aset! 44096 3 32) 0))
@@ -813,9 +813,9 @@
 (aset! 45296 4 85)
 (aset! 45296 5 84)
 (aset! 45296 6 46)
-(aset! 45296 7 88)
-(aset! 45296 8 69)
-(aset! 45296 9 88)
+(aset! 45296 7 67)
+(aset! 45296 8 79)
+(aset! 45296 9 77)
 (aset! 45264 8 155)
 (aset! 45280 9 155)
 (aset! 45296 10 155)
@@ -842,7 +842,7 @@
 (aset! 46112 6 83)
 (aset! 46112 7 48)
 (aset! 46112 8 155)
-; --- STARTUP: PASS 1, PASS 2, XEX, SUCCESS MARKER ---
+; --- STARTUP: PASS 1, PASS 2, LOAD FILE, SUCCESS MARKER ---
 (set! pass 1)
 (poke 53762 1)
 (set! cll 3)

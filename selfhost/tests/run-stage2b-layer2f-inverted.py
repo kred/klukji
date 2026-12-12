@@ -29,7 +29,7 @@ def main():
         for line in open(SRC).read().splitlines():
             f.write(line.encode("latin-1") + b"\x9b")
     try:
-        os.remove(os.path.join(WORK, "OUT.XEX"))
+        os.remove(os.path.join(WORK, "OUT.COM"))
     except FileNotFoundError:
         pass
     mem, segs, run, raw = load_xex(K0)
@@ -39,7 +39,7 @@ def main():
     cio = CioFiles(os.path.join(WORK, "IN.S0"), WORK)
     cpu.cio_hook = cio.handle
     cpu.run(100_000_000)
-    path = os.path.join(WORK, "OUT.XEX")
+    path = os.path.join(WORK, "OUT.COM")
     if cpu.mem[53760] != 42 or not os.path.exists(path):
         print(f"FAIL: K0 marker {cpu.mem[53760]} error {cpu.mem[53761]}")
         return 1

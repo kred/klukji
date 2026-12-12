@@ -24,11 +24,11 @@ Stage 1  K0SELF.XEX + compiler.s0 + LAYER1.BIN
          K0STAGE0.XEX + compiler.s0
                                  -> K0M4_LOADER.XEX    same bytes
          K0M4_LOADER.XEX + compiler.s0
-                                 -> selfcheck/OUT.XEX  must equal the loader
+                                 -> selfcheck/OUT.COM  must equal the loader
 Stage 2  expander.scm            -> expander.bin       served as LAYER1.BIN
          tetris-native.scm       -> tetris.s0          via lower-to-s0.py
          tetris.s0 + loader      -> TETRIS.XEX         the game
-         TETRIS.XEX under DOS    -> OUT.XEX            must equal TETRIS.XEX
+         DOS build               -> OUT.COM            must equal TETRIS.XEX
 ```
 
 The loader is the hand-off point: Stage 1 produces it, and Stage 2 (and
@@ -80,7 +80,7 @@ make k0-tetris
 Expected hashes:
 
 ```text
-K0M4_LOADER.XEX   beb735ad7d75f6ffa0e055712a4fb3c526328c3180d2b3984e820e160ffc7e99
+K0M4_LOADER.XEX   c8e7b236d1803a5153b7fd794eb8acfaea23a78c0cc7a5a8c19e3cc4b0911f26
 TETRIS.XEX        e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
 ```
 
@@ -91,7 +91,7 @@ binary, so its hash is not the comparison here.
 ## Stage 0: the BASIC bootstrap
 
 `S0BAS.LST` is the grown compiler: tokens, symbols, expressions, control
-flow, procedures, two passes, and the XEX writer. It compiles K0M1 with:
+flow, procedures, two passes, and the load-file writer. It compiles K0M1 with:
 
 ```sh
 python3 selfhost/stage0/build-stage0.py
@@ -103,11 +103,11 @@ Expected result:
 
 ```text
 K0BASIC.XEX: 2376 bytes
-k0: XEX sets $0600 = 7 (expect 7)
+k0: output sets $0600 = 7 (expect 7)
 ```
 
 The output is `atari/tests/tmp/k0/K0BASIC.XEX`. This proves that BASIC can
-read S0 source, compile it, and write a working XEX.
+read S0 source, compile it, and write a working binary load file.
 
 The BASIC compiler is still tight: 224 symbols, 200-character lines, 31
 labels/fixups, and a 319-byte code buffer per form. The buffer started at 255
@@ -123,14 +123,13 @@ python3 selfhost/stage0/build-k0-from-basic.py
 ```
 
 ```text
-K0STAGE0.XEX: 19792 bytes 4ae7db69465b4e29
-K0M4_LOADER.XEX: 18640 bytes beb735ad7d75f6ff
-fixpoint: IDENTICAL beb735ad7d75f6ff
+K0STAGE0.XEX: 19792 bytes 42dd03559af7f284
+K0M4_LOADER.XEX: 18640 bytes c8e7b236d1803a51
+fixpoint: IDENTICAL c8e7b236d1803a51
 ```
 
-The result is a working K0. It is larger than the checked-in 18,044-byte seed
-because it comes from the current BASIC compiler rather than the older seed
-generation; the byte size is not the contract. It produces the same
+The result is a working K0. It is the same 19,792-byte Stage-0 build as the
+checked-in seed; the from-source path reproduces it. Both produce the same
 18,640-byte loader. The seed remains the fast path.
 
 The S0 regression suite uses the same BASIC compiler:
@@ -143,7 +142,7 @@ python3 selfhost/tests/run-s0-tests.py
 ## Stage 1: the resident compiler
 
 The input is `selfhost/stage1/compiler.s0`, the resident compiler source. You
-can start from the checked-in seed `selfhost/stage1/K0SELF.XEX` (18,044 bytes)
+can start from the checked-in seed `selfhost/stage1/K0SELF.XEX` (19,792 bytes)
 or from the from-source `K0STAGE0.XEX` (19,792 bytes). Both compile this
 source to the same loader image. The loader then proves the fixpoint below.
 
@@ -180,11 +179,11 @@ loader image:
 python3 selfhost/stage1/self-compile.py \
     atari/tests/tmp/k0loader/K0M4_LOADER.XEX \
     selfhost/stage1/compiler.s0 atari/tests/tmp/selfcheck
-cmp atari/tests/tmp/selfcheck/OUT.XEX atari/tests/tmp/k0loader/K0M4_LOADER.XEX
+cmp atari/tests/tmp/selfcheck/OUT.COM atari/tests/tmp/k0loader/K0M4_LOADER.XEX
 ```
 
 Expected result: the self-compile ends with
-`OK: .../OUT.XEX 18640 bytes`, and `cmp` prints nothing. Identical output is
+`OK: .../OUT.COM 18640 bytes`, and `cmp` prints nothing. Identical output is
 the self-hosting proof: the source and the compiler in hand agree.
 
 How the resident compiler is put together: [Stage 1 internals](internals/stage1.md).
@@ -268,7 +267,7 @@ How the expander, lifter, and lowerers work:
 
 The Tetris build under DOS 2.5 is the end-to-end check: the loader,
 expander, and lowered source go onto a DOS disk, and the resulting
-`OUT.XEX` must be byte-identical to the PC-side K0 build. The script names the
+`OUT.COM` must be byte-identical to the PC-side K0 build. The script names the
 loader `AUTORUN.SYS` so the emulator compiles without keyboard input; the
 interactive disk layout in [Using K0 on an Atari](atari.md#the-disk) uses
 `K0.COM` instead. DOS 2.5 calls the format a binary load file and conventionally
@@ -286,7 +285,7 @@ ATR=/path/to/atr ./selfhost/stage2/run-dos25.sh
 Expected result: the final POKEY frame starts with `42`, and:
 
 ```text
-PASS: DOS-built TETRIS.XEX is byte-identical to the PC-side K0 build
+PASS: DOS-built OUT.COM is byte-identical to the PC-side TETRIS.XEX build
 ```
 
 The same script accepts a custom source and compiler:
@@ -298,14 +297,14 @@ ATR=/path/to/atr ./selfhost/stage2/run-dos25.sh \
     selfhost/stage2/expander.bin
 ```
 
-The script writes `OUT.XEX` back to
-`atari/tests/tmp/dos25tetris/OUT.XEX`.
+The script writes `OUT.COM` back to
+`atari/tests/tmp/dos25tetris/OUT.COM`.
 
 ## Checked-in binaries
 
 | File | Size | Why it is checked in |
 | --- | --- | --- |
-| `selfhost/stage1/K0SELF.XEX` | 18,044 B | Fast-path starting tool for the loader build; an older Stage-0 image |
+| `selfhost/stage1/K0SELF.XEX` | 19,792 B | Fast-path starting tool for the loader build; the current Stage-0 image |
 | `selfhost/stage2/expander.bin` | 7,798 B | The loader needs it as `LAYER1.BIN`; avoids a CHICKEN build for every user |
 | `selfhost/stage2/bank-lifter.bin` | 16,337 B | Optional closure/macro overlay; avoids a CHICKEN build |
 | `selfhost/stage2/bank-*.bin` | small | Bank-2 queue, prep/finish, and loader services used by the probes |

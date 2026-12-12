@@ -17,7 +17,7 @@ Rung 2 is an archive. The current build uses rung 3.
 | File | What |
 | --- | --- |
 | `compiler.s0` | Resident compiler source (rung 3) |
-| `K0SELF.XEX` | Fast-path seed compiler, 18,044 bytes; an older Stage-0 build |
+| `K0SELF.XEX` | Fast-path seed compiler, 19,792 bytes; the current Stage-0 build |
 | `build-k0-loader.py` | Seed or K0STAGE0 compiles `compiler.s0` → loader image |
 | `self-compile.py` | Run any K0 image on a `.s0` source |
 | `runk0lib.py` | CIO harness shared by the builds and probes |
@@ -51,7 +51,7 @@ then the fixpoint. The seed remains the fast path.
 python3 selfhost/stage1/self-compile.py \
     atari/tests/tmp/k0loader/K0M4_LOADER.XEX \
     selfhost/stage1/compiler.s0 atari/tests/tmp/selfcheck
-cmp atari/tests/tmp/selfcheck/OUT.XEX atari/tests/tmp/k0loader/K0M4_LOADER.XEX
+cmp atari/tests/tmp/selfcheck/OUT.COM atari/tests/tmp/k0loader/K0M4_LOADER.XEX
 ```
 
 Expected: `OK: ... 18640 bytes`, and `cmp` prints nothing.

@@ -55,7 +55,7 @@ Expected:
 
 ```text
 K0BASIC.XEX: 2376 bytes
-k0: XEX sets $0600 = 7 (expect 7)
+k0: output sets $0600 = 7 (expect 7)
 ```
 
 The from-source chain is the strong test: the same BASIC compiler builds the
@@ -67,9 +67,9 @@ python3 selfhost/stage0/build-k0-from-basic.py
 ```
 
 ```text
-K0STAGE0.XEX: 19792 bytes 4ae7db69465b4e29
-K0M4_LOADER.XEX: 18640 bytes beb735ad7d75f6ff
-fixpoint: IDENTICAL beb735ad7d75f6ff
+K0STAGE0.XEX: 19792 bytes 42dd03559af7f284
+K0M4_LOADER.XEX: 18640 bytes c8e7b236d1803a51
+fixpoint: IDENTICAL c8e7b236d1803a51
 ```
 
 The S0 regression suite compiles eight checked-in programs and compares their
@@ -123,10 +123,10 @@ Expected: `m4-tests: 34/34 passed`.
 python3 selfhost/stage1/self-compile.py \
     atari/tests/tmp/k0loader/K0M4_LOADER.XEX \
     selfhost/stage1/compiler.s0 atari/tests/tmp/selfcheck
-cmp atari/tests/tmp/selfcheck/OUT.XEX atari/tests/tmp/k0loader/K0M4_LOADER.XEX
+cmp atari/tests/tmp/selfcheck/OUT.COM atari/tests/tmp/k0loader/K0M4_LOADER.XEX
 ```
 
-Expected: the run ends with `OK: .../OUT.XEX 18640 bytes` and `cmp` prints
+Expected: the run ends with `OK: .../OUT.COM 18640 bytes` and `cmp` prints
 nothing. The loader recompiles its own source to the same bytes. This is the
 central self-hosting proof.
 
@@ -136,14 +136,13 @@ central self-hosting proof.
 loader. Its SHA-256 is:
 
 ```text
-d89720a5957b9b844ae2e618a7824da8af2aef7a04b4b6df7fb13b199419e264
+42dd03559af7f284248edea62f491ff9c255271730fe250be41813067ec57c47
 ```
 
-It is an older 18,044-byte Stage-0 build. The current Stage-0 compiler builds
-the same `compiler.s0` from scratch into a 19,792-byte `K0STAGE0.XEX`; both
-images produce the same 18,640-byte loader. The seed is checked in for speed,
-not because the Stage-0 path is missing. The from-source test above is the
-reproducibility proof.
+It is the current 19,792-byte Stage-0 build. The from-source path rebuilds
+the same `compiler.s0` into a 19,792-byte `K0STAGE0.XEX`; both images produce
+the same 18,640-byte loader. The seed is checked in for speed, and the
+from-source test above is the reproducibility proof.
 
 ## Stage 2: overlays and lowerers
 
@@ -274,12 +273,12 @@ Expected:
 
 ```text
 DOS 2.5 final POKEY frame [42, ...]
-PASS: DOS-built TETRIS.XEX is byte-identical to the PC-side K0 build
+PASS: DOS-built OUT.COM is byte-identical to the PC-side TETRIS.XEX build
 ```
 
 The script writes the disk with the loader as `AUTORUN.SYS`, the expander as
 `LAYER1.BIN`, and the lowered Tetris as `IN.S0`, boots atari800, and reads
-`OUT.XEX` back. `AUTORUN.SYS` is for hands-free emulator testing; the
+`OUT.COM` back. `AUTORUN.SYS` is for hands-free emulator testing; the
 interactive disk layout uses `K0.COM` (see
 [Using K0 on an Atari](atari.md#the-disk)).
 
@@ -308,7 +307,7 @@ Two small tools print what the compilers actually produced. They are not
 pass/fail tests; they are for reading the internals:
 
 ```sh
-python3 selfhost/stage0/trace-s0.py   # BASIC -> source -> 34-byte hello XEX
+python3 selfhost/stage0/trace-s0.py   # BASIC -> source -> 34-byte hello load file
 python3 selfhost/tests/trace-k0.py    # K0 -> tokens, symbols, code bytes
 ```
 
@@ -339,7 +338,7 @@ for the Python 6502 emulator (`atari/tests/emu6502.py`). It maps:
 - `D1:IN.S0` to the probe source;
 - `D1:LAYER1.BIN` to `selfhost/stage2/expander.bin`;
 - `D1:LAYER2.BIN` to a named in-memory image (for the lifter);
-- `D1:OUT.XEX` to a host file.
+- `D1:OUT.COM` to a host file.
 
 A probe compiles the source, loads the output in a second CPU, runs it, and
 reads the bytes it wrote. The atari800 probes instead record POKEY registers

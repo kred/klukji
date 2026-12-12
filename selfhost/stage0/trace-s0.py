@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile a source with the Stage-0 BASIC compiler and dump the XEX bytes.
+"""Compile a source with the Stage-0 BASIC compiler and dump the binary load bytes.
 
 Usage: trace-s0.py [SOURCE.s0]
 
@@ -32,7 +32,7 @@ def compile_source(src):
     listing = os.path.join(WORK, "S0BAS.LST")
     open(listing, "w").write(open(LISTING).read().replace("D1:", "H1:"))
     atari_eol(os.path.join(WORK, "STAGE0.S0"), open(src).read())
-    for f in ("TMP.S0", "OUT.XEX", "pokey.dat"):
+    for f in ("TMP.S0", "OUT.COM", "pokey.dat"):
         try:
             os.remove(os.path.join(WORK, f))
         except FileNotFoundError:
@@ -81,9 +81,9 @@ def main():
     status = compile_source(src)
     if status != 42:
         sys.exit(f"Stage-0 compile failed: pokey {status}")
-    out = os.path.join(WORK, "OUT.XEX")
+    out = os.path.join(WORK, "OUT.COM")
     mem, segs, run, raw = load_xex(out)
-    print(f"OUT.XEX: {len(raw)} bytes, run ${run:04X}")
+    print(f"OUT.COM: {len(raw)} bytes, run ${run:04X}")
     for addr, _, data in segs:
         print(f"  segment ${addr:04X}-${addr + len(data) - 1:04X} "
               f"({len(data)} bytes)")

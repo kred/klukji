@@ -14,7 +14,7 @@ the [K0 Reference](../../reference/k0.md); the build is in
 
 | Rung | Source | What it adds | Built by | Size |
 | --- | --- | --- | --- | --- |
-| 1 | `selfhost/stage0/stage0.s0` | fixed `(poke addr value)` parser, XEX writer | S0BAS | 2,376 B |
+| 1 | `selfhost/stage0/stage0.s0` | fixed `(poke addr value)` parser, load-file writer | S0BAS | 2,376 B |
 | 2 | `selfhost/stage1/history/k0m3.s0` | tokens, symbols, expressions, `define`/`set!`, `if`/`while`/`begin` | S0BAS | 11,921 B |
 | 3 | `selfhost/stage1/compiler.s0` | procedures, calls, two passes, overlay loader | seed or K0STAGE0 | 18,640 B |
 
@@ -37,21 +37,20 @@ construction, not required build steps.
 
 ```sh
 python3 selfhost/stage0/build-k0-from-basic.py
-# K0STAGE0.XEX: 19792 bytes 4ae7db69465b4e29
-# K0M4_LOADER.XEX: 18640 bytes beb735ad7d75f6ff
-# fixpoint: IDENTICAL beb735ad7d75f6ff
+# K0STAGE0.XEX: 19792 bytes 42dd03559af7f284
+# K0M4_LOADER.XEX: 18640 bytes c8e7b236d1803a51
+# fixpoint: IDENTICAL c8e7b236d1803a51
 ```
 
 There are two ways to get the same loader:
 
 - **From source:** Stage 0 compiles `compiler.s0` → `K0STAGE0.XEX` (19,792 B);
   K0STAGE0 compiles it again → 18,640-B loader.
-- **Fast path:** the checked-in `K0SELF.XEX` (18,044 B, sha256
-  `d89720a5...`) compiles `compiler.s0` → the same 18,640-B loader.
+- **Fast path:** the checked-in `K0SELF.XEX` (19,792 B, sha256
+  `42dd0355...`) compiles `compiler.s0` → the same 18,640-B loader.
 
-The seed is smaller because it was built by an earlier Stage-0 generation; the
-exact byte size is not the contract. It is kept for speed and as a historical
-hand-off; it is no longer the only way to build K0.
+The seed is the current Stage-0 build; the from-source path rebuilds the same
+image. It is kept for speed; it is no longer the only way to build K0.
 
 ## Why this stage exists
 
@@ -68,16 +67,16 @@ python3 selfhost/stage1/build-k0-loader.py
 python3 selfhost/stage1/self-compile.py \
     atari/tests/tmp/k0loader/K0M4_LOADER.XEX \
     selfhost/stage1/compiler.s0 atari/tests/tmp/selfcheck
-cmp atari/tests/tmp/selfcheck/OUT.XEX atari/tests/tmp/k0loader/K0M4_LOADER.XEX
+cmp atari/tests/tmp/selfcheck/OUT.COM atari/tests/tmp/k0loader/K0M4_LOADER.XEX
 ```
 
 ## The moving parts
 
-`compiler.s0` is 894 lines and 32,788 bytes. It is pretty-printed one form per
+`compiler.s0` is 894 lines and 32,803 bytes. It is pretty-printed one form per
 block, so the structure is visible without changing the token stream; the
-loader still hashes to `beb735ad...`. It reads a line at a time from
+loader still hashes to `c8e7b236...`. It reads a line at a time from
 `D1:IN.S0`, writes raw code to `D1:TMP.S0`, and wraps that file into
-`D1:OUT.XEX`.
+`D1:OUT.COM`.
 
 ```text
 D1:IN.S0
@@ -97,7 +96,7 @@ The loader image is 18,640 bytes. When it runs, its address space contains:
 | `$7600-$79FF` | 1 KB code buffer (four pages) |
 | `$8000-$9E75` | loaded expander overlay (`LAYER1.BIN`) |
 | `$A000-$A6FF` | symbol names, 8 columns × 224 |
-| `$A700-$B3FF` | kind, address, arity, parameter, fixup, label, line, file, XEX, and param tables |
+| `$A700-$B3FF` | kind, address, arity, parameter, fixup, label, line, file, load, and param tables |
 
 The precise table addresses are in the source header. The important point is
 the budget: the compiler, its token pages, its tables, and the overlay all fit
@@ -113,14 +112,14 @@ Source map:
 | `newlab`–`fin2` (236-274) | labels, branches, fixups |
 | `genint`–`genabd` (278-316) | expression code generation |
 | `def1`–`compf` (366-391) | define, top-level dispatch |
-| `xhdr1`–`xex` (404-435) | XEX writer |
+| `xhdr1`–`xex` (404-435) | load-file writer |
 | `kw7`–`statf` (439-505) | keyword tables and statement dispatch |
 | `beginf`–`jmp` (512-548) | `begin`, `if`, `while`, `JMP` |
 | `ec`–`stbody` (554-632) | errors, calls, defun layout |
 | `ovl`–`runpass` (634-652) | overlay loader and pass driver |
 | `ecv`–`abh` (662-731) | compiler globals |
 | static bytes (733-845) | helper byte sequences and file names |
-| startup (846-894) | pass 1, pass 2, XEX, success marker |
+| startup (846-894) | pass 1, pass 2, load file, success marker |
 
 ## Tokenizing
 
@@ -208,7 +207,7 @@ K0's pass structure is visible in the startup code at the bottom of
 - Pass 2 sets `cll=0`, opens `TMP.S0`, writes `JMP bodyl bodyh`, then runs the
   source again. Now `flush` writes each form to `TMP.S0`; the initial three
   bytes make the pass-2 offsets match the pass-1 layout.
-- At the end, `xex` wraps `TMP.S0` into `OUT.XEX`.
+- At the end, the load-file writer wraps `TMP.S0` into `OUT.COM`.
 
 The second pass re-checks the addresses recorded in pass 1. If a procedure
 moved, or a body length changed, K0 stops with an internal error (codes 5, 10,
@@ -261,7 +260,7 @@ $2031  8D 00 06   STA $0600       ; poke target 1536
 $2034  60         RTS
 ```
 
-The full output is 65 bytes: 12 bytes of XEX framing and 53 bytes of code.
+The full output is 65 bytes: 12 bytes of load framing and 53 bytes of code.
 You can reproduce it with `selfhost/tests/trace-k0.py`.
 
 ## Expressions
@@ -362,7 +361,7 @@ patches both bytes. Short branches are only used in shapes where the target is
 kept close; there is no branch relaxation pass, so long branches handle the
 cases where range is uncertain.
 
-## The code buffer and the XEX writer
+## The code buffer and the load-file writer
 
 `emit` appends a byte to one of four 256-byte pages at `$7600-$79FF`. `cph` is
 the page, `cp` the offset. More than four pages is error 21: one form cannot
@@ -372,7 +371,7 @@ produce more than 1 KB of code.
 `fput` uses CIOB 2 to write the buffer to `TMP.S0`. The code is never all in
 RAM.
 
-At the end, `xex` writes:
+At the end, the load-file writer writes:
 
 ```text
 FF FF 00 20 <end>     load header
@@ -380,7 +379,7 @@ FF FF 00 20 <end>     load header
 E0 02 E1 02 00 20     run address $2000
 ```
 
-The XEX writer copies `TMP.S0` in 128-byte blocks through `$B200`.
+The load-file writer copies `TMP.S0` in 128-byte blocks through `$B200`.
 
 ## The overlay loader
 

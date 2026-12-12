@@ -45,7 +45,7 @@ source maps, data structures, worked traces, and the design lessons:
 
 | Stage | Page | What you will see |
 | --- | --- | --- |
-| 0 | [A compiler in Atari BASIC](internals/stage0.md) | block map, DATA tables, opcode reference, the 255-byte wall, tokenizer, hash symbols, two passes, fixups, hello XEX |
+| 0 | [A compiler in Atari BASIC](internals/stage0.md) | block map, DATA tables, opcode reference, the 255-byte wall, tokenizer, hash symbols, two passes, fixups, hello binary load file |
 | 1 | [K0 in S0](internals/stage1.md) | three rungs, token tables, symbol table, staged calls, entry layout, fixpoint |
 | 2 | [Expander and lifter](internals/stage2.md) | token rewriting, bank switching, closure lifting, macros |
 | host | [Host lowerers](internals/lowerers.md) | data, quasiquote, map, words, floats |
@@ -69,7 +69,7 @@ The first run builds the loader image if it is missing; later runs start
 immediately.
 
 [`selfhost/examples/overlay.s0`](../../selfhost/examples/overlay.s0) uses
-`let` and `when`, which the `$8000` overlay expands. It builds a 90-byte XEX
+`let` and `when`, which the `$8000` overlay expands. It builds a 90-byte binary load file
 that shows `HI`.
 
 ## What is here
@@ -95,12 +95,12 @@ All of these run in this repository; exact commands and outputs are in
 
 ```text
 Stage-0 -> K0             K0STAGE0 19,792 bytes -> loader 18,640 bytes
-K0 loader compiler       18,640 bytes  sha256 beb735ad…  self-compiles byte-identically
+K0 loader compiler       18,640 bytes  sha256 c8e7b236…  self-compiles byte-identically
 Tetris through K0        23,993 bytes  sha256 e7f0c933…  same as K0's PC-side and DOS builds
 Loader probes            34/34
 Stage-0 S0 probes        8/8
 Full probe matrix        55/55 scripts, clean checkout (2026-12-10)
-Seed compiler            18,044 bytes  sha256 d89720a5…  fast path
+Seed compiler            19,792 bytes  sha256 42dd0355…  fast path
 $8000 expander           7,798 bytes   sha256 b62ab75e…  checked in
 Bank-2 lifter            8,155-byte program, 16,337-byte image
 ```
@@ -116,8 +116,8 @@ are the acceptance evidence for now.
 - **S0** — the small Scheme subset the BASIC compiler accepts and K0 is
   written in. The reference is the [K0 Reference](../reference/k0.md).
 - **K0SELF** — the fast-path seed compiler, `selfhost/stage1/K0SELF.XEX`
-  (18,044 bytes). It is an older Stage-0 build; the current Stage 0 can build
-  a 19,792-byte K0 from the same source.
+  (19,792 bytes). It is the current Stage-0 build; the from-source path
+  rebuilds it as `K0STAGE0.XEX`.
 - **K0STAGE0** — the compiler built from source by the current BASIC compiler,
   `atari/tests/tmp/frombasic/K0STAGE0.XEX`.
 - **Loader K0** — the final on-target compiler, built from the seed or

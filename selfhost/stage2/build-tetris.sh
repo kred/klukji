@@ -27,10 +27,10 @@ mkdir -p "$WORK"
 
 python3 "$ROOT/selfhost/stage2/lowerers/lower-to-s0.py" \
     "$ROOT/selfhost/tetris-native.scm" "$WORK/tetris.s0"
-rm -f "$WORK/OUT.XEX"
+rm -f "$WORK/OUT.COM"
 python3 "$ROOT/selfhost/stage1/self-compile.py" \
     "$K0SELF" "$WORK/tetris.s0" "$WORK" 1200000000
-cp "$WORK/OUT.XEX" "$OUT"
+cp "$WORK/OUT.COM" "$OUT"
 
 python3 - "$OUT" <<'PY'
 import sys

@@ -3,6 +3,8 @@
 > Historical planning document, kept for the acceptance criteria and the
 > development record. Current usage, build, language, and test documentation
 > starts at [`../docs/selfhost/README.md`](../docs/selfhost/README.md).
+> The DOS output name in this plan (`.XEX`) was later changed to the DOS
+> convention, `.COM`.
 
 Goal: a general, extensible Scheme compiler that runs on a 130XE with
 DOS 2.5 and on a host under CHICKEN/R7RS. Compiling `hw-lib` +

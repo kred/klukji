@@ -31,7 +31,7 @@ def main():
     with open(os.path.join(WORK, "K0BANK.S0"), "wb") as f:
         for line in s.splitlines():
             f.write(line.encode("latin-1") + b"\x9b")
-    for n in ("OUT.XEX",):
+    for n in ("OUT.COM",):
         try:
             os.remove(os.path.join(WORK, n))
         except FileNotFoundError:
@@ -43,11 +43,11 @@ def main():
     cio = CioFiles(os.path.join(WORK, "K0BANK.S0"), WORK)
     cpu.cio_hook = cio.handle
     cpu.run(250_000_000)
-    if cpu.mem[53760] != 42 or not os.path.exists(os.path.join(WORK, "OUT.XEX")):
+    if cpu.mem[53760] != 42 or not os.path.exists(os.path.join(WORK, "OUT.COM")):
         print(f"FAIL: bank K0 build marker {cpu.mem[53760]} error {cpu.mem[53761]}")
         return 1
     bank_k0 = os.path.join(WORK, "K0BANK.XEX")
-    os.replace(os.path.join(WORK, "OUT.XEX"), bank_k0)
+    os.replace(os.path.join(WORK, "OUT.COM"), bank_k0)
 
     test = "(poke 2304 7)\n(while (= 1 1) 0)\n"
     with open(os.path.join(WORK, "IN.S0"), "wb") as f:
@@ -62,7 +62,7 @@ def main():
     cpu.cio_hook = cio.handle
     cpu.run(100_000_000)
     marker = cpu.mem[0x0900]
-    out = os.path.join(WORK, "OUT.XEX")
+    out = os.path.join(WORK, "OUT.COM")
     if cpu.mem[53760] != 42 or marker != 42 or not os.path.exists(out):
         print(f"FAIL: bank trampoline marker {marker} K0 {cpu.mem[53760]}")
         return 1

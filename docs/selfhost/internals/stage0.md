@@ -2,7 +2,7 @@
 
 Stage 0 is the only tool in the chain that can start on a bare 130XE. It is a
 single Atari BASIC listing that reads S0 source, compiles it, and writes a
-runnable Atari XEX. Everything after it is built by a compiler that Stage 0
+runnable binary load file. Everything after it is built by a compiler that Stage 0
 built.
 
 This page is a guided tour of `selfhost/stage0/S0BAS.LST`: what the program is
@@ -28,21 +28,21 @@ line-numbered subroutines, and an opcode reference at the top.
 ```text
 D1:STAGE0.S0  -> tokenize -> pass 1: symbols, labels, procedure addresses
                            -> pass 2: emit bytes to D1:TMP.S0
-D1:TMP.S0     -> wrap in a load header + run address -> D1:OUT.XEX
+D1:TMP.S0     -> wrap in a load header + run address -> D1:OUT.COM
 ```
 
 Run it on a real 130XE or in an emulator:
 
 1. `ENTER "D1:S0BAS.LST"` and press RETURN.
 2. `RUN` and press RETURN.
-3. When the marker is poked, `OUT.XEX` is on the disk.
+3. When the marker is poked, `OUT.COM` is on the disk.
 
 The Python build harness does the same thing with a host directory:
 
 ```sh
 python3 selfhost/stage0/build-stage0.py
 # K0BASIC.XEX: 2376 bytes
-# k0: XEX sets $0600 = 7 (expect 7)
+# k0: output sets $0600 = 7 (expect 7)
 ```
 
 `build-stage0.py` compiles `stage0.s0` (K0M1, a fixed poke compiler) and runs
@@ -50,16 +50,16 @@ the result. The stronger test compiles the current Stage-1 source from scratch:
 
 ```sh
 python3 selfhost/stage0/build-k0-from-basic.py
-# K0STAGE0.XEX: 19792 bytes 4ae7db69465b4e29
-# K0M4_LOADER.XEX: 18640 bytes beb735ad7d75f6ff
-# fixpoint: IDENTICAL beb735ad7d75f6ff
+# K0STAGE0.XEX: 19792 bytes 42dd03559af7f284
+# K0M4_LOADER.XEX: 18640 bytes c8e7b236d1803a51
+# fixpoint: IDENTICAL c8e7b236d1803a51
 ```
 
 ## How to read the listing
 
-The listing is 672 lines and 20,783 bytes. Its line numbers are control-flow
+The listing is 672 lines and 20,807 bytes. Its line numbers are control-flow
 labels, not source line numbers; a `GOTO` or `GOSUB` target is a line number.
-With the short comments and `DATA` tables in place, it runs with 1,714 bytes
+With the short comments and `DATA` tables in place, it runs with 1,690 bytes
 of BASIC memory free.
 
 The comments mark the blocks:
@@ -80,8 +80,8 @@ The comments mark the blocks:
 | 4500-4990 | labels, branches, fixups, flush |
 | 5000-5030 | startup bytes from a DATA line |
 | 6000-6770 | statement code generation |
-| 7000-7520 | pass switch, TMP writer, XEX writer |
-| 8000-8090 | end of source: emit RTS, write XEX |
+| 7000-7520 | pass switch, TMP writer, load-file writer |
+| 8000-8090 | end of source: emit RTS, write the load file |
 | 9000-9110 | error pokes and stop |
 | 10000-10604 | expression code generation |
 | 11300-15006 | variable lookup, calls, helper routines, ASET pointer |
@@ -171,7 +171,7 @@ pass 1: read source, tokenize, emit into C$, record labels/proc addresses,
         but do not write TMP.S0
 pass 2: read source again, tokenize, emit into C$, write each flushed form
         to TMP.S0
-XEX:    wrap TMP.S0 in a load header and a run address
+LOAD:   wrap TMP.S0 in a load header and a run address
 ```
 
 At line 120 Stage 0 sets `PASS=1` and `CA=8195`. The `8195` reserves three
@@ -221,7 +221,7 @@ $2012  8D 00 06   STA $0600        ; 1536 = $0600
 $2015  60         RTS
 ```
 
-The XEX file is 34 bytes: a 6-byte load header, 22 bytes of code, and a 6-byte
+The output file is 34 bytes: a 6-byte load header, 22 bytes of code, and a 6-byte
 run-address segment.
 
 K0 compiles the same source to the same 34-byte file:
@@ -229,7 +229,7 @@ K0 compiles the same source to the same 34-byte file:
 ```sh
 python3 selfhost/stage0/trace-s0.py
 python3 selfhost/tests/trace-k0.py selfhost/tests/s0-tests/hello.s0
-cmp atari/tests/tmp/trace-s0/OUT.XEX atari/tests/tmp/trace-k0/OUT.XEX
+cmp atari/tests/tmp/trace-s0/OUT.COM atari/tests/tmp/trace-k0/OUT.COM
 ```
 
 ## Procedures, calls, and the price of simplicity
@@ -289,7 +289,7 @@ also compiles the source, but the extra string space is scarce once DOS and
 the listing are in memory; with comments in the listing, 1023 runs out of
 BASIC memory. The small value is the better engineering choice.
 
-## Writing the XEX
+## Writing the load file
 
 At the end of pass 2, `7000` closes the source and `7400` wraps the temporary
 file:
@@ -313,7 +313,7 @@ read that marker; DOS users press Reset.
   slots make them unsafe.
 - It accepts the Stage-0 extras (`peek`, `screen!`, `band`, `bor`, `bxor`,
   `shl`, `shr`) that K0 later drops or moves to host lowerers.
-- It writes `D1:OUT.XEX` and leaves `D1:TMP.S0` on the disk.
+- It writes `D1:OUT.COM` and leaves `D1:TMP.S0` on the disk.
 
 The full list is in the [K0 Reference](../../reference/k0.md#limits-at-a-glance).
 
@@ -322,7 +322,7 @@ The full list is in the [K0 Reference](../../reference/k0.md#limits-at-a-glance)
 ```sh
 python3 selfhost/stage0/build-stage0.py
 # K0BASIC.XEX: 2376 bytes
-# k0: XEX sets $0600 = 7 (expect 7)
+# k0: output sets $0600 = 7 (expect 7)
 
 python3 selfhost/tests/run-s0-tests.py
 # s0-tests: 8/8 passed
@@ -332,7 +332,7 @@ python3 selfhost/stage0/build-k0-from-basic.py
 # fixpoint: IDENTICAL ...
 
 python3 selfhost/stage0/trace-s0.py
-# OUT.XEX: 34 bytes, run $2000
+# OUT.COM: 34 bytes, run $2000
 ```
 
 Then read the comments in `S0BAS.LST` next to the trace. The start of the

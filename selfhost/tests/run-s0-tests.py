@@ -4,8 +4,8 @@
 For each selfhost/tests/s0-tests/NAME.s0:
   1. boot atari800 with BASIC and ENTER selfhost/stage0/S0BAS.LST (D1: paths
      rewritten to H1: for the host-device test rig),
-  2. compile NAME.s0 to OUT.XEX,
-  3. load OUT.XEX in the Python 6502 emulator and compare NAME.expect.
+  2. compile NAME.s0 to OUT.COM,
+  3. load OUT.COM in the Python 6502 emulator and compare NAME.expect.
 
 Every case must print "ok" and the script must exit 0.
 """
@@ -49,7 +49,7 @@ def run_case(name, listing):
     if not os.path.exists(exp):
         return f"missing {exp}"
     atari_eol(os.path.join(WORK, "STAGE0.S0"), open(src).read())
-    for f in ("TMP.S0", "OUT.XEX", "pokey.dat"):
+    for f in ("TMP.S0", "OUT.COM", "pokey.dat"):
         try:
             os.remove(os.path.join(WORK, f))
         except FileNotFoundError:
@@ -93,9 +93,9 @@ def run_case(name, listing):
         n = (len(data) // 9) * 9
         frame = list(data[n - 9:n]) if n else []
         return f"compile failed (pokey {frame[:4]})"
-    out = os.path.join(WORK, "OUT.XEX")
+    out = os.path.join(WORK, "OUT.COM")
     if not os.path.exists(out):
-        return "compiler reported success but wrote no OUT.XEX"
+        return "compiler reported success but wrote no OUT.COM"
     mem, segs, run, raw = load_xex(out)
     cpu = CPU(mem)
     cpu.pc = run

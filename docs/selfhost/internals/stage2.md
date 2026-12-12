@@ -18,7 +18,7 @@ lowerers are in [The host lowerers](lowerers.md).
 ## Why overlays?
 
 The resident compiler already has a tokenizer, symbol table, two-pass driver,
-expression generator, statement generator, and XEX writer. Adding `cond`,
+expression generator, statement generator, and load-file writer. Adding `cond`,
 `let*`, named `let`, closures, and macros to it would cost more code, more
 tables, and more risk of self-hosting drift.
 

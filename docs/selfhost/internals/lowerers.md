@@ -32,7 +32,7 @@ host source (larger language)
   -> host lowerer(s)
   -> S0 source (K0 language)
   -> K0
-  -> Atari XEX
+  -> Atari binary load file
 ```
 
 The boundary is explicit in the docs: the [K0 Reference](../../reference/k0.md)
