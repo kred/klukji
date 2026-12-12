@@ -56,10 +56,10 @@ From the repository root:
 
 ```sh
 python3 selfhost/compile.py selfhost/examples/hello.s0
-# hello.xex: 54 bytes ($2000-$2029)
+# hello.com: 54 bytes ($2000-$2029)
 # OK: compiled with K0 (success marker 42)
 
-atari800 -xl -nobasic -run selfhost/examples/hello.xex
+atari800 -xl -nobasic -run selfhost/examples/hello.com
 ```
 
 The emulator shows `HELLO` in the top-left corner. `compile.py` runs the
@@ -78,7 +78,7 @@ that shows `HI`.
 | --- | --- |
 | [`selfhost/README.md`](../../selfhost/README.md) | Source-tree map and quick commands |
 | [`selfhost/stage0/`](../../selfhost/stage0/) | Atari BASIC bootstrap: `S0BAS.LST`, K0M1, and the from-source driver |
-| [`selfhost/stage1/`](../../selfhost/stage1/) | Resident compiler `compiler.s0`, checked-in seed `K0SELF.XEX`, loader build, self-compile driver |
+| [`selfhost/stage1/`](../../selfhost/stage1/) | Resident compiler `compiler.s0`, checked-in seed `K0SELF.COM`, loader build, self-compile driver |
 | [`selfhost/stage2/`](../../selfhost/stage2/) | `$8000` expander, bank-2 lifter, overlay builders, Tetris build, DOS runner, host lowerers |
 | [`selfhost/tests/`](../../selfhost/tests/) | Emulator probes and their source files |
 | [`selfhost/compile.py`](../../selfhost/compile.py) | Compile an S0 program with the on-target compiler |
@@ -99,7 +99,7 @@ K0 loader compiler       18,640 bytes  sha256 c8e7b236…  self-compiles byte-id
 Tetris through K0        23,993 bytes  sha256 e7f0c933…  same as K0's PC-side and DOS builds
 Loader probes            34/34
 Stage-0 S0 probes        8/8
-Full probe matrix        55/55 scripts, clean checkout (2026-12-10)
+Full probe matrix        55/55 scripts, full run (2026-12-12)
 Seed compiler            19,792 bytes  sha256 42dd0355…  fast path
 $8000 expander           7,798 bytes   sha256 b62ab75e…  checked in
 Bank-2 lifter            8,155-byte program, 16,337-byte image
@@ -111,15 +111,16 @@ are the acceptance evidence for now.
 
 ## Vocabulary
 
-- **XEX / COM** — the Atari binary load format. `.XEX` is the PC/emulator
-  filename; `.COM` is the DOS 2.5 convention. The bytes are identical.
+- **COM / XEX** — the Atari binary load format. K0 and DOS use the `.COM`
+  convention; the host compiler's PC-side examples use the emulator name
+  `.XEX`. The bytes are identical.
 - **S0** — the small Scheme subset the BASIC compiler accepts and K0 is
   written in. The reference is the [K0 Reference](../reference/k0.md).
-- **K0SELF** — the fast-path seed compiler, `selfhost/stage1/K0SELF.XEX`
+- **K0SELF** — the fast-path seed compiler, `selfhost/stage1/K0SELF.COM`
   (19,792 bytes). It is the current Stage-0 build; the from-source path
-  rebuilds it as `K0STAGE0.XEX`.
+  rebuilds it as `K0STAGE0.COM`.
 - **K0STAGE0** — the compiler built from source by the current BASIC compiler,
-  `atari/tests/tmp/frombasic/K0STAGE0.XEX`.
+  `atari/tests/tmp/frombasic/K0STAGE0.COM`.
 - **Loader K0** — the final on-target compiler, built from the seed or
   K0STAGE0; it loads `LAYER1.BIN` (the expander) at startup.
   `selfhost/stage1/build-k0-loader.py` builds it.

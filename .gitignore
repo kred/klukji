@@ -23,3 +23,5 @@ selfhost/tetris-expanded.scm
 selfhost/tetris-native.scm.map
 selfhost/stage2/*.xex
 selfhost/examples/*.xex
+
+atari/scribe.com

@@ -20,6 +20,17 @@ Each of these touches a different part of the stack. A palette change is a
 few register writes; a high-score table needs memory/banking; a two-player mode
 needs input and more state.
 
+## Build a text tool
+
+The repository now includes Scribe, a 40-column screen editor built with the
+same compiler and hardware library. It is a useful second reference because
+it exercises the OS font, inverse status bars, full-keyboard input, and DOS
+CIO instead of game sprites and POKEY interrupts. Read the
+[Scribe guide](../apps/scribe.md) and the
+[Atari 8-bit programming notes](../reference/atari-programming-notes.md) before
+adding a spreadsheet or paint program; the display-list, PMG, and file-I/O
+patterns carry over.
+
 ## Extend the library
 
 The hardware library is a good place for reusable primitives:
@@ -61,7 +72,7 @@ to the host compiler. You can try it without CHICKEN:
 
 ```sh
 python3 selfhost/compile.py selfhost/examples/hello.s0
-atari800 -xl -nobasic -run selfhost/examples/hello.xex
+atari800 -xl -nobasic -run selfhost/examples/hello.com
 ```
 
 Start at [Self-Hosting (K0)](../selfhost/README.md) for the end-user guide,

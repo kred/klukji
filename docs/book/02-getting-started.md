@@ -59,7 +59,7 @@ The second command is the one that runs:
 ./build-game hw-lib.scm tetris-atari.scm tetris-atari.xex
 ```
 
-`build-game` reads the two Scheme source files, compiles them as one program,
+`build-game` reads the library and program source files, compiles them as one program,
 and writes a binary load file. Atari DOS conventionally names this `.COM`;
 `.XEX` is the emulator name for the same format. The file is a sequence of
 load segments; the game loads at `$2000`, jumps through a small entry

@@ -3,11 +3,11 @@
 
 This is the long path, kept as the reproducibility proof:
 
-  S0BAS.LST + compiler.s0  -> K0STAGE0.XEX
-  K0STAGE0.XEX + compiler.s0 -> K0M4_LOADER.XEX
-  K0M4_LOADER.XEX + compiler.s0 -> same K0M4_LOADER.XEX
+  S0BAS.LST + compiler.s0  -> K0STAGE0.COM
+  K0STAGE0.COM + compiler.s0 -> K0M4_LOADER.COM
+  K0M4_LOADER.COM + compiler.s0 -> same K0M4_LOADER.COM
 
-The checked-in K0SELF.XEX is the short path used by the normal build. Both
+The checked-in K0SELF.COM is the short path used by the normal build. Both
 paths must agree on the loader.
 """
 import hashlib
@@ -38,17 +38,17 @@ def main():
     if status != 42 or not out:
         print(f"FAIL: BASIC compile status {status}")
         return 1
-    seed = os.path.join(WORK, "K0STAGE0.XEX")
+    seed = os.path.join(WORK, "K0STAGE0.COM")
     os.replace(out, seed)
-    print(f"K0STAGE0.XEX: {os.path.getsize(seed)} bytes {sha(seed)[:16]}")
+    print(f"K0STAGE0.COM: {os.path.getsize(seed)} bytes {sha(seed)[:16]}")
 
-    loader = os.path.join(WORK, "K0M4_LOADER.XEX")
+    loader = os.path.join(WORK, "K0M4_LOADER.COM")
     if run([sys.executable,
             os.path.join(ROOT, "selfhost", "stage1", "build-k0-loader.py"),
             seed, loader]):
         print("FAIL: K0STAGE0 could not compile compiler.s0")
         return 1
-    print(f"K0M4_LOADER.XEX: {os.path.getsize(loader)} bytes {sha(loader)[:16]}")
+    print(f"K0M4_LOADER.COM: {os.path.getsize(loader)} bytes {sha(loader)[:16]}")
 
     checkdir = os.path.join(WORK, "selfcheck")
     if run([sys.executable,

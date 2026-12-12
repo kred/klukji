@@ -46,7 +46,7 @@ The game data is deliberately placed in fixed, readable regions:
 | `$0A00-$0ACF` | packed music score (208 bytes) |
 | `$0AD0-$0AEF` | closure call state |
 | `$0B00-$1AFF` | closure table |
-| `$2000-$6E74` | code |
+| `$2000-$6EA0` | code |
 | `$8000-$83BF` | visible screen |
 | `$8400-$87BF` | draw buffer |
 | `$8800-$8BFF` | font |

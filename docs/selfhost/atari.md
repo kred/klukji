@@ -6,8 +6,9 @@ the end you will have compiled the checked-in examples and your own small
 program, on the PC or on the Atari itself.
 
 K0 is a compiler, not an editor or an IDE. It reads one source file and writes
-one binary load file: `.xex` on the PC/emulator, conventionally `.com` (or
-`.exe`) on Atari DOS. The source is the small Scheme subset described in the
+one Atari binary load file. K0 and DOS use the DOS convention `.com`; the
+host compiler's PC-side examples still use the emulator name `.xex`. The
+source is the small Scheme subset described in the
 [K0 Reference](../reference/k0.md).
 
 On the PC, `atari800 -run` uses the emulator's direct binary loader. On DOS
@@ -20,7 +21,7 @@ You need:
 - this repository;
 - **Python 3** on the PC for the PC-side path;
 - **atari800** to run the result on the PC (optional if you only want the
-  `.xex` file);
+  `.com` file);
 - for the on-target path, a **130XE (128 KB)** and a **DOS 2.5 disk**, or
   atari800 with a DOS 2.5 disk image.
 
@@ -44,18 +45,18 @@ python3 selfhost/compile.py selfhost/examples/hello.s0
 Expected result:
 
 ```text
-hello.xex: 54 bytes ($2000-$2029)
+hello.com: 54 bytes ($2000-$2029)
 OK: compiled with K0 (success marker 42)
 ```
 
 The first run may print `building the on-target compiler (first run)...`
-while it builds `atari/tests/tmp/k0loader/K0M4_LOADER.XEX` from the
+while it builds `atari/tests/tmp/k0loader/K0M4_LOADER.COM` from the
 checked-in seed. Later runs start immediately.
 
 ### 2. Run it
 
 ```sh
-atari800 -xl -nobasic -run selfhost/examples/hello.xex
+atari800 -xl -nobasic -run selfhost/examples/hello.com
 ```
 
 Expected result: `HELLO` in the top-left corner of the emulator screen.
@@ -64,10 +65,10 @@ Expected result: `HELLO` in the top-left corner of the emulator screen.
 
 ```sh
 python3 selfhost/compile.py selfhost/examples/overlay.s0
-atari800 -xl -nobasic -run selfhost/examples/overlay.xex
+atari800 -xl -nobasic -run selfhost/examples/overlay.com
 ```
 
-Expected result: `overlay.xex: 90 bytes ($2000-$204D)`, then `HI` on screen. This example
+Expected result: `overlay.com: 90 bytes ($2000-$204D)`, then `HI` on screen. This example
 uses `let` and `when`; the `$8000` overlay expands them before code
 generation.
 
@@ -85,11 +86,11 @@ K0 sees it. The script does both steps:
 
 ```sh
 ./selfhost/stage2/build-tetris.sh
-# TETRIS.XEX 23993 bytes, segment $2000-$7DAC
+# TETRIS.COM 23993 bytes, segment $2000-$7DAC
 # PASS: code fits below $8000
 ```
 
-The output is `atari/tests/tmp/tetris/TETRIS.XEX`; its SHA-256 must be
+The output is `atari/tests/tmp/tetris/TETRIS.COM`; its SHA-256 must be
 `e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2`.
 That is the same compiler you used for `hello.s0`; the only extra step is
 `lowerers/lower-to-s0.py`. The lowered source is left at
@@ -100,13 +101,13 @@ stage-by-stage build is in [Build K0](build.md).
 ### What `compile.py` does
 
 1. Finds the loader compiler
-   `atari/tests/tmp/k0loader/K0M4_LOADER.XEX`, or builds it from
-   `selfhost/stage1/K0SELF.XEX` if it is missing.
+   `atari/tests/tmp/k0loader/K0M4_LOADER.COM`, or builds it from
+   `selfhost/stage1/K0SELF.COM` if it is missing.
 2. Converts your source to `D1:IN.S0` with Atari `$9B` line endings.
 3. Runs K0 with `D1:LAYER1.BIN` set to
    `selfhost/stage2/expander.bin`.
 4. Checks that the code ends below `$8000`, then copies the compiler's
-   `OUT.COM` to `SOURCE.xex` next to your source.
+   `OUT.COM` to `SOURCE.com` next to your source.
 
 The compiler really is K0 — the same 18,640-byte image that runs on the
 Atari. The Python harness only supplies the CPU and the DOS file calls.
@@ -143,7 +144,7 @@ Compile and run it:
 
 ```sh
 python3 selfhost/compile.py hi.s0
-atari800 -xl -nobasic -run hi.xex
+atari800 -xl -nobasic -run hi.com
 ```
 
 For a position that is not the start of the screen, use `aset!` with the
@@ -173,7 +174,7 @@ addition.
 
 ```sh
 python3 selfhost/compile.py selfhost/examples/count.s0
-# count.xex: 115 bytes ($2000-$2066)
+# count.com: 115 bytes ($2000-$2066)
 ```
 
 Expected result: `0123` at the top-left. Digit glyphs are screen codes
@@ -194,7 +195,7 @@ First build the loader if it is not there yet:
 ```sh
 make k0
 # or: python3 selfhost/stage1/build-k0-loader.py
-# -> atari/tests/tmp/k0loader/K0M4_LOADER.XEX (18,640 bytes)
+# -> atari/tests/tmp/k0loader/K0M4_LOADER.COM (18,640 bytes)
 ```
 
 Then put three files on a DOS 2.5 disk in drive `D1:` (`D1:` means disk
@@ -202,14 +203,15 @@ drive 1):
 
 | File on disk | Copy from | What it is |
 | --- | --- | --- |
-| `K0.COM` | `atari/tests/tmp/k0loader/K0M4_LOADER.XEX` | The loader compiler (DOS binary load file) |
+| `K0.COM` | `atari/tests/tmp/k0loader/K0M4_LOADER.COM` | The loader compiler (DOS binary load file) |
 | `LAYER1.BIN` | `selfhost/stage2/expander.bin` | The `$8000` expander |
 | `IN.S0` | your source | The program to compile, with Atari `$9B` line endings |
 
 **Format vs name.** DOS 2.5's `L` command and `AUTORUN.SYS` read the binary
 load format: `FF FF`, load start/end, data, then a run address. DOS does not
 use the extension to decide what to load. `.COM` is the Atari DOS convention;
-`.XEX` is the emulator name for the same bytes.
+The host compiler uses the emulator name `.XEX` for its PC artifacts; K0
+builds use `.COM` on the host and on DOS.
 
 **Do not name the compiler `AUTORUN.SYS` for interactive use.** DOS runs
 `AUTORUN.SYS` automatically on every boot from that disk, so after compiling,
@@ -228,7 +230,7 @@ image and run:
 
 ```sh
 cp selfhost/dos25.atr mydisk.atr
-atr mydisk.atr put atari/tests/tmp/k0loader/K0M4_LOADER.XEX K0.COM
+atr mydisk.atr put atari/tests/tmp/k0loader/K0M4_LOADER.COM K0.COM
 atr mydisk.atr put selfhost/stage2/expander.bin LAYER1.BIN
 atr mydisk.atr put -l myprog.s0 IN.S0
 ```
@@ -275,7 +277,7 @@ and the loader compiler; build Tetris first if you use the defaults. Its
 arguments are:
 
 ```sh
-./selfhost/stage2/run-dos25.sh [compiler.xex] [source.s0] [overlay.bin]
+./selfhost/stage2/run-dos25.sh [compiler.com] [source.s0] [overlay.bin]
 ```
 
 The script needs:
@@ -339,7 +341,7 @@ The most common limits:
 | Program compiles but does nothing | An unsupported name or wrong address | Check the name against the reference; `peek`/`screen!` do not exist |
 | Screen shows garbage | Screen codes versus ATASCII | Subtract 32 from uppercase ATASCII codes |
 | DOS compiler seems frozen | It finished and is looping; there is no screen output | Wait for the disk to stop, then press Reset |
-| `atari800: command not found` | Emulator not installed | Install atari800 or copy the `.xex` elsewhere |
+| `atari800: command not found` | Emulator not installed | Install atari800 or copy the `.com` elsewhere |
 
 ## Where next
 

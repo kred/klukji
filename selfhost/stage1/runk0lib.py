@@ -60,9 +60,25 @@ class CioFiles:
                     status = 170
             else:
                 self.files[x] = ("out", bytearray(), name)
-        elif cmd == 7:  # GET
+        elif cmd == 7:  # GET bytes
             kind, f = self.files[x][0], self.files[x][1]
             data = f.read(length)
+            self.total_read += len(data)
+            for i, b in enumerate(data):
+                cpu.mem[buf + i] = b
+            cpu.mem[base + 8] = len(data) & 0xFF
+            cpu.mem[base + 9] = len(data) >> 8
+            status = 1 if data else 136
+        elif cmd == 5:  # GET record, stopping at ATASCII EOL
+            kind, f = self.files[x][0], self.files[x][1]
+            data = bytearray()
+            while len(data) < length:
+                b = f.read(1)
+                if not b:
+                    break
+                data.extend(b)
+                if b == b"\x9b":
+                    break
             self.total_read += len(data)
             for i, b in enumerate(data):
                 cpu.mem[buf + i] = b
@@ -89,6 +105,7 @@ class CioFiles:
         else:
             status = 1
         cpu.mem[base + 3] = status
+        cpu.y = status
 
 
 def atari_eol(path, text):

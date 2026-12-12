@@ -35,7 +35,7 @@ and [Library Reference](library.md).
 | `$0AD0-$0AEF` | 32 B | closure call id, argument block, saved pointer |
 | `$0B00-$1AFF` | 4 KB | 256-entry closure table (16 B each) |
 | `$1B00-$1B0B` | 12 B | word-expression and heap-pointer scratch |
-| `$2000-$6E74` | 20,085 B | current generated code |
+| `$2000-$6EA0` | 20,129 B | current generated code |
 | `$7000-$7FFF` | 4 KB | Klukji heap (when heap features are used) |
 | `$8000-$83BF` | 960 B | visible screen (40×24) |
 | `$8400-$87BF` | 960 B | double-buffer draw page |
@@ -334,6 +334,10 @@ against actual spawns, not against a hard-coded bag.
 
 - `KBCODE` (`$D209` / 53769) holds the scanned key code.
 - `SKSTAT` (`$D20F` / 53775) bit 2 is the any-key/scan status.
+- `CH` (`$02FC` / 764) holds the raw keyboard code, `$FF` when no key is
+  pending; `ATACHR` (`$02FB` / 763) holds the translated ATASCII. Clear
+  `CH` after reading to consume the key. `read-ch` in `text-lib.scm` does
+  this for text applications.
 - `CONSOL` (`$D01F` / 53279) reads START/SELECT/OPTION.
 - Joystick port 1 directions: `PORTA` (`$D300` / 54016) low nibble.
 - Joystick port 2: high nibble.
@@ -383,13 +387,13 @@ emulator filename; DOS loads the same bytes from a `.COM` file:
 
 Literal string/vector/float data is emitted inline where it is used. The code
 must end before the `$7000` heap when heap features are used, or before the
-`$8000` screen otherwise. The current game ends at `$6E74`: 395 bytes below
+`$8000` screen otherwise. The current game ends at `$6EA0`: 352 bytes below
 the heap and about 4.4 KB below `$8000`.
 
 ## Current budgets
 
 ```text
-code:           $2000-$6E74, 20,085 bytes
+code:           $2000-$6EA0, 20,129 bytes
 zero page:      73 / 75 bytes used
 screen:         960 bytes
 font:           1024 bytes
@@ -400,3 +404,6 @@ When adding code or globals, check these budgets before assuming a feature will
 fit. The current numbers already include whole-program dead procedure
 elimination and the instruction-level second pass; both are described in
 [Compiler Internals](../compiler.md).
+
+For the wider hardware/technique context behind the native applications, see
+[Atari 8-bit programming notes](atari-programming-notes.md).

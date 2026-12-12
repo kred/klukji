@@ -41,7 +41,7 @@ The Python build harness does the same thing with a host directory:
 
 ```sh
 python3 selfhost/stage0/build-stage0.py
-# K0BASIC.XEX: 2376 bytes
+# K0BASIC.COM: 2376 bytes
 # k0: output sets $0600 = 7 (expect 7)
 ```
 
@@ -50,8 +50,8 @@ the result. The stronger test compiles the current Stage-1 source from scratch:
 
 ```sh
 python3 selfhost/stage0/build-k0-from-basic.py
-# K0STAGE0.XEX: 19792 bytes 42dd03559af7f284
-# K0M4_LOADER.XEX: 18640 bytes c8e7b236d1803a51
+# K0STAGE0.COM: 19792 bytes 42dd03559af7f284
+# K0M4_LOADER.COM: 18640 bytes c8e7b236d1803a51
 # fixpoint: IDENTICAL c8e7b236d1803a51
 ```
 
@@ -321,14 +321,14 @@ The full list is in the [K0 Reference](../../reference/k0.md#limits-at-a-glance)
 
 ```sh
 python3 selfhost/stage0/build-stage0.py
-# K0BASIC.XEX: 2376 bytes
+# K0BASIC.COM: 2376 bytes
 # k0: output sets $0600 = 7 (expect 7)
 
 python3 selfhost/tests/run-s0-tests.py
 # s0-tests: 8/8 passed
 
 python3 selfhost/stage0/build-k0-from-basic.py
-# K0STAGE0.XEX: 19792 bytes ...
+# K0STAGE0.COM: 19792 bytes ...
 # fixpoint: IDENTICAL ...
 
 python3 selfhost/stage0/trace-s0.py

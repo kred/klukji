@@ -17,12 +17,12 @@ python3 selfhost/stage1/build-k0-loader.py
 
 | Command | Expected |
 | --- | --- |
-| `python3 selfhost/stage0/build-stage0.py` | `K0BASIC.XEX: 2376 bytes`, `$0600 = 7` |
+| `python3 selfhost/stage0/build-stage0.py` | `K0BASIC.COM: 2376 bytes`, `$0600 = 7` |
 | `python3 selfhost/tests/run-s0-tests.py` | `s0-tests: 8/8 passed` |
-| `python3 selfhost/stage0/build-k0-from-basic.py` | `K0STAGE0.XEX 19792`, loader `18640`, `fixpoint: IDENTICAL` |
-| `python3 selfhost/tests/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX` | `m4-tests: 34/34 passed` |
+| `python3 selfhost/stage0/build-k0-from-basic.py` | `K0STAGE0.COM 19792`, loader `18640`, `fixpoint: IDENTICAL` |
+| `python3 selfhost/tests/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.COM` | `m4-tests: 34/34 passed` |
 | self-compile + `cmp` (below) | `OK: ... 18640 bytes`, `cmp` silent |
-| `./selfhost/stage2/build-tetris.sh` | `TETRIS.XEX 23993 bytes`, hash `e7f0c933…` |
+| `./selfhost/stage2/build-tetris.sh` | `TETRIS.COM 23993 bytes`, hash `e7f0c933…` |
 | `./selfhost/stage2/run-dos25.sh` | POKEY frame starts with `42`, `cmp` identical |
 
 ## Current results (2026-12-12)
@@ -30,7 +30,7 @@ python3 selfhost/stage1/build-k0-loader.py
 These are the results from a clean checkout on the emulator:
 
 ```text
-Stage-0 build:           K0BASIC.XEX 2,376 bytes; hello probe $0600 = 7
+Stage-0 build:           K0BASIC.COM 2,376 bytes; hello probe $0600 = 7
 Stage-0 S0 probes:       8/8
 Stage-0 -> K0:           K0STAGE0 19,792 bytes; loader 18,640 bytes
 Loader probes:           34/34
@@ -40,8 +40,8 @@ DOS 2.5 Tetris:          POKEY frame 42; cmp identical to the PC-side K0 build
 Examples:                hello 54 B, overlay 90 B, count 115 B
 ```
 
-The full 55-script matrix and its groups are below. A clean checkout passed
-all 55 scripts on 2026-12-10.
+The full 55-script matrix and its groups are below. A full run passed all
+55 scripts on 2026-12-12.
 
 ## Stage 0: the BASIC bootstrap
 
@@ -54,7 +54,7 @@ python3 selfhost/stage0/build-stage0.py
 Expected:
 
 ```text
-K0BASIC.XEX: 2376 bytes
+K0BASIC.COM: 2376 bytes
 k0: output sets $0600 = 7 (expect 7)
 ```
 
@@ -67,8 +67,8 @@ python3 selfhost/stage0/build-k0-from-basic.py
 ```
 
 ```text
-K0STAGE0.XEX: 19792 bytes 42dd03559af7f284
-K0M4_LOADER.XEX: 18640 bytes c8e7b236d1803a51
+K0STAGE0.COM: 19792 bytes 42dd03559af7f284
+K0M4_LOADER.COM: 18640 bytes c8e7b236d1803a51
 fixpoint: IDENTICAL c8e7b236d1803a51
 ```
 
@@ -102,7 +102,7 @@ Stage-0 dialect; K0 itself is smaller (see the
 
 ```sh
 python3 selfhost/tests/run-m4-tests.py \
-    atari/tests/tmp/k0loader/K0M4_LOADER.XEX
+    atari/tests/tmp/k0loader/K0M4_LOADER.COM
 ```
 
 Each fixture is a small S0 program; the suite compiles it with K0, runs the
@@ -121,9 +121,9 @@ Expected: `m4-tests: 34/34 passed`.
 
 ```sh
 python3 selfhost/stage1/self-compile.py \
-    atari/tests/tmp/k0loader/K0M4_LOADER.XEX \
+    atari/tests/tmp/k0loader/K0M4_LOADER.COM \
     selfhost/stage1/compiler.s0 atari/tests/tmp/selfcheck
-cmp atari/tests/tmp/selfcheck/OUT.COM atari/tests/tmp/k0loader/K0M4_LOADER.XEX
+cmp atari/tests/tmp/selfcheck/OUT.COM atari/tests/tmp/k0loader/K0M4_LOADER.COM
 ```
 
 Expected: the run ends with `OK: .../OUT.COM 18640 bytes` and `cmp` prints
@@ -132,7 +132,7 @@ central self-hosting proof.
 
 ### The checked-in seed
 
-`selfhost/stage1/K0SELF.XEX` is the fast-path compiler image that builds the
+`selfhost/stage1/K0SELF.COM` is the fast-path compiler image that builds the
 loader. Its SHA-256 is:
 
 ```text
@@ -140,7 +140,7 @@ loader. Its SHA-256 is:
 ```
 
 It is the current 19,792-byte Stage-0 build. The from-source path rebuilds
-the same `compiler.s0` into a 19,792-byte `K0STAGE0.XEX`; both images produce
+the same `compiler.s0` into a 19,792-byte `K0STAGE0.COM`; both images produce
 the same 18,640-byte loader. The seed is checked in for speed, and the
 from-source test above is the reproducibility proof.
 
@@ -246,13 +246,13 @@ the size and hash are different; build the loader first.
 
 ```sh
 ./selfhost/stage2/build-tetris.sh
-shasum -a 256 atari/tests/tmp/tetris/TETRIS.XEX
+shasum -a 256 atari/tests/tmp/tetris/TETRIS.COM
 ```
 
 Expected:
 
 ```text
-TETRIS.XEX 23993 bytes, segment $2000-$7DAC
+TETRIS.COM 23993 bytes, segment $2000-$7DAC
 PASS: code fits below $8000
 e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
 ```
@@ -273,7 +273,7 @@ Expected:
 
 ```text
 DOS 2.5 final POKEY frame [42, ...]
-PASS: DOS-built OUT.COM is byte-identical to the PC-side TETRIS.XEX build
+PASS: DOS-built OUT.COM is byte-identical to the PC-side TETRIS.COM build
 ```
 
 The script writes the disk with the loader as `AUTORUN.SYS`, the expander as
@@ -328,7 +328,7 @@ for t in selfhost/tests/run-*.py; do python3 "$t" || exit 1; done
 
 This takes a while: the bank and macro probes rebuild a compiler image for
 each run. The quick gates above are the fast checks; the full matrix is the
-pre-release sweep. A clean-checkout run on 2026-12-10 passed all 55 scripts.
+pre-release sweep. A full run on 2026-12-12 passed all 55 scripts.
 
 ## How the probes work
 

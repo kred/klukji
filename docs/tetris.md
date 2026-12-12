@@ -43,14 +43,14 @@ and design reference. The [book](book/10-tetris.md) has the gentler version.
 | `$0A00-$0ACF` | packed music score (208 bytes) |
 | `$0AD0-$0AEF` | closure call state |
 | `$0B00-$1AFF` | closure table |
-| `$2000-$6E74` | code |
+| `$2000-$6EA0` | code |
 | `$8000-$83BF` | screen |
 | `$8400-$87BF` | draw buffer |
 | `$8800-$8BFF` | font |
 | `$8C00-$8CFF` | display-list area (32 bytes used, 255 max) |
 | `$9000-$97FF` | PMG |
 
-The generated code is 20,085 bytes (`$2000-$6E74`); the `.xex` file is
+The generated code is 20,129 bytes (`$2000-$6EA0`); the `.xex` file is
 20,097 bytes including its load header. The game uses 73 of 75 user zero-page
 bytes (`$84-$CC`; two free). The compiler's whole-program dead procedure elimination drops unused
 hardware-library routines, and its second pass relaxes long branches and

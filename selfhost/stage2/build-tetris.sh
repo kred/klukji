@@ -1,22 +1,22 @@
 #!/bin/sh
-# Build TETRIS.XEX through the self-hosted K0 compiler.
+# Build TETRIS.COM through the self-hosted K0 compiler.
 #
-# Usage: build-tetris.sh [K0SELF.xex] [OUT.xex] [WORKDIR]
+# Usage: build-tetris.sh [K0SELF.com] [OUT.com] [WORKDIR]
 # Defaults: the verified loader K0, then
-#           atari/tests/tmp/tetris/TETRIS.XEX, work in .../build.
+#           atari/tests/tmp/tetris/TETRIS.COM, work in .../build.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-# The verified TETRIS.XEX is built by the loader K0.  Fall back to the
+# The verified TETRIS.COM is built by the loader K0.  Fall back to the
 # bootstrap base K0SELF only when the loader image has not been built yet.
 if [ $# -ge 1 ]; then
     K0SELF=$1
-elif [ -f "$ROOT/atari/tests/tmp/k0loader/K0M4_LOADER.XEX" ]; then
-    K0SELF="$ROOT/atari/tests/tmp/k0loader/K0M4_LOADER.XEX"
+elif [ -f "$ROOT/atari/tests/tmp/k0loader/K0M4_LOADER.COM" ]; then
+    K0SELF="$ROOT/atari/tests/tmp/k0loader/K0M4_LOADER.COM"
 else
-    K0SELF="$ROOT/selfhost/stage1/K0SELF.XEX"
+    K0SELF="$ROOT/selfhost/stage1/K0SELF.COM"
 fi
-OUT=${2:-"$ROOT/atari/tests/tmp/tetris/TETRIS.XEX"}
+OUT=${2:-"$ROOT/atari/tests/tmp/tetris/TETRIS.COM"}
 WORK=${3:-"$ROOT/atari/tests/tmp/tetris/build"}
 
 if [ ! -f "$K0SELF" ]; then
@@ -40,7 +40,7 @@ from emu6502 import load_xex
 path = sys.argv[1]
 mem, segs, run, raw = load_xex(path)
 end = max(a + len(d) for a, b, d in segs)
-print(f"TETRIS.XEX {len(raw)} bytes, segment ${run:04X}-${end - 1:04X}")
+print(f"TETRIS.COM {len(raw)} bytes, segment ${run:04X}-${end - 1:04X}")
 if end > 0x8000:
     raise SystemExit(f"FAIL: code overlaps screen memory at $8000 (end ${end - 1:04X})")
 print("PASS: code fits below $8000")

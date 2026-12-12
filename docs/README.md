@@ -20,6 +20,10 @@ want to understand or extend the system.
   closures, tail calls, and XEX layout.
 - **[Tetris Guide](tetris.md)** — game architecture, rendering, audio, PMG
   mask, and source tour.
+- **[Scribe](apps/scribe.md)** — the 40-column screen editor: keys, document
+  model, CIO file I/O, and current limits.
+- **[Atari 8-bit Programming Notes](reference/atari-programming-notes.md)** —
+  source-backed hardware, 6502, editor-design, and verification notes.
 - **[Testing](testing.md)** — suites, emulator probes, monitor recipes, and
   mutation testing.
 - **[Project History](history.md)** — milestones and design decisions.

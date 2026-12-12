@@ -1,6 +1,6 @@
 # Klukji
 
-**A small Scheme → 6502 compiler, a hardware library, and a complete seven-piece Tetris game for Atari XL/XE computers.**
+**A small Scheme → 6502 compiler, a hardware library, and native applications for Atari XL/XE computers.**
 
 ![Tetris running on an Atari 8-bit](docs/images/gameplay.png)
 
@@ -10,8 +10,8 @@ Klukji is a self-contained 8-bit development stack:
   deliberately readable subset and emits ordinary Atari executable files.
 - **A real optimizing back end**: whole-program dead procedure elimination,
   branch relaxation, jump threading, tail calls, and safe instruction-level
-  peepholes. The current feature build is 23,379 bytes before the second pass
-  and 20,085 bytes after it, a saving of 3,294 bytes (14.1%). An earlier
+  peepholes. The current feature build is 23,423 bytes before the second pass
+  and 20,129 bytes after it, a saving of 3,294 bytes (14.1%). An earlier
   optimizer milestone cut a smaller build from 19,503 to 14,217 bytes.
 - **A practical teaching language**: byte and 16-bit word arithmetic, lists,
   strings, vectors, characters, Atari OS floats, user macros, non-tail
@@ -24,6 +24,10 @@ Klukji is a self-contained 8-bit development stack:
   ghost piece, hold/next previews, NES-inspired gravity, a 31-second classical score, sound effects,
   a black playfield well driven by PMG sprites, and an automated emulator
   test suite.
+- **A native text application**: Scribe, a 40-column screen editor with
+  inverse status bars, line-pointer editing, the OS font, and DOS 2.5 text
+  file I/O. It shares the language and hardware library with Tetris but lives
+  in its own `text-lib.scm`.
 - **A native bootstrap**: `selfhost/` holds K0, a small Scheme compiler built
   in three stages (BASIC bootstrap, resident compiler, Scheme overlays) that
   runs on the 130XE under DOS 2.5. It compiles itself byte-identically and
@@ -93,8 +97,9 @@ measured byte savings.
 ### Build and run
 
 ```sh
-make                 # build atari/tetris-atari.xex
-make run             # build, then start atari800
+make                 # build atari/tetris-atari.xex and atari/scribe.com
+make run             # build, then start Tetris in atari800
+make run-scribe      # build, then start Scribe in atari800
 
 # or:
 atari800 -xl -nobasic -run atari/tetris-atari.xex
@@ -139,6 +144,8 @@ state. Short effects temporarily overlay the harmony voice.
 | [Portability](docs/portability.md) | R7RS/platform boundary and how the on-target K0 compiler relates to the host compiler. |
 | [Optimization](docs/optimization.md) | Second-pass design, safety rules, measured savings, and research references. |
 | [Tetris Guide](docs/tetris.md) | Game rules, architecture, rendering, audio, PMG mask, and source tour. |
+| [Scribe](docs/apps/scribe.md) | The 40-column screen editor: keys, document model, CIO file I/O, limits, and tests. |
+| [Atari 8-bit Programming Notes](docs/reference/atari-programming-notes.md) | Source-backed hardware, 6502, editor-design, and verification notes. |
 | [Testing](docs/testing.md) | Test suites, emulator probes, monitor recipes, mutation testing, and current results. |
 | [Project History](docs/history.md) | Milestones and the design decisions behind the current implementation. |
 | [Contributing](CONTRIBUTING.md) | Development setup, style, and review checklist. |
@@ -150,13 +157,15 @@ state. Short effects temporarily overlay the harmony voice.
 ├── atari/                  Compiler, hardware library, game, and tests
 │   ├── compiler.scm        Scheme reader, validator, code generator, XEX writer
 │   ├── hw-lib.scm          Atari hardware library written in the subset
+│   ├── text-lib.scm        Text-mode, keyboard, and DOS CIO helpers
 │   ├── tetris-atari.scm    The example game
-│   ├── build-game.scm      Build driver (reads exactly two source files)
+│   ├── scribe.scm          The 40-column screen editor
+│   ├── build-game.scm      Build driver (one or more library sources plus a program)
 │   ├── compiler-tests.scm  Compiler byte/unit/negative tests
 │   ├── Makefile
-│   └── tests/              Semantic, game, hardware, and mutation tests
+│   └── tests/              Semantic, game, hardware, Scribe, and mutation tests
 ├── dist/                   Prebuilt XEX releases
-├── docs/                   Book, references, images
+├── docs/                   Book, references, apps, images
 │   └── selfhost/           K0 guide, build, internals, and testing
 ├── selfhost/               K0 compiler, overlays, examples, and probes
 ├── Makefile                Top-level convenience targets
@@ -167,24 +176,27 @@ state. Short effects temporarily overlay the harmony voice.
 ## Verification
 
 ```sh
-make test              # 140 compiler tests + 50 executable 6502 semantics
+make test              # 140 compiler tests + 52 executable 6502 semantics
 make test-emulator     # 30 game probes + 28 hardware probes in atari800
 make test-mutation     # compiler mutation suite
+make test-scribe       # Scribe screen and CIO tests
+make test-scribe-dos   # Scribe load/save on a real DOS 2.5 ATR
 ```
 
 Current results:
 
 ```text
 compiler-tests.scm:        140 passed, 0 failed
-run_semantic_tests.py:      50 passed, 0 failed
+run_semantic_tests.py:      52 passed, 0 failed
 game probes:                30 passed, 0 failed
 hardware probes:            28 passed, 0 failed
-mutation suite:             9/10 killed (90%)
+Scribe tests:                1 suite + DOS round-trip passed
+mutation suite:             10/10 killed (100%)
 ```
 
 The emulator suites require `atari800` on `PATH`; the compiler and semantic
 suites do not. Float tests run under atari800 because they call the Atari OS
-floating-point ROM. The current game build is code `$2000-$6E74` (20,085
+floating-point ROM. The current game build is code `$2000-$6EA0` (20,129
 bytes) with 73 of 75 zero-page bytes used.
 
 The on-target compiler has its own gates: `make k0`, 34/34 loader probes,

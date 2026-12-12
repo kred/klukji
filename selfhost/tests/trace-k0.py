@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compile a source with K0 and print its token stream, symbols, and bytes.
 
-Usage: trace-k0.py [SOURCE.s0] [K0.xex]
+Usage: trace-k0.py [SOURCE.s0] [K0.com]
 
 This is a teaching tool, not a test.  It runs the real loader compiler in the
 Python 6502 emulator, then reads the compiler's token arrays and symbol table
@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
 ATARI = os.path.join(ROOT, "atari")
 WORK = os.path.join(ATARI, "tests", "tmp", "trace-k0")
 DEFAULT_K0 = os.path.join(ATARI, "tests", "tmp", "k0loader",
-                          "K0M4_LOADER.XEX")
+                          "K0M4_LOADER.COM")
 DEFAULT_SRC = os.path.join(ROOT, "selfhost", "tests", "trace-sample.s0")
 
 sys.path.insert(0, os.path.join(ATARI, "tests"))

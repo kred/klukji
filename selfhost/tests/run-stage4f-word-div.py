@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "selfhost", "stage1"))
 from emu6502 import CPU, load_xex  # noqa: E402
 from runk0lib import CioFiles, atari_eol  # noqa: E402
 
-K0 = os.path.join(ROOT, "atari", "tests", "tmp", "k0loader", "K0M4_LOADER.XEX")
+K0 = os.path.join(ROOT, "atari", "tests", "tmp", "k0loader", "K0M4_LOADER.COM")
 WORK = os.path.join(ROOT, "atari", "tests", "tmp", "layer4fprobe")
 SRC = os.path.join(ROOT, "selfhost", "tests", "stage4f-word-div.scm")
 LOWER = os.path.join(ROOT, "selfhost", "stage2", "lowerers", "lower-words.py")

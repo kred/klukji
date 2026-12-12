@@ -11,7 +11,9 @@ its own suites and results: [Testing K0](selfhost/testing.md).
 make test              # compiler unit/negative + executable semantics
 make test-emulator     # game + hardware probes in atari800
 make test-mutation     # deliberate compiler mutations
-make test-all           # all three
+make test-scribe       # Scribe screen/CIO tests
+make test-scribe-dos   # Scribe load/save on a real DOS 2.5 ATR
+make test-all          # compiler, semantic, game, hardware, mutation, Scribe
 ```
 
 Requirements:
@@ -25,14 +27,16 @@ Requirements:
 
 ```text
 compiler-tests.scm:        140 passed, 0 failed
-run_semantic_tests.py:      50 passed, 0 failed
+run_semantic_tests.py:      52 passed, 0 failed
 game probes:                30 passed, 0 failed
 hardware probes:            28 passed, 0 failed
-mutation suite:             9/10 killed (90%)
+Scribe tests:                1 suite + DOS round-trip passed
+mutation suite:             10/10 killed (100%)
 ```
 
-The surviving mutation is the `let-arena` off-by-one guard; normal source cannot
-trigger it. It is documented rather than forced.
+All compiler mutations are killed. The `let-arena` guard is covered by the
+current tests; if it survives again, treat that as a regression in the test
+suite, not as an accepted exception.
 
 ## Compiler tests
 
@@ -65,7 +69,7 @@ cd atari
 
 ## Semantic tests
 
-`atari/tests/run_semantic_tests.py` compiles 50 executable cases and runs them with
+`atari/tests/run_semantic_tests.py` compiles 52 executable cases and runs them with
 `emu6502.py`, a small 6502 interpreter. It checks arithmetic, comparisons,
 loops, procedures, nested calls, `let`, `or`, division, memory, `screen!`,
 closures, tail and non-tail recursion, re-entrant closures, runtime
@@ -165,11 +169,37 @@ boundary LMS insertion, and JVB room. The other probes use the POKEY result
 channel. `floats`, `float-compare`, and `float-int` exercise the Atari OS FP
 package and the Klukji float heap objects.
 
+## Scribe tests
+
+`atari/tests/run_scribe_tests.py` builds `scribe.com` and runs it in the 6502
+interpreter with the CIO harness. Keys are injected through `CH`/`ATACHR`, the
+same registers the OS keyboard handler uses. The suite checks:
+
+- the mode-2 screen, inverse title/status/help bars, and cursor;
+- typing, Return, Backspace, and line/column status;
+- save and load of ATASCII text through `CioFiles`;
+- Ctrl+N, Ctrl+O, Ctrl+H, and arrow movement.
+
+```sh
+python3 atari/tests/run_scribe_tests.py
+# PASS: scribe boots, edits, saves, loads, help, cursor
+```
+
+The real-DOS path is separate: `run-dos25.sh` proves K0 file I/O on an ATR,
+and Scribe's CIO wrappers use the same IOCB register layout.
+`run_scribe_dos.py` builds a load+save probe from the real `scribe.scm`, boots
+it as `AUTORUN.SYS`, and compares the file fetched from the ATR:
+
+```sh
+make test-scribe-dos
+# PASS: Scribe loaded and saved 10 bytes under DOS 2.5
+```
+
 ## Mutation tests
 
 `atari/tests/run_mutation_tests.py` copies the compiler, applies 10 small
 mutations, and runs the unit + semantic suites. A mutant is killed if the
-suite fails. Current score: 9/10.
+suite fails. Current score: 10/10.
 
 The mutation harness is a measure of test strength, not a proof. Add a test when
 a mutation survives for an important path.

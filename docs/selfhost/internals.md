@@ -56,7 +56,7 @@ The rework fixes the chain and makes the rungs explicit:
   `compiler.s0` (procedures, two passes, overlay loader).
 - Stage 2 is documented as a layer ladder, with a probe for each layer.
 
-The checked-in `K0SELF.XEX` is still useful as a fast path, but it is no longer
+The checked-in `K0SELF.COM` is still useful as a fast path, but it is no longer
 the only way to start. The from-source path is
 `python3 selfhost/stage0/build-k0-from-basic.py`.
 
@@ -154,7 +154,7 @@ the language it emits. That is why the parameter move matters: the loader K0
 is compiled by the seed, and from then on K0's own procedures use `$B300`, the
 same slots it gives to the programs it compiles.
 
-The from-source `K0STAGE0.XEX` is a Stage-0 build, so its own parameters are at
+The from-source `K0STAGE0.COM` is a Stage-0 build, so its own parameters are at
 `$0700`; it still emits the `$B300` loader. Both paths converge on the same
 18,640-byte image and the same fixpoint.
 

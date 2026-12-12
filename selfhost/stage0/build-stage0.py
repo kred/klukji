@@ -22,9 +22,9 @@ def main():
     if status != 42 or not out:
         print(f"Stage 0 failed to build K0M1: status {status}")
         return 1
-    k0 = os.path.join(WORK, "K0BASIC.XEX")
+    k0 = os.path.join(WORK, "K0BASIC.COM")
     shutil.copyfile(out, k0)
-    print(f"K0BASIC.XEX: {os.path.getsize(k0)} bytes")
+    print(f"K0BASIC.COM: {os.path.getsize(k0)} bytes")
     return subprocess.call([sys.executable,
                             os.path.join(ROOT, "selfhost", "tests", "run-k0.py"),
                             k0])

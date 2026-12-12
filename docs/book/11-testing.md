@@ -39,10 +39,10 @@ Current results:
 
 ```text
 compiler-tests.scm:        140 passed, 0 failed
-run_semantic_tests.py:      50 passed, 0 failed
+run_semantic_tests.py:      52 passed, 0 failed
 game probes:                30 passed, 0 failed
 hardware probes:            28 passed, 0 failed
-mutation suite:             9/10 killed (90%)
+mutation suite:             10/10 killed (100%)
 ```
 
 The emulator suites require `atari800` on `PATH`. The compiler and semantic
@@ -104,7 +104,7 @@ atari800 monitor to inspect the write-only scroll registers.
 
 ## The 6502 interpreter
 
-`run_semantic_tests.py` compiles 50 executable cases and runs them with `emu6502.py`, a
+`run_semantic_tests.py` compiles 52 executable cases and runs them with `emu6502.py`, a
 small 6502 interpreter. This catches semantic errors that byte-level tests
 cannot: wrong branch conditions, bad stack order, incorrect indexed addressing,
 re-entrancy frame loss, and so on.
@@ -119,9 +119,8 @@ tested in `run_hw_tests.py` under atari800.
 runs the unit + semantic suites. If the suite fails, the mutant is "killed". A
 surviving mutant means the tests do not distinguish that change.
 
-Current result: **9/10 killed (90%)**. The surviving `let-arena` guard is an
-off-by-one check that normal source cannot trigger; it is documented rather
-than forced.
+Current result: **10/10 killed (100%)**. All ten mutations, including the
+`let-arena` off-by-one guard, are now caught by the tests.
 
 Mutation testing is a good way to find weak spots in a compiler test suite. It
 is not a proof of correctness, but it catches tests that only check the happy

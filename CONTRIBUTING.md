@@ -10,7 +10,7 @@ Read the [book](docs/book/README.md) if you are new to the project. The
 [Library Reference](docs/reference/library.md) are the quickest way to check
 the supported subset and API.
 
-Klukji has no runtime dependencies on the Atari beyond the generated XEX. The
+Klukji has no runtime dependencies on the Atari beyond the generated binary load file. The
 host tools are:
 
 - CHICKEN Scheme 5+ with `csc`
@@ -21,11 +21,12 @@ host tools are:
 ## Build and test
 
 ```sh
-make                 # build atari/tetris-atari.xex
+make                 # build atari/tetris-atari.xex and atari/scribe.com
 make test            # compiler + semantic tests
 make test-emulator   # game + hardware probes
 make test-mutation   # mutation suite
-make test-all        # all three
+make test-scribe     # Scribe screen/CIO tests
+make test-all        # compiler, semantic, emulator, mutation, Scribe
 ```
 
 The emulator suites need `atari800` on `PATH`. The compiler and semantic
@@ -44,7 +45,7 @@ If you change `selfhost/`, also run the K0 gates:
 
 ```sh
 make k0
-python3 selfhost/tests/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.XEX
+python3 selfhost/tests/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.COM
 ./selfhost/stage2/build-tetris.sh
 ```
 
@@ -72,6 +73,17 @@ The self-compile fixpoint and the full probe matrix are in
   own the protocol. The PMG black-well work is the model: the game calls
   `init-pm`, `player-*`, `player-fill!`, and `pm-priority!`; the library owns
   the DMA/priority/data details.
+
+### Text library and applications (`atari/text-lib.scm`, `atari/scribe.scm`)
+
+- Keep the text-mode setup direct where DOS compatibility matters: the
+  display-list builder's `$0980` state is inside DOS 2.5, so text mode uses a
+  fixed list at `$8C00`.
+- Use the OS font and ATASCII/screen-code conversion helpers; do not store
+  ATASCII directly in screen memory.
+- Add screen and CIO tests for editing, save/load, and key handling.
+- Update the [Scribe guide](docs/apps/scribe.md) and
+  [Library Reference](docs/reference/library.md) when the API changes.
 
 ### Game (`atari/tetris-atari.scm`)
 

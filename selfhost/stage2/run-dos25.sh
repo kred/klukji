@@ -1,7 +1,7 @@
 #!/bin/sh
 # Compile the full lowered TETRIS source under DOS 2.5 on an ATR.
 #
-# Usage: run-dos25.sh [compiler.xex] [source.s0] [overlay.bin]
+# Usage: run-dos25.sh [compiler.com] [source.s0] [overlay.bin]
 # Compile an S0 source under DOS 2.5 and read OUT.COM back.
 # Defaults: the verified loader K0, the lowered Tetris, and expander.bin.
 # Requires the DOS-disk tool 'atr' (ATR=... to override).
@@ -11,10 +11,10 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 ATR=${ATR:-"$ROOT/.opencode/tmp/atari-tools/atr"}
 if [ $# -ge 1 ]; then
     K0SELF=$1
-elif [ -f "$ROOT/atari/tests/tmp/k0loader/K0M4_LOADER.XEX" ]; then
-    K0SELF="$ROOT/atari/tests/tmp/k0loader/K0M4_LOADER.XEX"
+elif [ -f "$ROOT/atari/tests/tmp/k0loader/K0M4_LOADER.COM" ]; then
+    K0SELF="$ROOT/atari/tests/tmp/k0loader/K0M4_LOADER.COM"
 else
-    K0SELF="$ROOT/selfhost/stage1/K0SELF.XEX"
+    K0SELF="$ROOT/selfhost/stage1/K0SELF.COM"
 fi
 DEFAULT_SRC="$ROOT/atari/tests/tmp/tetris/build/tetris.s0"
 SRC=${2:-"$DEFAULT_SRC"}
@@ -49,7 +49,7 @@ rm -f "$WORK/pokey.dat" "$WORK/OUT.COM"
 cd "$ROOT/atari"
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
     timeout 240 atari800 -xl -nobasic -windowed -nosound -turbo \
-    -d1 "$WORK/dos.atr" \
+    "$WORK/dos.atr" \
     -pokeyrec -pokeyrec-interval 20 -pokeyrec-file "$WORK/pokey.dat" \
     >/dev/null 2>&1 || true
 cd "$ROOT"
@@ -70,10 +70,10 @@ PY
 
 "$ATR" "$WORK/dos.atr" ls -l | sed -n '1,12p'
 "$ATR" "$WORK/dos.atr" get out.com "$WORK/OUT.COM"
-if [ "$SRC" = "$DEFAULT_SRC" ] && [ -f "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX" ]; then
-    shasum -a 256 "$WORK/OUT.COM" "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX"
-    cmp "$WORK/OUT.COM" "$ROOT/atari/tests/tmp/tetris/TETRIS.XEX" &&
-        echo "PASS: DOS-built OUT.COM is byte-identical to the PC-side TETRIS.XEX build"
+if [ "$SRC" = "$DEFAULT_SRC" ] && [ -f "$ROOT/atari/tests/tmp/tetris/TETRIS.COM" ]; then
+    shasum -a 256 "$WORK/OUT.COM" "$ROOT/atari/tests/tmp/tetris/TETRIS.COM"
+    cmp "$WORK/OUT.COM" "$ROOT/atari/tests/tmp/tetris/TETRIS.COM" &&
+        echo "PASS: DOS-built OUT.COM is byte-identical to the PC-side TETRIS.COM build"
 else
     shasum -a 256 "$WORK/OUT.COM"
     echo "DOS-built OUT.COM: $WORK/OUT.COM"

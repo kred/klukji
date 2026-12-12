@@ -1,5 +1,5 @@
-;;; build-game.scm -- compile a hardware library plus a program into one XEX.
-;;; Usage: ./build-game [-m MODEL] lib.scm program.scm output.xex
+;;; build-game.scm -- compile library sources plus a program into one binary load file.
+;;; Usage: ./build-game [-m MODEL] [-l LIMIT] [-o ORG] lib.scm [lib2.scm ...] program.scm output.xex
 ;;;
 ;;; A source file may contain either one list of top-level forms (the original
 ;;; convention) or a normal sequence of top-level forms.
@@ -65,13 +65,18 @@
         (set! ORG org))
       (set! rest (cddr rest)))
     (unless (and (pair? rest) (pair? (cdr rest)))
-      (platform-print "usage: build-game [-m MODEL] [-l LIMIT] [-o ORG] lib.scm program.scm output.xex")
+      (platform-print "usage: build-game [-m MODEL] [-l LIMIT] [-o ORG] lib.scm [lib2.scm ...] program.scm output.xex")
       (exit 2))
     (set! memory-model model)
-    (let ((lib (car rest))
-          (game (cadr rest))
-          (out (if (pair? (cddr rest)) (caddr rest) "game.xex")))
-      (let ((forms (append (read-source lib) (read-source game))))
+    (let* ((rev (reverse rest))
+           (out (car rev))
+           (game (cadr rev))
+           (libs (reverse (cddr rev))))
+      (unless (pair? libs)
+        (platform-print "build-game: at least one library source is required")
+        (exit 2))
+      (let ((forms (append (apply append (map read-source libs))
+                           (read-source game))))
         (platform-print "Memory model: " memory-model)
         (if (compile-program forms out)
             (begin

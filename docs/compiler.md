@@ -20,15 +20,15 @@ atari/compiler-tests.scm byte/negative tests
 atari/Makefile           build/test targets
 ```
 
-`build-game.scm` accepts a library source, a program source, and an output
-path:
+`build-game.scm` accepts one or more library sources, a program source, and
+an output path:
 
 ```sh
-./build-game [-m MODEL] library.scm program.scm output.xex
+./build-game [-m MODEL] library.scm [library2.scm ...] program.scm output.xex
 ```
 
-It reads both files in order and calls the compiler. Extra source arguments are
-not supported.
+It reads the library files and the program in order and calls the compiler.
+Scribe uses this to combine `hw-lib.scm` and `text-lib.scm`.
 
 ## Memory layout constants
 
@@ -96,7 +96,7 @@ The compiler is a batch tool. It does not expose an interactive API.
 ### 1. Read forms
 
 The reader accepts either a legacy single outer list or a normal sequence of
-top-level forms. `build-game.scm` reads the two source files and passes the
+top-level forms. `build-game.scm` reads the library source file(s) and the program and passes the
 combined form list to `compile-program`.
 
 ### 2. Macro expansion
@@ -244,7 +244,7 @@ rewrites, 22 tail calls, 231 peepholes, and 21 dead instructions, saving 2,037
 bytes after dead procedure elimination. The current feature build reports 825
 branches relaxed, 37 jumps threaded, 1 jump removed, 24 tail calls, 78
 jump-to-return rewrites, 349 peepholes, and 29 dead instructions, saving 3,294
-bytes (23,379 -> 20,085). The optimizer does not use liveness analysis or
+bytes (23,423 -> 20,129). The optimizer does not use liveness analysis or
 reorder basic blocks; patterns that need either (for example
 `LDA; CLC; ADC #1; STA` → `INC`) are deliberately left alone. See
 [Optimization](optimization.md) for the research background and the remaining

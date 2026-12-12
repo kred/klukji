@@ -1,4 +1,4 @@
-.PHONY: all build run test test-emulator test-mutation test-all dist clean k0 k0-tetris
+.PHONY: all build run scribe run-scribe test test-emulator test-mutation test-scribe test-scribe-dos test-all dist clean k0 k0-tetris
 
 all: build
 
@@ -8,16 +8,28 @@ build:
 run: build
 	atari800 -xl -nobasic -run atari/tetris-atari.xex
 
+scribe: build
+	$(MAKE) -C atari scribe.com
+
+run-scribe: scribe
+	atari800 -xl -nobasic -run atari/scribe.com
+
 test:
 	$(MAKE) -C atari test
 
 test-emulator:
 	$(MAKE) -C atari test-emulator
 
+test-scribe:
+	$(MAKE) -C atari test-scribe
+
+test-scribe-dos:
+	$(MAKE) -C atari test-scribe-dos
+
 test-mutation:
 	$(MAKE) -C atari test-mutation
 
-test-all: test test-emulator test-mutation
+test-all: test test-emulator test-mutation test-scribe
 
 # On-target compiler (K0). Python only; the seed and overlays are checked in.
 k0:

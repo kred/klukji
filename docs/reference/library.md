@@ -1,8 +1,10 @@
 # Library Reference
 
 `atari/hw-lib.scm` is the hardware library for the compiler. It is written in
-the supported Scheme subset and compiled together with the game. This document
-lists every public procedure, its arguments, its result, and the hardware it
+the supported Scheme subset and compiled together with the application.
+`atari/text-lib.scm` adds the text-mode, full-keyboard, and DOS CIO helpers
+used by Scribe; it is compiled after `hw-lib.scm`. This document lists every
+public procedure, its arguments, its result, and the hardware or OS service it
 touches.
 
 Conventions:
@@ -11,7 +13,8 @@ Conventions:
 - `code` is an 8-bit character code (a glyph index).
 - Colors are GTIA color bytes (`$HL`, hue/luminance).
 - Addresses in `peek`/`poke` and literal-base forms are `0..65535`.
-- The library assumes `init-video` has run before any drawing.
+- The game helpers assume `init-video` has run before drawing. The text
+  helpers assume `init-text-video` has run.
 - The compiler preserves frames for procedures in a call-graph recursion
   cycle, but an interrupt can preempt any procedure outside that graph. Do not
   call the same library procedure from a DLI/IRQ and main code unless it is
@@ -224,6 +227,37 @@ Install the mode-4 display used by the game:
 - enable the VBI (`NMIEN=$40`).
 
 Call once at startup. It does not enable PMG; call `init-pm` when needed.
+
+### `(init-text-video)` (text-lib)
+
+Install a plain 40x24, two-color text screen using the OS font at `$E000`.
+It builds a mode-2 display list with 24 blank scan lines, clears the screen,
+sets `CHBASE=$E0`, white text on black, `SDMCTL`/`DMACTL=$22`, and enables
+the VBI so the OS keyboard handler runs. This is the setup Scribe uses; it
+does not install the custom mode-4 font or PMG.
+
+### `(atascii-screen c)` / `(screen-atascii c)` (text-lib)
+
+Convert between ATASCII and the internal screen code used by ANTIC text
+modes. ATASCII 32..95 maps to 0..63, ATASCII 96..127 maps to the lowercase
+page 96..127, and the high bit is inverse video. `screen-atascii` ignores the
+inverse bit.
+
+### `(invert-screen c)` (text-lib)
+
+XOR the screen code's high bit. The screen editor's cursor is an inverted
+cell; no timer is required.
+
+### `(draw-ascii x y c)` (text-lib)
+
+Draw one ATASCII character at `x,y` by converting it to a screen code.
+
+### `(draw-text x y lo hi)` / `(draw-text-inv x y lo hi)` (text-lib)
+
+Draw a Scheme string given its low/high pointer bytes in normal or inverse
+video. The compiler's byte procedure ABI cannot pass a word parameter, so
+callers pass `(wlow s)` and `(whigh s)`; the helpers assemble the pointer in
+the library's `text-ptr` word.
 
 ### `(set-chbase! page)`, `(set-dmactl! value)`, `(set-nmien! value)`
 
@@ -598,6 +632,10 @@ animation, or pause loop cannot delay a note; only a long `SEI` section can.
   the repeat state at `$08DA-$08DC` with `key-repeat?`.
 - `(key-repeat?)` returns 1 on the initial press and at repeat intervals, 0
   between repeats. It uses `$08DA-$08DC`.
+- `(read-ch)` (text-lib) returns the full ATASCII code of the last key from `ATACHR`
+  (`$02FB` / 763), or 0 when `CH` (`$02FC` / 764) is `$FF`. It clears `CH`
+  after reading, so the OS keyboard repeat and Shift/Ctrl translation are
+  included. This is the text-input path used by Scribe.
 
 The game maps `A/D/W/S` and Space to joystick bits in `merge-key`; see the
 Tetris source or the book.
@@ -611,6 +649,39 @@ Tetris source or the book.
 - `(read-console)` returns the low 3 bits of CONSOL (`$D01F`): START, SELECT,
   OPTION, active low.
 
+## DOS 2.5 file I/O (text-lib)
+
+These procedures use IOCB #7, which avoids the channel DOS often keeps open.
+The filename buffer is `$1D00`, the record buffer is `$1D40`, and the CIO
+scratch bytes are `$1D80/$1D81`. They are only available when DOS is resident;
+`atari800 -run` bypasses DOS, so use an ATR or the Python `CioFiles` harness
+for file tests.
+
+### `(cio-open lo hi mode)`
+
+Open the file named by the string pointer `lo/hi`. `mode` is 4 for read or 8
+for write; mode 8 truncates an existing file. Returns the CIO status; values
+below 128 are success.
+
+### `(cio-close)`
+
+Close IOCB #7 and return the status.
+
+### `(cio-write-buffer len)`
+
+Write `len` bytes from `$1D40`. The caller appends ATASCII EOL (155) when a
+line ending is wanted.
+
+### `(cio-read-record max)`
+
+Read one EOL-terminated record into `$1D40`, up to `max` bytes. Returns the
+byte count; check `cio-last` for EOF/error (values at or above 128).
+
+### `cio-last`
+
+The status of the last CIO call. On real DOS this is `ICSTA`, falling back to
+the `Y` return value when `ICSTA` is zero.
+
 ## Timing and hardware notes
 
 - The character drawing helpers (`screen!`, `fill-screen`, `fill-rect!`, ...)
@@ -621,7 +692,7 @@ Tetris source or the book.
   coordinates.
 - `init-video` and the drawing helpers use `$8000`; a custom list can point
   LMS at another page with `dl-screen!`/`dl-screen-at!`.
-- The current code ends at `$6E74`, 395 bytes below the `$7000` heap; `$8000`
+- The current code ends at `$6EA0`, 352 bytes below the `$7000` heap; `$8000`
   is the hard screen boundary.
 - Zero page usage is reported by the compiler; the game uses 73 of 75 user bytes (`$84-$CC`).
 
@@ -630,3 +701,6 @@ Tetris source or the book.
 - [Language Reference](language.md) — forms and limits.
 - [Atari Reference](atari.md) — registers and memory map.
 - [Tetris Guide](../tetris.md) — real usage of every major library area.
+- [Scribe](../apps/scribe.md) — the text-mode and CIO usage in a complete app.
+- [Atari 8-bit Programming Notes](atari-programming-notes.md) — source-backed
+  hardware and editor notes.

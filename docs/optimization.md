@@ -113,9 +113,9 @@ builder and interrupt-driven sequencer changed the game. With those features
 the current build is:
 
 ```text
-before second pass:     23,379 bytes
+before second pass:     23,423 bytes
 dead procedure pass:    58 definitions removed
-second pass:            20,085 bytes, $2000-$6E74, 73/75 zero page
+second pass:            20,129 bytes, $2000-$6EA0, 73/75 zero page
 saved:                   3,294 bytes
 ```
 

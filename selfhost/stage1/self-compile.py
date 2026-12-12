@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run K0 on its own source and report progress / the generated compiler.
 
-Usage: self-compile.py [compiler.xex] [source.s0] [workdir] [max_steps]
+Usage: self-compile.py [compiler.com] [source.s0] [workdir] [max_steps]
 """
 import os
 import sys
@@ -16,7 +16,7 @@ from runk0lib import CioFiles, atari_eol  # noqa: E402
 
 def main():
     compiler = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-        ATARI, "tests", "tmp", "k4", "K0M4.XEX")
+        ATARI, "tests", "tmp", "k0loader", "K0M4_LOADER.COM")
     source = sys.argv[2] if len(sys.argv) > 2 else os.path.join(
         ROOT, "selfhost", "stage1", "compiler.s0")
     workdir = sys.argv[3] if len(sys.argv) > 3 else os.path.join(

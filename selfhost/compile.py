@@ -2,7 +2,7 @@
 """Compile an S0 program with the on-target K0 compiler.
 
 Usage:
-    python3 selfhost/compile.py SOURCE.s0 [-o SOURCE.xex] [--run]
+    python3 selfhost/compile.py SOURCE.s0 [-o SOURCE.com] [--run]
 
 K0 itself runs on an Atari.  This script runs the same compiler image in a
 small Python 6502 emulator with DOS file calls, so you do not need an
@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(ROOT, "atari", "tests"))
 from emu6502 import load_xex  # noqa: E402
 
 LOADER = os.path.join(ROOT, "atari", "tests", "tmp", "k0loader",
-                      "K0M4_LOADER.XEX")
+                      "K0M4_LOADER.COM")
 BUILD = os.path.join(ROOT, "selfhost", "stage1", "build-k0-loader.py")
 SELFCOMPILE = os.path.join(ROOT, "selfhost", "stage1", "self-compile.py")
 EXPANDER = os.path.join(ROOT, "selfhost", "stage2", "expander.bin")
@@ -61,7 +61,7 @@ def main():
     ap = argparse.ArgumentParser(
         description="Compile an S0 program with the on-target K0 compiler.")
     ap.add_argument("source", help="S0 source file")
-    ap.add_argument("-o", "--output", help="output XEX (default: SOURCE.xex)")
+    ap.add_argument("-o", "--output", help="output binary load file (default: SOURCE.com)")
     ap.add_argument("--compiler", help="use a specific K0 image")
     ap.add_argument("--run", action="store_true",
                     help="start atari800 on the compiled program")
@@ -75,7 +75,7 @@ def main():
         if args.compiler:
             sys.exit(f"missing compiler image: {args.compiler}")
         build_compiler()
-    out = args.output or os.path.splitext(source)[0] + ".xex"
+    out = args.output or os.path.splitext(source)[0] + ".com"
     out = os.path.abspath(out)
 
     built = compile_source(source, compiler)

@@ -2,6 +2,8 @@
 
 > Archived Stage 2b design/probe log. Current state:
 > [`STATUS.md`](STATUS.md); full chronology: [`HISTORY.md`](HISTORY.md).
+> Early artifact names ending in `.XEX` are historical; current K0 and DOS
+> artifacts use `.COM`.
 
 
 Goal: K0 source can use `when`, `unless`, `cond`, `case`, multi-form

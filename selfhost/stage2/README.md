@@ -36,7 +36,7 @@ The script falls back to the checked-in seed if the loader is missing.
 
 ```sh
 ./selfhost/stage2/build-tetris.sh
-# -> atari/tests/tmp/tetris/TETRIS.XEX (23,993 bytes, $2000-$7DAC)
+# -> atari/tests/tmp/tetris/TETRIS.COM (23,993 bytes, $2000-$7DAC)
 ```
 
 Expected hash:
@@ -58,7 +58,7 @@ It writes the loader as `AUTORUN.SYS`, the expander as `LAYER1.BIN`, and the
 lowered source as `IN.S0`; boots atari800; reads `OUT.COM` back; and checks
 the POKEY success marker. The final `cmp` must be silent.
 
-The script takes `[compiler.xex] [source.s0] [overlay.bin]`, so it also
+The script takes `[compiler.com] [source.s0] [overlay.bin]`, so it also
 compiles a custom program. The default source is the lowered Tetris. It uses
 `AUTORUN.SYS` so the emulator compiles without keystrokes; the interactive
 disk layout uses `K0.COM` instead (see

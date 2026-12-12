@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the K0 M3b procedure/control-flow fixtures against a K0 image.
 
-Usage: run-m4-tests.py [K0.xex]
+Usage: run-m4-tests.py [K0.com]
 
 Each fixture compiles a small source and checks a byte in the generated XEX
 when it runs.  The default compiler image is the loader built by
@@ -89,7 +89,7 @@ def run_one(k0, src, work, addr, want):
 
 def main():
     k0 = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-        ATARI, "tests", "tmp", "k0loader", "K0M4_LOADER.XEX")
+        ATARI, "tests", "tmp", "k0loader", "K0M4_LOADER.COM")
     if not os.path.exists(k0):
         print(f"missing K0 image {k0}; run build-k0-loader.py")
         return 1

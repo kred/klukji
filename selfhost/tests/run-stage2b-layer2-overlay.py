@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(ROOT, "selfhost", "stage1"))
 from emu6502 import CPU, load_xex  # noqa: E402
 from runk0lib import CioFiles  # noqa: E402
 
-K0 = os.path.join(ROOT, "atari", "tests", "tmp", "k0loader", "K0M4_LOADER.XEX")
+K0 = os.path.join(ROOT, "atari", "tests", "tmp", "k0loader", "K0M4_LOADER.COM")
 WORK = os.path.join(ROOT, "atari", "tests", "tmp", "layer2probe")
 SRC = os.path.join(ROOT, "selfhost", "tests", "stage2b-layer2-overlay.scm")
 OVERLAY = os.path.join(ROOT, "selfhost", "stage2", "expander.bin")
