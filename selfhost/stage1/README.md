@@ -36,6 +36,10 @@ python3 selfhost/stage1/build-k0-loader.py
 The loader is the resident compiler plus startup code that loads
 `D1:LAYER1.BIN` into `$8000` and calls the expander before each form.
 
+The `.XEX` names here are host/emulator filenames. On a DOS 2.5 disk, copy
+the loader as `K0.COM`; the compiler writes `OUT.COM`. See
+[Using K0 on an Atari](../../docs/selfhost/atari.md).
+
 To start from the current Stage-0 compiler instead of the seed:
 
 ```sh
