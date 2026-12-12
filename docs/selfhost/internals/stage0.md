@@ -57,18 +57,18 @@ python3 selfhost/stage0/build-k0-from-basic.py
 
 ## How to read the listing
 
-The listing is 674 lines and 22,359 bytes. Its line numbers are control-flow
+The listing is 672 lines and 20,783 bytes. Its line numbers are control-flow
 labels, not source line numbers; a `GOTO` or `GOSUB` target is a line number.
-With the comments and `DATA` tables in place, it runs with 141 bytes of BASIC
-memory free. That is why the comments name blocks and byte sequences rather
-than every individual `V=...`.
+With the short comments and `DATA` tables in place, it runs with 1,714 bytes
+of BASIC memory free.
 
 The comments mark the blocks:
 
 | BASIC lines | What lives there |
 | --- | --- |
-| 1-39 | header, memory map, limits, 6502 opcode reference |
-| 70-120 | file names, dimensions, pass-1 start |
+| 1-25 | header, variable map, limits, 6502 opcode reference |
+| 30-90 | dimensions, file names, hash clear |
+| 100-120 | pass-1 start |
 | 1100-1250 | keyword table: 31 built-ins, hashed into `KH$` |
 | 2000-2270 | tokenizer: parens, numbers, names, keywords |
 | 2400-2590 | symbol lookup and insertion |
@@ -89,18 +89,18 @@ The comments mark the blocks:
 The top of the listing contains a compact 6502 reference:
 
 ```basic
-35 REM 6502 BYTES USED BELOW: 169 LDA #  173 LDA  141 STA  157 STA,X
-36 REM 162 LDX #  232 INX  76 JMP  32 JSR  96 RTS  72 PHA  104 PLA
-37 REM 24 CLC  56 SEC  109 ADC  237 SBC  205 CMP  208 BNE  240 BEQ
-38 REM 176 BCS  144 BCC  170 TAX  138 TXA  10 ASL  46 ROL  105 ADC #
-39 REM 233 SBC #  160 LDY #  145 STA (zp),Y  189 LDA abs,X  74 LSR
+21 REM 169 LDA# 173 LDA 141 STA 157 STA,X 162 LDX# 232 INX
+22 REM 76 JMP 32 JSR 96 RTS 72 PHA 104 PLA 24 CLC 56 SEC
+23 REM 109 ADC 237 SBC 205 CMP 208 BNE 240 BEQ 176 BCS 144 BCC
+24 REM 170 TAX 138 TXA 10 ASL 46 ROL 105 ADC# 233 SBC# 160 LDY# 145 STA(),Y
 ```
 
-Every `V=...:GOSUB 3000` below that table emits one byte. The comments before
-each expression case name the sequence. For example, addition is:
+Every `V=...:GOSUB 3000` below that table emits one byte. The comment before
+each expression case names the operator; the table maps the bytes. For
+example, addition is:
 
 ```basic
-10099 REM ADD: LEFT, PHA, RIGHT, STA $0600, PLA, CLC, ADC $0600.
+10099 REM 10100 ADD.
 10100 GOSUB 10000:V=72:GOSUB 3000:GOSUB 10000
 10102 V=141:GOSUB 3000:V=0:GOSUB 3000:V=6:GOSUB 3000
 10104 V=104:GOSUB 3000:V=24:GOSUB 3000
