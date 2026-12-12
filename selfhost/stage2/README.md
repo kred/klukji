@@ -61,7 +61,7 @@ the POKEY success marker. The final `cmp` must be silent.
 The script takes `[compiler.xex] [source.s0] [overlay.bin]`, so it also
 compiles a custom program. The default source is the lowered Tetris. It uses
 `AUTORUN.SYS` so the emulator compiles without keystrokes; the interactive
-disk layout uses `K0.XEX` instead (see
+disk layout uses `K0.COM` instead (see
 [Using K0 on an Atari](../../docs/selfhost/atari.md#the-disk)).
 
 Next: [Using K0 on an Atari](../../docs/selfhost/atari.md). The full build

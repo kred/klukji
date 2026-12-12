@@ -6,8 +6,12 @@ the end you will have compiled the checked-in examples and your own small
 program, on the PC or on the Atari itself.
 
 K0 is a compiler, not an editor or an IDE. It reads one source file and writes
-one `.xex` file, a standard Atari executable. The source is the small Scheme
-subset described in the [K0 Reference](../reference/k0.md).
+one binary load file: `.xex` on the PC/emulator, conventionally `.com` (or
+`.exe`) on Atari DOS. The source is the small Scheme subset described in the
+[K0 Reference](../reference/k0.md).
+
+On the PC, `atari800 -run` uses the emulator's direct binary loader. On DOS
+2.5, use the `L` command or `AUTORUN.SYS`; the file format is the same.
 
 ## Before you start
 
@@ -198,14 +202,19 @@ drive 1):
 
 | File on disk | Copy from | What it is |
 | --- | --- | --- |
-| `K0.XEX` | `atari/tests/tmp/k0loader/K0M4_LOADER.XEX` | The loader compiler |
+| `K0.COM` | `atari/tests/tmp/k0loader/K0M4_LOADER.XEX` | The loader compiler (DOS binary load file) |
 | `LAYER1.BIN` | `selfhost/stage2/expander.bin` | The `$8000` expander |
 | `IN.S0` | your source | The program to compile, with Atari `$9B` line endings |
+
+**Format vs name.** DOS 2.5's `L` command and `AUTORUN.SYS` read the binary
+load format: `FF FF`, load start/end, data, then a run address. DOS does not
+use the extension to decide what to load. `.COM` is the Atari DOS convention;
+`.XEX` is the emulator name for the same bytes.
 
 **Do not name the compiler `AUTORUN.SYS` for interactive use.** DOS runs
 `AUTORUN.SYS` automatically on every boot from that disk, so after compiling,
 pressing Reset would start the compiler again instead of returning to DOS.
-Name it `K0.XEX` and load it from the DOS menu.
+Name it `K0.COM` and load it from the DOS menu.
 
 The loader reads `IN.S0`, writes `TMP.S0` (the raw code) and then `OUT.XEX`
 (the executable) on the same disk. The disk must have room for the source,
@@ -219,7 +228,7 @@ image and run:
 
 ```sh
 cp selfhost/dos25.atr mydisk.atr
-atr mydisk.atr put atari/tests/tmp/k0loader/K0M4_LOADER.XEX K0.XEX
+atr mydisk.atr put atari/tests/tmp/k0loader/K0M4_LOADER.XEX K0.COM
 atr mydisk.atr put selfhost/stage2/expander.bin LAYER1.BIN
 atr mydisk.atr put -l myprog.s0 IN.S0
 ```
@@ -236,14 +245,15 @@ before copying. The PC-side `compile.py` converts automatically.
 ### The run
 
 1. Boot DOS 2.5 with BASIC disabled (the compiler does not need BASIC).
-2. In the DOS menu choose **L (Binary Load)** and enter `D1:K0.XEX`. K0
+2. In the DOS menu choose **L (Binary Load)** and enter `D1:K0.COM`. K0
    loads `LAYER1.BIN` and starts compiling.
 3. Wait until the disk stops. K0 does not print anything to the screen. When
    it finishes it writes `OUT.XEX` and stops in a loop; press **Reset**. DOS
    boots to its menu; nothing starts automatically because the disk has no
    `AUTORUN.SYS`.
 4. Choose **L (Binary Load)** again and enter `D1:OUT.XEX` to run your
-   program. If the program returns, you are back at the DOS menu; if it
+   program. DOS reads the binary header, not the extension; rename it to
+   `OUT.COM` first if you prefer the DOS convention. If the program returns, you are back at the DOS menu; if it
    loops, press Reset.
 
 You can also copy `OUT.XEX` to your PC and run it with
@@ -273,6 +283,10 @@ The script needs:
 
 - a DOS 2.5 disk image at `selfhost/dos25.atr` (not in the repository);
 - the `atr` disk tool, set with `ATR=/path/to/atr`.
+
+The ATR listing after a run shows `autorun.sys (load=2000-68c3 run=2000)`
+and `out.xex (load=2000-7dac run=2000)`. DOS 2.5 booted and ran the first;
+the second is the Tetris output. Same format, different names.
 
 It is the same path the automated tests use; see
 [Testing K0](testing.md#dos-25-build).

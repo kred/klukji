@@ -280,7 +280,7 @@ PASS: DOS-built TETRIS.XEX is byte-identical to the PC-side K0 build
 The script writes the disk with the loader as `AUTORUN.SYS`, the expander as
 `LAYER1.BIN`, and the lowered Tetris as `IN.S0`, boots atari800, and reads
 `OUT.XEX` back. `AUTORUN.SYS` is for hands-free emulator testing; the
-interactive disk layout uses `K0.XEX` (see
+interactive disk layout uses `K0.COM` (see
 [Using K0 on an Atari](atari.md#the-disk)).
 
 ## Examples

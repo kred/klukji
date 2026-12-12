@@ -2,8 +2,9 @@
 
 K0 is a small Scheme-subset compiler that runs on an Atari 130XE under
 DOS 2.5. It compiles itself byte-identically and builds the full Tetris game;
-the PC-side K0 and DOS 2.5 builds are the same 23,993-byte XEX. The CHICKEN
-host compiler has its own 20,141-byte Tetris: same game, different binary.
+the PC-side K0 and DOS 2.5 builds are the same 23,993-byte binary load
+file. The CHICKEN host compiler has its own 20,141-byte Tetris: same game,
+different binary.
 The seed compiler, the overlay, and the build scripts are checked in,
 so you can compile a program without building CHICKEN Scheme or the host
 compiler.

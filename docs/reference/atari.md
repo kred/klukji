@@ -370,7 +370,8 @@ The map is at `$8D00`, masks at `$8D80`. Pages are 256 bytes; a 130XE has
 
 ## XEX and code layout
 
-The compiler emits a standard Atari executable:
+The compiler emits a binary load file (`.xex` on the PC/emulator;
+`.COM`/`.EXE` on Atari DOS):
 
 - load segment starting at `$2000`;
 - entry trampoline at `$2000` jumps over procedure bodies;

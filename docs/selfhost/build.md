@@ -271,7 +271,8 @@ expander, and lowered source go onto a DOS disk, and the resulting
 `OUT.XEX` must be byte-identical to the PC-side K0 build. The script names the
 loader `AUTORUN.SYS` so the emulator compiles without keyboard input; the
 interactive disk layout in [Using K0 on an Atari](atari.md#the-disk) uses
-`K0.XEX` instead.
+`K0.COM` instead. DOS 2.5 calls the format a binary load file and conventionally
+names it `.COM`; `.XEX` is the emulator name for the same bytes.
 
 Prerequisites:
 

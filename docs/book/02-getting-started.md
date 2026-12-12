@@ -60,7 +60,8 @@ The second command is the one that runs:
 ```
 
 `build-game` reads the two Scheme source files, compiles them as one program,
-and writes a standard Atari executable. The `.xex` format is a sequence of
+and writes a binary load file. Atari DOS conventionally names this `.COM`;
+`.XEX` is the emulator name for the same format. The file is a sequence of
 load segments; the game loads at `$2000`, jumps through a small entry
 trampoline, and runs.
 
