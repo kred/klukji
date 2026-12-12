@@ -59,6 +59,10 @@ python3 selfhost/stage0/build-k0-from-basic.py
 
 The listing is 674 lines and 22,359 bytes. Its line numbers are control-flow
 labels, not source line numbers; a `GOTO` or `GOSUB` target is a line number.
+With the comments and `DATA` tables in place, it runs with 141 bytes of BASIC
+memory free. That is why the comments name blocks and byte sequences rather
+than every individual `V=...`.
+
 The comments mark the blocks:
 
 | BASIC lines | What lives there |
