@@ -368,10 +368,11 @@ Safe API:
 The map is at `$8D00`, masks at `$8D80`. Pages are 256 bytes; a 130XE has
 4 banks × 64 pages, RAMBO/320XE have 16 × 64.
 
-## XEX and code layout
+## Binary load files and code layout
 
 The compiler emits a binary load file (`.xex` on the PC/emulator;
-`.COM`/`.EXE` on Atari DOS):
+`.COM`/`.EXE` on Atari DOS). The format is often called XEX after the
+emulator filename; DOS loads the same bytes from a `.COM` file:
 
 - load segment starting at `$2000`;
 - entry trampoline at `$2000` jumps over procedure bodies;

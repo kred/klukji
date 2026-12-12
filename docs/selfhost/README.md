@@ -111,6 +111,8 @@ are the acceptance evidence for now.
 
 ## Vocabulary
 
+- **XEX / COM** — the Atari binary load format. `.XEX` is the PC/emulator
+  filename; `.COM` is the DOS 2.5 convention. The bytes are identical.
 - **S0** — the small Scheme subset the BASIC compiler accepts and K0 is
   written in. The reference is the [K0 Reference](../reference/k0.md).
 - **K0SELF** — the fast-path seed compiler, `selfhost/stage1/K0SELF.XEX`

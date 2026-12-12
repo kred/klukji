@@ -251,9 +251,11 @@ before copying. The PC-side `compile.py` converts automatically.
    it finishes it writes `OUT.XEX` and stops in a loop; press **Reset**. DOS
    boots to its menu; nothing starts automatically because the disk has no
    `AUTORUN.SYS`.
-4. Choose **L (Binary Load)** again and enter `D1:OUT.XEX` to run your
-   program. DOS reads the binary header, not the extension; rename it to
-   `OUT.COM` first if you prefer the DOS convention. If the program returns, you are back at the DOS menu; if it
+4. Rename `OUT.XEX` to `OUT.COM` with the DOS rename command. (Or skip the
+   rename and load `D1:OUT.XEX` directly; DOS reads the binary header, not
+   the extension.)
+5. Choose **L (Binary Load)** again and enter `D1:OUT.COM` to run your
+   program. If the program returns, you are back at the DOS menu; if it
    loops, press Reset.
 
 You can also copy `OUT.XEX` to your PC and run it with
