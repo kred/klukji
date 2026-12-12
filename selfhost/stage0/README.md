@@ -1,12 +1,11 @@
 # Stage 0: the Atari BASIC bootstrap
 
-Stage 0 is the BASIC compiler that starts the chain. It has two runnable
-rungs:
+Stage 0 is the BASIC compiler that starts the chain. It is one grown
+listing:
 
 | File | What |
 | --- | --- |
-| `S0TINY.LST` | rung 0: one `(poke addr value)` form -> 34-byte XEX |
-| `S0BAS.LST` | the grown compiler: tokens, symbols, expressions, control flow, procedures, two passes, XEX |
+| `S0BAS.LST` | tokens, symbols, expressions, control flow, procedures, two passes, XEX; DATA tables and block comments |
 | `stage0.s0` | K0M1, the first Stage-1 source, not the Stage-0 compiler |
 | `build-stage0.py` | compile K0M1 with S0BAS and run it |
 | `build-k0-from-basic.py` | build the current Stage-1 source from scratch and close the fixpoint |
@@ -18,9 +17,6 @@ rungs:
 From the repository root:
 
 ```sh
-python3 selfhost/tests/run-s0-tiny.py
-# ok: tiny Stage 0 -> 34-byte hello XEX
-
 python3 selfhost/stage0/build-stage0.py
 # K0BASIC.XEX: 2376 bytes
 # k0: XEX sets $0600 = 7 (expect 7)
@@ -37,7 +33,8 @@ python3 selfhost/stage0/build-k0-from-basic.py
 
 The BASIC compiler's form buffer is 319 bytes. It started at 255 bytes, but
 `compf` in the current Stage-1 source needs more; 255 stops with error 3. The
-build now fits comfortably in the free BASIC memory.
+label/fixup tables hold 31 entries, and the listing uses the freed BASIC memory
+for comments and DATA tables.
 
 Outputs go under `atari/tests/tmp/`. The scripts copy the listing to a virtual
 disk, write the source as `STAGE0.S0` with Atari `$9B` line endings, run

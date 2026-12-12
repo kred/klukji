@@ -6,7 +6,7 @@ itself:
 
 | Stage | Source | Builds | Runs on |
 | --- | --- | --- | --- |
-| 0 | `selfhost/stage0/S0TINY.LST`, `S0BAS.LST` (Atari BASIC) | the tiny hello XEX, `K0BASIC.XEX`, and optionally `K0STAGE0.XEX` from `compiler.s0` | atari800 with BASIC |
+| 0 | `selfhost/stage0/S0BAS.LST` (Atari BASIC) | `K0BASIC.XEX` and optionally `K0STAGE0.XEX` from `compiler.s0` | atari800 with BASIC |
 | 1 | `selfhost/stage1/compiler.s0` (S0) | `K0M4_LOADER.XEX` from the seed or from `K0STAGE0.XEX` | Python 6502 emulator |
 | 2 | `selfhost/stage2/expander.scm`, `lifter.scm` (Scheme) | overlay images; Tetris from `tetris-native.scm` | host compiler for overlays; Python for Tetris |
 
@@ -17,8 +17,7 @@ overlay and uses the final compiler to build Tetris.
 ## The chain in one view
 
 ```text
-Stage 0  S0TINY.LST + hello.s0   -> 34-byte hello XEX   first rung
-         S0BAS.LST + stage0.s0   -> K0BASIC.XEX        proves the BASIC path
+Stage 0  S0BAS.LST + stage0.s0   -> K0BASIC.XEX        proves the BASIC path
          S0BAS.LST + compiler.s0 -> K0STAGE0.XEX       from-source path
 Stage 1  K0SELF.XEX + compiler.s0 + LAYER1.BIN
                                  -> K0M4_LOADER.XEX    the final compiler
@@ -42,8 +41,8 @@ which is why it is checked in.
 The stage numbers are the compiler's bootstrapping order, not the order of
 commands. Use this order:
 
-1. **Stage 0** (optional): prove the BASIC path with `S0TINY`, or build the
-   current Stage-1 source from scratch with `build-k0-from-basic.py`.
+1. **Stage 0** (optional): prove the BASIC path, or build the current
+   Stage-1 source from scratch with `build-k0-from-basic.py`.
 2. **Expander** (Stage 2 source): needed by the loader at startup. Skip if
    you use the checked-in `expander.bin`.
 3. **Loader and fixpoint** (Stage 1): build the final compiler and prove it
@@ -91,21 +90,8 @@ binary, so its hash is not the comparison here.
 
 ## Stage 0: the BASIC bootstrap
 
-Stage 0 has two runnable rungs:
-
-- `S0TINY.LST` compiles one `(poke addr value)` form to a 34-byte XEX. It is
-  the smallest end-to-end check.
-- `S0BAS.LST` is the grown compiler: tokens, symbols, expressions, control
-  flow, procedures, two passes, and the XEX writer.
-
-First the tiny rung:
-
-```sh
-python3 selfhost/tests/run-s0-tiny.py
-# ok: tiny Stage 0 -> 34-byte hello XEX
-```
-
-Then the grown listing compiles K0M1:
+`S0BAS.LST` is the grown compiler: tokens, symbols, expressions, control
+flow, procedures, two passes, and the XEX writer. It compiles K0M1 with:
 
 ```sh
 python3 selfhost/stage0/build-stage0.py
@@ -123,10 +109,11 @@ k0: XEX sets $0600 = 7 (expect 7)
 The output is `atari/tests/tmp/k0/K0BASIC.XEX`. This proves that BASIC can
 read S0 source, compile it, and write a working XEX.
 
-The BASIC compiler is still tight: 224 symbols, 200-character lines, and a
-319-byte code buffer per form. The buffer started at 255 bytes, but the current
-Stage-1 source's `compf` form needs more; 255 stops with error 3. The 319-byte
-buffer is enough, and it leaves more BASIC memory than a 1 KB buffer.
+The BASIC compiler is still tight: 224 symbols, 200-character lines, 31
+labels/fixups, and a 319-byte code buffer per form. The buffer started at 255
+bytes, but the current Stage-1 source's `compf` form needs more; 255 stops with
+error 3. The 319-byte buffer is enough, and it leaves more BASIC memory than a
+1 KB buffer.
 
 The current Stage-1 source can be built from Stage 0 from scratch. This is the
 reproducibility path, not a historical note:

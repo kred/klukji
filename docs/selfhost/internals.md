@@ -3,8 +3,9 @@
 K0 is not one compiler and it is not three finished compilers. It is a
 bootstrap ladder:
 
-- **Stage 0** starts in Atari BASIC and grows from a 50-line fixed-form
-  compiler to the full S0 compiler.
+- **Stage 0** is the Atari BASIC compiler: one grown listing with a block map,
+  an opcode reference, `DATA` tables, and comments before each code-generation
+  case.
 - **Stage 1** starts with a fixed poke parser written in S0 and grows into the
   resident K0 that compiles itself.
 - **Stage 2** adds language features in overlays and host passes without
@@ -43,10 +44,13 @@ That is the root cause of a real documentation problem:
 
 The rework fixes the chain and makes the rungs explicit:
 
-- Stage 0 now has a real first rung, `S0TINY.LST`, that compiles one form to a
-  34-byte XEX.
-- The grown listing's buffer is 319 bytes, enough for `compf`. Stage 0 now
+- The Stage-0 listing now has a block map, an opcode reference, `REM`
+  comments for every code-generation case, and `DATA` tables for the fixed
+  startup and `ASET!` pointer sequences.
+- The form buffer grew from 255 to 319 bytes, enough for `compf`. Stage 0 now
   builds the current Stage-1 source from scratch.
+- A 50-line `S0TINY` toy that compiled one `(poke)` form was removed: it did
+  not build the next stage, so it was a bring-up test, not a rung.
 - Stage 1 is documented as three rungs: `stage0.s0` (fixed poke parser),
   `history/k0m3.s0` (tokens, symbols, expressions, control flow), and
   `compiler.s0` (procedures, two passes, overlay loader).
@@ -60,8 +64,7 @@ the only way to start. The from-source path is
 
 | Stage | Rung | Source | Written in | Built by | Result |
 | --- | --- | --- | --- | --- | --- |
-| 0 | 0 | `stage0/S0TINY.LST` | Atari BASIC | hand-typed | 34-byte hello XEX |
-| 0 | 1 | `stage0/S0BAS.LST` | Atari BASIC | hand-typed | full S0 compiler |
+| 0 | — | `stage0/S0BAS.LST` | Atari BASIC | hand-typed | full S0 compiler |
 | 1 | 1 | `stage0/stage0.s0` | S0 | Stage 0 | K0M1, 2,376 B |
 | 1 | 2 | `stage1/history/k0m3.s0` | S0 | Stage 0 | M3-era source, 11,921 B |
 | 1 | 3 | `stage1/compiler.s0` | S0 | seed or Stage 0 | loader, 18,640 B |
@@ -70,9 +73,9 @@ the only way to start. The from-source path is
 | host | — | `stage2/lowerers/` | Python | host | S0 source |
 
 Stage 1 rung 2 is an archive. The current build uses rung 3; the from-source
-build uses Stage 0 rung 1 to compile Stage 1 rung 3 directly. The archive is
-kept because the jump from rung 2 to rung 3 is the most important lesson in the
-stage: procedures, call staging, and the second pass are what make
+build uses the Stage-0 compiler to compile Stage 1 rung 3 directly. The archive
+is kept because the jump from rung 2 to rung 3 is the most important lesson in
+the stage: procedures, call staging, and the second pass are what make
 self-hosting possible.
 
 ## The shape every compiler shares
@@ -191,21 +194,17 @@ K0 accepts S0 plus the overlay forms; everything else is prepared on the PC.
 If you want to learn compiler construction from this repository, read the
 rungs in order:
 
-1. **`selfhost/stage0/S0TINY.LST`** for the base. It has no abstractions: one
-   BASIC file, a scan, 22 bytes, an XEX writer. Follow `(poke 1536 7)` from
-   line to file.
-2. **`selfhost/stage0/S0BAS.LST`** for the grown BASIC compiler. Compare its
-   tokenizer, hash table, and two passes with the previous rung. The comments
-   mark the blocks; the line-number table in the [Stage 0 page](internals/stage0.md)
-   maps them.
-3. **`selfhost/stage0/stage0.s0`** for K0M1. It is small enough to read in one
+1. **`selfhost/stage0/S0BAS.LST`** for the base. It is one BASIC file with a
+   block map, an opcode reference, `DATA` tables, and comments before every
+   code-generation case. Follow `(poke 1536 7)` from line to file.
+2. **`selfhost/stage0/stage0.s0`** for K0M1. It is small enough to read in one
    sitting and shows the same ABI on the target.
-4. **`selfhost/stage1/compiler.s0`** for the resident compiler. Compare the
+3. **`selfhost/stage1/compiler.s0`** for the resident compiler. Compare the
    tokenizer, the two passes, and the expression generator with Stage 0. The
    code is longer, but the skeleton is the same.
-5. **`selfhost/stage2/expander.scm`** for token-level rewriting. It is a
+4. **`selfhost/stage2/expander.scm`** for token-level rewriting. It is a
    compiler pass whose input and output are both token streams.
-6. **`selfhost/stage2/lifter.scm`** for the ambitious part: lexical capture,
+5. **`selfhost/stage2/lifter.scm`** for the ambitious part: lexical capture,
    hidden definitions, a queued compiler, bank switching, and macro hygiene.
 
 The trace tools print what the compilers actually produced:

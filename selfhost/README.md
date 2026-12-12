@@ -21,7 +21,6 @@ python3 selfhost/compile.py selfhost/examples/hello.s0   # compile a program
 make k0                                                  # build the loader compiler
 make k0-tetris                                           # build Tetris through K0
 python3 selfhost/stage0/build-k0-from-basic.py           # BASIC -> K0 -> fixpoint
-python3 selfhost/tests/run-s0-tiny.py                    # first BASIC rung
 python3 selfhost/tests/run-m4-tests.py \
     atari/tests/tmp/k0loader/K0M4_LOADER.XEX             # 34/34 loader probes
 ```
@@ -35,7 +34,7 @@ Scheme source needs CHICKEN.
 
 | Path | What |
 | --- | --- |
-| `stage0/` | Atari BASIC bootstrap: `S0TINY.LST`, `S0BAS.LST`, K0M1, and `build-k0-from-basic.py` |
+| `stage0/` | Atari BASIC bootstrap: `S0BAS.LST`, K0M1, and `build-k0-from-basic.py` |
 | `stage1/` | Resident compiler `compiler.s0`, rungs, seed `K0SELF.XEX`, loader builder, `self-compile.py`, CIO harness |
 | `stage2/` | `$8000` expander, bank-2 lifter, image builders, Tetris build, DOS runner, host lowerers |
 | `tests/` | Emulator probes and their sources |

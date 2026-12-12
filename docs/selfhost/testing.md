@@ -17,7 +17,6 @@ python3 selfhost/stage1/build-k0-loader.py
 
 | Command | Expected |
 | --- | --- |
-| `python3 selfhost/tests/run-s0-tiny.py` | `ok: tiny Stage 0 -> 34-byte hello XEX` |
 | `python3 selfhost/stage0/build-stage0.py` | `K0BASIC.XEX: 2376 bytes`, `$0600 = 7` |
 | `python3 selfhost/tests/run-s0-tests.py` | `s0-tests: 8/8 passed` |
 | `python3 selfhost/stage0/build-k0-from-basic.py` | `K0STAGE0.XEX 19792`, loader `18640`, `fixpoint: IDENTICAL` |
@@ -26,12 +25,11 @@ python3 selfhost/stage1/build-k0-loader.py
 | `./selfhost/stage2/build-tetris.sh` | `TETRIS.XEX 23993 bytes`, hash `e7f0c933…` |
 | `./selfhost/stage2/run-dos25.sh` | POKEY frame starts with `42`, `cmp` identical |
 
-## Current results (2026-12-11)
+## Current results (2026-12-12)
 
 These are the results from a clean checkout on the emulator:
 
 ```text
-Stage-0 tiny rung:       34-byte hello XEX, byte-identical to K0
 Stage-0 build:           K0BASIC.XEX 2,376 bytes; hello probe $0600 = 7
 Stage-0 S0 probes:       8/8
 Stage-0 -> K0:           K0STAGE0 19,792 bytes; loader 18,640 bytes
@@ -42,24 +40,12 @@ DOS 2.5 Tetris:          POKEY frame 42; cmp identical to the PC-side K0 build
 Examples:                hello 54 B, overlay 90 B, count 115 B
 ```
 
-The full 56-script matrix and its groups are below. The 2026-12-10 clean run
-passed 55/55; the new S0TINY gate adds one more script and is verified
-separately in the quick gates.
+The full 55-script matrix and its groups are below. A clean checkout passed
+all 55 scripts on 2026-12-10.
 
 ## Stage 0: the BASIC bootstrap
 
-The first rung is a one-form compiler. It is the smallest end-to-end test of
-the BASIC file path and the XEX writer:
-
-```sh
-python3 selfhost/tests/run-s0-tiny.py
-```
-
-```text
-ok: tiny Stage 0 -> 34-byte hello XEX
-```
-
-The grown compiler builds K0M1 and runs it:
+The BASIC compiler builds K0M1 and runs it:
 
 ```sh
 python3 selfhost/stage0/build-stage0.py
@@ -332,7 +318,7 @@ The first needs atari800; the second needs the loader image. Use
 
 ## The full matrix
 
-The `run-*.py` files are 56 probes and drivers. A full run needs the loader,
+The `run-*.py` files are 55 probes and drivers. A full run needs the loader,
 the seed, the Stage-0 output, and atari800:
 
 ```sh
@@ -343,8 +329,7 @@ for t in selfhost/tests/run-*.py; do python3 "$t" || exit 1; done
 
 This takes a while: the bank and macro probes rebuild a compiler image for
 each run. The quick gates above are the fast checks; the full matrix is the
-pre-release sweep. A clean-checkout run on 2026-12-10 passed 55/55; the new
-S0TINY gate adds the 56th script and is verified in the quick gates.
+pre-release sweep. A clean-checkout run on 2026-12-10 passed all 55 scripts.
 
 ## How the probes work
 
