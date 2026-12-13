@@ -8,7 +8,7 @@ listing:
 | `S0BAS.LST` | tokens, symbols, expressions, control flow, procedures, two passes, binary load output; DATA tables and block comments |
 | `stage0.s0` | K0M1, the first Stage-1 source, not the Stage-0 compiler |
 | `build-stage0.py` | compile K0M1 with S0BAS and run it |
-| `build-k0-from-basic.py` | build the current Stage-1 source from scratch and close the fixpoint |
+| `build-k0-from-basic.py` | legacy Stage-0 path; not part of the current verified build |
 | `basic_build.py` | shared atari800 runner for the BASIC compiler |
 | `trace-s0.py` | compile one source and print the generated load-file bytes |
 
@@ -22,14 +22,9 @@ python3 selfhost/stage0/build-stage0.py
 # k0: output sets $0600 = 7 (expect 7)
 ```
 
-The strong test builds the current Stage-1 source with Stage 0:
-
-```sh
-python3 selfhost/stage0/build-k0-from-basic.py
-# K0STAGE0.COM: 19792 bytes 42dd03559af7f284
-# K0M4_LOADER.COM: 18640 bytes c8e7b236d1803a51
-# fixpoint: IDENTICAL c8e7b236d1803a51
-```
+The older strong test built the Stage-1 source with Stage 0. That path is
+legacy and is not part of the current build; the loader is now built from the
+checked-in seed with `selfhost/stage1/build-k0-loader.py`.
 
 The BASIC compiler's form buffer is 319 bytes. It started at 255 bytes, but
 `compf` in the current Stage-1 source needs more; 255 stops with error 3. The

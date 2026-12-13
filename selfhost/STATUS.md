@@ -14,12 +14,12 @@ want to use or build it. The language is in the
 | Component | Source | Image | Notes |
 | --- | --- | --- | --- |
 | Stage-0 compiler | `stage0/S0BAS.LST` | `K0BASIC.COM` 2,376 B | Builds K0M1; from-source path builds K0 |
-| From-source K0 | `stage1/compiler.s0` via Stage 0 | `K0STAGE0.COM` 19,792 B (`42dd0355…`) | Reproducible BASIC -> K0 path |
-| Seed compiler | `stage1/compiler.s0` (current Stage-0 build) | `stage1/K0SELF.COM` 19,792 B (`42dd0355…`) | Fast path; same loader output |
-| Resident compiler | `stage1/compiler.s0` | loader `K0M4_LOADER.COM` 18,640 B (`c8e7b236…`) | Built by the seed or K0STAGE0; self-compile is a fixpoint |
+| From-source K0 | `stage1/compiler.s0` via Stage 0 | `K0STAGE0.COM` 19,792 B (`42dd0355…`) | Legacy BASIC path; not part of the current verified build |
+| Seed compiler | `stage1/compiler.s0` (Stage-0 image, patched for `$9C00`) | `stage1/K0SELF.COM` 19,792 B (`a38ff35b…`) | Fast path; builds the current loader |
+| Resident compiler | `stage1/compiler.s0` | loader `K0M4_LOADER.COM` 20,478 B (`9e812e56…`) | Built by the seed; self-compile is a fixpoint |
 | `$8000` expander | `stage2/expander.scm` | `expander.bin` 7,798 B (`b62ab75e…`, 394 free) | `when`/`unless`/`cond`/`case`, `let*`/`letrec`, named `let`, internal `define` |
 | Bank-2 lifter | `stage2/lifter.scm` | `bank-lifter.bin` 8,155-B program in a 16,337-B image (37 free) | Lambda lifting with captures, closure runtime, self-hosted `define-macro` |
-| Tetris built by K0 | `tetris-native.scm` via `stage2/build-tetris.sh` | 23,993 B (`e7f0c933…`), `$2000-$7DAC` | Byte-identical to the PC-side K0 and DOS builds |
+| Tetris built by K0 | `tetris-native.scm` via `stage2/build-tetris.sh` | 23,993 B (`188bebd6…`), `$2000-$7DAC` | Builds; boot still stops at `$041D` |
 
 Budgets: resident ≤ 32 KB + 8 KB tables; ≤ 8 KB per overlay layer.
 
@@ -29,7 +29,6 @@ Build the loader first; most probes use it:
 
 ```sh
 python3 selfhost/stage0/build-stage0.py                                          # stage 0 bootstrap
-python3 selfhost/stage0/build-k0-from-basic.py                                  # BASIC -> K0 -> fixpoint
 python3 selfhost/stage1/build-k0-loader.py
 python3 selfhost/tests/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.COM  # 34/34
 python3 selfhost/tests/run-s0-tests.py                                          # 8/8 (stage 0)
@@ -37,7 +36,7 @@ python3 selfhost/stage1/self-compile.py atari/tests/tmp/k0loader/K0M4_LOADER.COM
     selfhost/stage1/compiler.s0 atari/tests/tmp/selfcheck && \
   cmp atari/tests/tmp/selfcheck/OUT.COM atari/tests/tmp/k0loader/K0M4_LOADER.COM
 for t in selfhost/tests/run-*.py; do python3 "$t" || exit 1; done              # 55 scripts
-./selfhost/stage2/build-tetris.sh                                                # then check e7f0c933…
+./selfhost/stage2/build-tetris.sh                                                # then check 188bebd6…
 ./selfhost/stage2/run-dos25.sh                                            # needs local dos25.atr; POKEY 42
 ```
 

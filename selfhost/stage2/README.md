@@ -42,7 +42,7 @@ The script falls back to the checked-in seed if the loader is missing.
 ```
 
 Expected hash:
-`156ab799f4f1f0b9216bd0492220a9b8c4412b8954d8f92d61c59ad55baa2b4f`.
+`188bebd62f731807a6a19759ffd0a7e4020c4036e7eb1d72aca45465639e0a07`.
 
 The script lowers `../tetris-native.scm` with `lowerers/lower-to-s0.py`,
 compiles the S0 with `../stage1/self-compile.py` (which serves `expander.bin`
