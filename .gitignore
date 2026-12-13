@@ -25,5 +25,6 @@ selfhost/stage2/*.xex
 selfhost/examples/*.xex
 
 atari/scribe.com
+atari/scribe2.com
 atari/abacus.com
 atari/easel.com

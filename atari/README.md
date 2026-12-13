@@ -1,19 +1,22 @@
 # Atari 8-bit sources
 
 This directory contains the Klukji Scheme compiler, the hardware and text
-libraries, the Tetris, Scribe, Abacus, and Easel examples, and the test suites. For the
+libraries, the Tetris, Scribe, Scribe v2, Abacus, and Easel examples, and the
+test suites. For the
 project overview and quick start, see the [top-level README](../README.md). For the guided manual, see the
 [book](../docs/book/README.md).
 
 ## Build
 
 ```sh
-make                 # build tetris-atari.xex, scribe.com, abacus.com, easel.com
+make                 # build tetris-atari.xex, scribe.com, scribe2.com, abacus.com, easel.com
 make test            # compiler + semantic tests
 make test-emulator   # game + hardware probes
 make test-mutation   # compiler mutation suite
 make test-scribe     # Scribe screen/CIO tests
 make test-scribe-dos # Scribe load/save on a real DOS 2.5 ATR
+make test-scribe2    # Scribe v2 bitmap/font/theme/scroll tests
+make test-scribe2-dos # Scribe v2 65-byte record on a real DOS 2.5 ATR
 make test-abacus     # spreadsheet editing, formulas, save/load
 make test-abacus-dos # spreadsheet load/save on a real DOS 2.5 ATR
 make test-easel      # paint tools, bitmap, PMG cursor, .MIC save/load
@@ -24,7 +27,7 @@ The host-side compiler is built with `csc` (CHICKEN Scheme). The Atari
 executable is written by `build-game`:
 
 ```sh
-./build-game [-m xl|xe|rambo|320xe] hw-lib.scm [text-lib.scm] program.scm out.xex
+./build-game [-m xl|xe|rambo|320xe] [-l LIMIT] [-a ABS-LIMIT] hw-lib.scm [text-lib.scm] program.scm out.xex
 ```
 
 ## Sources
@@ -36,6 +39,8 @@ executable is written by `build-game`:
 | `text-lib.scm` | Text-mode setup, ATASCII screen conversion, full-keyboard input, DOS 2.5 CIO file I/O |
 | `tetris-atari.scm` | Complete seven-piece Tetris example |
 | `scribe.scm` | 40-column screen editor with a filename prompt and DOS 2.5 text file I/O |
+| `scribe2.scm` | 64-column mode-15 editor with a 5×8 font, themes, and scrolling |
+| `font5x8.scm` | Row-major 4×6 public-domain glyphs in 5×8 cells |
 | `abacus.scm` | 6×18 spreadsheet with labels, formulas, range functions, and text file I/O |
 | `easel.scm` | 160×160 four-colour paint program with `.MIC` save/load |
 | `build-game.scm` | Host driver; reads one or more library sources plus a program and writes a binary load file |
@@ -79,6 +84,7 @@ relative, absolute, low-byte, and high-byte fixups from symbolic labels. See
 - [Optimization](../docs/optimization.md)
 - [Tetris Guide](../docs/tetris.md)
 - [Scribe](../docs/apps/scribe.md)
+- [Scribe v2](../docs/apps/scribe2.md)
 - [Abacus](../docs/apps/abacus.md)
 - [Easel](../docs/apps/easel.md)
 - [Atari 8-bit Programming Notes](../docs/reference/atari-programming-notes.md)
@@ -92,6 +98,7 @@ run_semantic_tests.py:      52 passed, 0 failed
 game probes:                30 passed, 0 failed
 hardware probes:            28 passed, 0 failed
 Scribe tests:                1 suite + DOS round-trip passed
+Scribe v2 tests:             1 suite + DOS round-trip passed
 Abacus tests:                1 suite + DOS round-trip passed
 Easel tests:                 1 suite passed
 mutation suite:             10/10 killed (100%)

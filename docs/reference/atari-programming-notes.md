@@ -189,8 +189,10 @@ Use block operations, not per-character CIO:
   delete).
 
 Scribe uses IOCB #7 (base `$03B0`, `X=$70`): filename at `$1D00`,
-one-record buffer at `$1D40`, and scratch bytes at `$1D80`. That range sits between DOS 2.5's resident area
-(`$0700-$1CFB`) and the program at `$2000`.
+one-record buffer at `$1D40`, and scratch bytes at `$1DC0/$1DC1`. That range
+sits between DOS 2.5's resident area (`$0700-$1CFB`) and the program at
+`$2000`. Scribe v2's record buffer is 65 bytes, so a 64-column line and its
+`$9B` terminator fit without touching the scratch.
 
 ## 6502 techniques that matter
 
@@ -245,6 +247,39 @@ Known limits: 40 columns only, uppercase/lowercase from the OS font, 128
 lines, no undo/selection/find, and no gap buffer yet. The next natural steps
 are a gap buffer, a proper message/confirmation row, a PMG cursor, and a
 mode-3 option for descenders.
+
+## Scribe v2: mode 15 and a 5x8 font
+
+Scribe v2 keeps the same document model but replaces the text screen with a
+320x192 one-bit bitmap:
+
+- **ANTIC mode 15 is the 320x192 one-bit map mode.** It uses 40 bytes per
+  scanline and one scanline per mode line, so a full screen is 192 mode lines
+  and 7,680 bytes. The list has three blank 8-scanline lines, then 192 mode-15
+  lines, then JVB. Two LMS instructions are needed: one at `$A000` and one at
+  `$B000`, because a 40-byte scanline cannot cross a 4K boundary. The 16 bytes
+  at `$AFF0-$AFFF` are unused.
+- **A 5x8 cell gives 64x24 characters.** The glyph is 4x6 with one blank
+  column and one blank row on each side. The public-domain `4x6.bdf` fixed
+  font is stored row-major (eight 96-byte rows), so a glyph lookup is
+  `base + glyph` rather than a 16-bit `glyph * 8`.
+- **Five-pixel cells start at eight different bit offsets.** Precompute the
+  two bytes that place each five-bit pattern at each offset, plus masks that
+  preserve neighbouring cells. A glyph row is then a table lookup and two
+  AND/OR writes. This is much faster than shifting a 16-bit word seven times
+  per pixel row.
+- **The theme is a color-register swap.** Mode 15 uses COLPF1 for the 1 bits
+  and COLBK for the 0 bits. Dark mode is COLPF1 `$0E` on COLBK `$00`; light
+  mode swaps them. The bitmap is unchanged, so the toggle is two register
+  writes and a status redraw.
+- **The record buffer grows to 65 bytes.** A 64-column line plus `$9B` no
+  longer fits the old 64-byte buffer. The CIO scratch moves to `$1DC0/$1DC1`.
+- **The document is 192 lines of 64 columns.** The line-pointer table still
+  moves one-byte slot numbers, not 12 KB of text. The visible window is 21
+  lines because the title and status/help rows are part of the 24-row grid.
+
+The memory map, display list, and tests are in the
+[Scribe v2 guide](../apps/scribe2.md).
 
 ## Spreadsheet and paint notes
 

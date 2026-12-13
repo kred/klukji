@@ -1,7 +1,7 @@
 CSC ?= csc
 PYTHON ?= python3
 
-all: tetris-atari.xex scribe.com abacus.com easel.com
+all: tetris-atari.xex scribe.com scribe2.com abacus.com easel.com
 
 build-game: compiler.scm build-game.scm
 	$(CSC) build-game.scm -o build-game
@@ -14,6 +14,9 @@ tetris-atari.xex: build-game hw-lib.scm tetris-atari.scm
 
 scribe.com: build-game hw-lib.scm text-lib.scm scribe.scm
 	./build-game -l 23936 hw-lib.scm text-lib.scm scribe.scm scribe.com
+
+scribe2.com: build-game hw-lib.scm text-lib.scm font5x8.scm scribe2.scm
+	KLUKJI_ABS_BASE=39168 ./build-game -l 23936 -a 40448 hw-lib.scm text-lib.scm font5x8.scm scribe2.scm scribe2.com
 
 abacus.com: build-game hw-lib.scm text-lib.scm abacus.scm
 	./build-game -l 28928 hw-lib.scm text-lib.scm abacus.scm abacus.com
@@ -38,6 +41,12 @@ test-scribe: build-game
 test-scribe-dos: build-game
 	$(PYTHON) tests/run_scribe_dos.py
 
+test-scribe2: build-game
+	$(PYTHON) tests/run_scribe2_tests.py
+
+test-scribe2-dos: build-game
+	$(PYTHON) tests/run_scribe2_dos.py
+
 test-abacus: build-game
 	$(PYTHON) tests/run_abacus_tests.py
 
@@ -48,7 +57,7 @@ test-easel: build-game
 	$(PYTHON) tests/run_easel_tests.py
 
 clean:
-	rm -f build-game compiler-tests test-out.xex tetris-atari.xex scribe.com abacus.com easel.com
+	rm -f build-game compiler-tests test-out.xex tetris-atari.xex scribe.com scribe2.com abacus.com easel.com
 	rm -rf tests/tmp tests/__pycache__
 
-.PHONY: all test test-emulator test-mutation test-scribe test-scribe-dos test-abacus test-abacus-dos test-easel clean
+.PHONY: all test test-emulator test-mutation test-scribe test-scribe-dos test-scribe2 test-scribe2-dos test-abacus test-abacus-dos test-easel clean

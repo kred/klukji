@@ -366,9 +366,27 @@ The toolchain moved beyond the game with three text/bitmap applications:
 The applications exposed and fixed toolchain gaps: multiple library sources
 in `build-game`, shared text/CIO helpers, a filename prompt that edits the CIO
 name buffer in place, binary block CIO, inverse digits for menu bars, and a
-mixed mode-E/mode-2 display list that handles the 4K bitmap boundary.
+mixed mode-E/mode-2 display list that handles the 4K bitmap boundary. Scribe
+v2, the 64-column mode-15 editor, follows in section 15.
 
-## 15. Publication
+## 15. Scribe v2 and mode 15
+
+Scribe v2 replaced the 40-column text screen with a 320×192 mode-15 bitmap
+and a 5×8 cell:
+
+- a 64×24 character grid, 192 lines of 64 columns, and a 21-row window;
+- a row-major 4×6 public-domain font, pre-shifted pattern tables, and masks
+  for the eight possible cell bit offsets;
+- a 202-byte fixed display list with LMS reloads at `$A000` and `$B000`;
+- dark/light themes by swapping COLPF1 and COLBK;
+- 65-byte CIO records and the scratch move from `$1D80` to `$1DC0`.
+
+The app exposed two toolchain gaps. `build-game` gained `-a` to set the static
+arena limit, and the build now reports static arena usage, so a program can
+reserve the space between its tables and its bitmap. The CIO record buffer was
+enlarged to 65 bytes and the shared scratch moved out of its way.
+
+## 16. Publication
 
 The project is published as **Klukji** at
 <https://github.com/kred/klukji>. The name combines *kluk*, the cluck of a hen

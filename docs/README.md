@@ -22,6 +22,8 @@ want to understand or extend the system.
   mask, and source tour.
 - **[Scribe](apps/scribe.md)** — the 40-column screen editor: keys, document
   model, CIO file I/O, filename prompt, and current limits.
+- **[Scribe v2](apps/scribe2.md)** — the 64-column mode-15 editor: 5×8 font,
+  320×192 bitmap, light/dark themes, scrolling, and 65-byte records.
 - **[Abacus](apps/abacus.md)** — the 6×18 spreadsheet: labels, formulas,
   range functions, evaluation, and the text file format.
 - **[Easel](apps/easel.md)** — the four-colour paint program: mode-E canvas,
@@ -38,7 +40,8 @@ want to understand or extend the system.
 - Decimal values are written without a prefix: `53760`.
 - `A..B` and `$A-$B` are inclusive ranges.
 - “Screen coordinates” mean character columns and rows (40×24), not pixels.
-- “Cell” means one 4×8 mode-4 character cell.
+- “Cell” means one character cell: 4×8 in mode 4 and 5×8 in Scribe v2's
+  mode 15.
 - “PF0/PF1/PF2” mean the GTIA playfield color registers; “COLBK” is the
   background.
 - Code snippets are written in the supported Scheme subset, not host CHICKEN

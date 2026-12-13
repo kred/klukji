@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.join(ATARI, "..", "selfhost", "stage1"))
 
 import run_abacus_tests as abacus_test  # noqa: E402
 import run_easel_tests as easel_test  # noqa: E402
+import run_scribe2_tests as scribe2_test  # noqa: E402
 
 FONT = 0xE000
 FONT_FILE = os.environ.get("ATARI_OSFONT",
@@ -203,9 +204,59 @@ def save_easel():
     print("\n".join(s.screen()))
 
 
+def render_bitmap(cpu, rowbase, scale, bg, fg, path):
+    img = Image.new("RGB", (320, 192), bg)
+    px = img.load()
+    for y in range(192):
+        base = rowbase(y)
+        for bx in range(40):
+            b = cpu.mem[base + bx]
+            for bit in range(8):
+                if b & (0x80 >> bit):
+                    px[bx * 8 + bit, y] = fg
+    img = img.resize((320 * scale, 192 * scale), Image.NEAREST)
+    img.save(path)
+    print("wrote", path, img.size)
+
+
+def save_scribe2():
+    demo = (
+        "SCRIBE V2 -- 64 COLUMNS\n"
+        "A 320X192 MODE-15 SCREEN WITH A 5X8 CELL.\n"
+        "THE GLYPH IS 4X6 WITH A ONE-PIXEL GAP.\n"
+        "\n"
+        "CTRL+T SWITCHES BETWEEN DARK AND LIGHT.\n"
+        "CTRL+S SAVES ANY DOS 2.5 FILE.\n"
+        "CTRL+O OPENS ONE; CTRL+N STARTS A NEW PAGE.\n"
+        "\n"
+        "THE BUFFER HOLDS 192 LINES OF 64 COLUMNS,\n"
+        "AND THE WINDOW SCROLLS ONE LINE AT A TIME.\n"
+    ).encode("latin-1").replace(b"\n", b"\x9b")
+    scribe2_test.build()
+    s = scribe2_test.Scribe2()
+    s.cio.named["D1:DEMO.TXT"] = demo
+    s.key(15)
+    assert s.wait_for(lambda: s.bottom().startswith("FILE:")), s.bottom()
+    s.key(21)
+    s.type("D1:DEMO.TXT")
+    s.key(155)
+    assert s.wait_for(lambda: s.line(0).startswith(b"SCRIBE V2")), s.line(0)
+    s.run(3_000_000)
+
+    out = os.path.join(REPO, "docs", "images", "scribe2.png")
+    render_bitmap(s.cpu, s.rowbase, 2, (8, 8, 12), (235, 235, 245), out)
+    s.key(20)
+    assert s.wait_for(lambda: "LIGHT" in s.status()), s.status()
+    s.run(3_000_000)
+    out = os.path.join(REPO, "docs", "images", "scribe2-light.png")
+    render_bitmap(s.cpu, s.rowbase, 2, (245, 245, 240), (16, 16, 20), out)
+    print("\n".join(s.screen()))
+
+
 def main():
     save_abacus()
     save_easel()
+    save_scribe2()
     return 0
 
 

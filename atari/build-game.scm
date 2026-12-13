@@ -1,5 +1,5 @@
 ;;; build-game.scm -- compile library sources plus a program into one binary load file.
-;;; Usage: ./build-game [-m MODEL] [-l LIMIT] [-o ORG] lib.scm [lib2.scm ...] program.scm output.xex
+;;; Usage: ./build-game [-m MODEL] [-l LIMIT] [-a ABS-LIMIT] [-o ORG] lib.scm [lib2.scm ...] program.scm output.xex
 ;;;
 ;;; A source file may contain either one list of top-level forms (the original
 ;;; convention) or a normal sequence of top-level forms.
@@ -64,8 +64,18 @@
           (exit 2))
         (set! ORG org))
       (set! rest (cddr rest)))
+    (when (and (pair? rest) (string=? (car rest) "-a"))
+      (unless (pair? (cdr rest))
+        (platform-print "build-game: -a requires an address")
+        (exit 2))
+      (let ((limit (string->number (cadr rest))))
+        (unless (and limit (> limit ABS-BASE) (<= limit #x10000))
+          (platform-print "build-game: bad static-arena limit")
+          (exit 2))
+        (set! ABS-LIMIT limit))
+      (set! rest (cddr rest)))
     (unless (and (pair? rest) (pair? (cdr rest)))
-      (platform-print "usage: build-game [-m MODEL] [-l LIMIT] [-o ORG] lib.scm [lib2.scm ...] program.scm output.xex")
+      (platform-print "usage: build-game [-m MODEL] [-l LIMIT] [-a ABS-LIMIT] [-o ORG] lib.scm [lib2.scm ...] program.scm output.xex")
       (exit 2))
     (set! memory-model model)
     (let* ((rev (reverse rest))
@@ -84,6 +94,10 @@
                      (+ 1 (- ZP-LIMIT ZP-START)) " bytes used (last "
                      (- zp-next 1) ", limit " ZP-LIMIT "), "
                      (+ 1 (- ZP-LIMIT zp-next)) " free")
+              (platform-print "Static arena: " (- abs-next ABS-BASE) " of "
+                     (- ABS-LIMIT ABS-BASE) " bytes used (last "
+                     (- abs-next 1) ", limit " (- ABS-LIMIT 1) "), "
+                     (- ABS-LIMIT abs-next) " free")
               (exit 0))
             (begin
               (platform-print "BUILD FAILED")

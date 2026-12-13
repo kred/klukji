@@ -25,10 +25,11 @@ Klukji is a self-contained 8-bit development stack:
   a black playfield well driven by PMG sprites, and an automated emulator
   test suite.
 - **Native applications**: Scribe, a 40-column screen editor with a filename
-  prompt and DOS 2.5 text file I/O; Abacus, a 6×18 spreadsheet with labels,
-  formulas, and range functions; and Easel, a four-colour paint program that
-  saves MicroPainter-style `.MIC` pictures. All three share the language,
-  hardware library, and `text-lib.scm`.
+  prompt and DOS 2.5 text file I/O; Scribe v2, a 64-column mode-15 editor with
+  a 5×8 font, light/dark themes, and a 192-line buffer; Abacus, a 6×18
+  spreadsheet with labels, formulas, and range functions; and Easel, a
+  four-colour paint program that saves MicroPainter-style `.MIC` pictures. All
+  share the language, hardware library, and `text-lib.scm`.
 - **A native bootstrap**: `selfhost/` holds K0, a small Scheme compiler built
   in three stages (BASIC bootstrap, resident compiler, Scheme overlays) that
   runs on the 130XE under DOS 2.5. It compiles itself byte-identically and
@@ -98,9 +99,10 @@ measured byte savings.
 ### Build and run
 
 ```sh
-make                 # build Tetris, Scribe, Abacus, and Easel
+make                 # build Tetris, Scribe, Scribe v2, Abacus, and Easel
 make run             # build, then start Tetris in atari800
 make run-scribe      # build, then start Scribe in atari800
+make run-scribe2     # build, then start Scribe v2 in atari800
 make run-abacus      # build, then start Abacus in atari800
 make run-easel       # build, then start Easel in atari800
 
@@ -148,6 +150,7 @@ state. Short effects temporarily overlay the harmony voice.
 | [Optimization](docs/optimization.md) | Second-pass design, safety rules, measured savings, and research references. |
 | [Tetris Guide](docs/tetris.md) | Game rules, architecture, rendering, audio, PMG mask, and source tour. |
 | [Scribe](docs/apps/scribe.md) | The 40-column screen editor: keys, document model, filename prompt, CIO file I/O, limits, and tests. |
+| [Scribe v2](docs/apps/scribe2.md) | The 64-column mode-15 editor: 5×8 font, 320×192 bitmap, light/dark themes, scrolling, 65-byte records, and tests. |
 | [Abacus](docs/apps/abacus.md) | The 6×18 spreadsheet: labels, formulas, range functions, file format, limits, and tests. |
 | [Easel](docs/apps/easel.md) | The four-colour paint program: mode-E canvas, PMG cursor, tools, `.MIC` files, limits, and tests. |
 | [Atari 8-bit Programming Notes](docs/reference/atari-programming-notes.md) | Source-backed hardware, 6502, editor-design, and verification notes. |
@@ -188,6 +191,8 @@ make test-emulator     # 30 game probes + 28 hardware probes in atari800
 make test-mutation     # compiler mutation suite
 make test-scribe       # Scribe screen and CIO tests
 make test-scribe-dos   # Scribe load/save on a real DOS 2.5 ATR
+make test-scribe2      # Scribe v2 bitmap/font/theme/scroll tests
+make test-scribe2-dos  # Scribe v2 65-byte record on a real DOS 2.5 ATR
 make test-abacus       # spreadsheet editing, formulas, save/load
 make test-abacus-dos   # spreadsheet load/save on a real DOS 2.5 ATR
 make test-easel        # paint tools, bitmap, PMG cursor, .MIC save/load
@@ -201,6 +206,7 @@ run_semantic_tests.py:      52 passed, 0 failed
 game probes:                30 passed, 0 failed
 hardware probes:            28 passed, 0 failed
 Scribe tests:                1 suite + DOS round-trip passed
+Scribe v2 tests:             1 suite + DOS round-trip passed
 Abacus tests:                1 suite + DOS round-trip passed
 Easel tests:                 1 suite passed
 mutation suite:             10/10 killed (100%)

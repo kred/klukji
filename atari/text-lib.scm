@@ -118,9 +118,10 @@
  ;; CIO wants a 16-byte control block per channel.  IOCB #7 starts at
  ;; $03B0, so X=$70 selects it.  DOS often keeps IOCB #1 open for its own
  ;; work, so an application should use a high channel.  The filename goes to
- ;; $1D00-$1D3F, the one-record line buffer to $1D40-$1D7F, and the two
- ;; scratch bytes used around the CIOV call to $1D80/$1D81.  DOS 2.5 owns
+ ;; $1D00-$1D3F, the one-record line buffer to $1D40-$1D80, and the two
+ ;; scratch bytes used around the CIOV call to $1DC0/$1DC1.  DOS 2.5 owns
  ;; $0700-$1CFB, so these buffers sit between DOS and the program at $2000.
+ ;; The line buffer is 65 bytes so a 64-column line and its EOL fit.
  ;;
  ;; ICCOM: 3=open, 5=get record, 11=put bytes, 12=close.
  ;; ICAX1: 4=read, 8=write.  Mode 8 truncates an existing file.
@@ -128,14 +129,14 @@
  (define cio-last 0)
 
  (define (cio-call)
-   (poke 7552 112)                 ; X = IOCB #7 * 16
-   (ldx 7552)
+   (poke 7616 112)                 ; $1DC0: X = IOCB #7 * 16
+   (ldx 7616)
    (jsr 58454)                     ; CIOV at $E456
-   (sty 7553)
+   (sty 7617)                      ; $1DC1: saved Y status
    ;; Real DOS returns the status in Y; the small Python CIO harness
    ;; writes ICSTA instead.  Prefer ICSTA when it is nonzero.
    (set! cio-last (peek 947))
-   (if (zero? cio-last) (set! cio-last (peek 7553)))
+   (if (zero? cio-last) (set! cio-last (peek 7617)))
    (return cio-last))
 
  ;; Copy a Scheme string to $1D00 and terminate it with ATASCII EOL.

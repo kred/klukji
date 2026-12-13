@@ -688,9 +688,10 @@ Tetris source or the book.
 
 These procedures use IOCB #7, which avoids the channel DOS often keeps open.
 The filename buffer is `$1D00`, the record buffer is `$1D40`, and the CIO
-scratch bytes are `$1D80/$1D81`. They are only available when DOS is resident;
-`atari800 -run` bypasses DOS, so use an ATR or the Python `CioFiles` harness
-for file tests.
+scratch bytes are `$1DC0/$1DC1`. The record buffer is 65 bytes so Scribe v2 can
+write a full 64-column line and its `$9B` terminator without touching the
+scratch. They are only available when DOS is resident; `atari800 -run` bypasses
+DOS, so use an ATR or the Python `CioFiles` harness for file tests.
 
 ### `(cio-open lo hi mode)`
 
@@ -710,7 +711,8 @@ line ending is wanted.
 ### `(cio-read-record max)`
 
 Read one EOL-terminated record into `$1D40`, up to `max` bytes. Returns the
-byte count; check `cio-last` for EOF/error (values at or above 128).
+byte count; check `cio-last` for EOF/error (values at or above 128). Scribe v2
+passes 65 to read a 64-column line and its terminator in one call.
 
 ### `(cio-write-bytes page off len)` / `(cio-read-bytes page off len)`
 

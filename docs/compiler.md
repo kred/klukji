@@ -24,11 +24,16 @@ atari/Makefile           build/test targets
 an output path:
 
 ```sh
-./build-game [-m MODEL] library.scm [library2.scm ...] program.scm output.xex
+./build-game [-m MODEL] [-l LIMIT] [-a ABS-LIMIT] library.scm [library2.scm ...] program.scm output.xex
 ```
 
-It reads the library files and the program in order and calls the compiler.
-Scribe uses this to combine `hw-lib.scm` and `text-lib.scm`.
+`-l` sets the code limit, `-a` sets the static-arena limit, and
+`KLUKJI_ABS_BASE` sets the static-arena base. It reads the library files and
+the program in order and calls the compiler. Scribe uses this to combine
+`hw-lib.scm` and `text-lib.scm`; Scribe v2 builds with
+`KLUKJI_ABS_BASE=39168 ./build-game -l 23936 -a 40448 ...` so its static
+arena cannot grow into its font or bitmap tables. The build prints both the
+zero-page and static-arena usage.
 
 ## Memory layout constants
 

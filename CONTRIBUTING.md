@@ -21,11 +21,12 @@ host tools are:
 ## Build and test
 
 ```sh
-make                 # build Tetris, Scribe, Abacus, and Easel
+make                 # build Tetris, Scribe, Scribe v2, Abacus, and Easel
 make test            # compiler + semantic tests
 make test-emulator   # game + hardware probes
 make test-mutation   # mutation suite
 make test-scribe     # Scribe screen/CIO tests
+make test-scribe2    # Scribe v2 bitmap/font/theme/scroll tests
 make test-abacus     # spreadsheet editing/formula/save tests
 make test-easel      # paint tools/bitmap/.MIC tests
 make test-all        # compiler, semantic, emulator, mutation, apps
@@ -86,9 +87,14 @@ The self-compile fixpoint and the full probe matrix are in
 - Add screen and CIO tests for editing, save/load, and key handling.
 - Keep the filename prompt and CIO name buffer in sync; apps should call
   `filename-set`, `prompt-filename`, and `cio-open-buf`.
-- Update the [Scribe](docs/apps/scribe.md), [Abacus](docs/apps/abacus.md),
-  and [Easel](docs/apps/easel.md) guides and the
-  [Library Reference](docs/reference/library.md) when the API changes.
+- Bitmap applications build their own fixed display list and do not touch the
+  builder state at `$0980`. Scribe v2 also passes `-a 40448` so the compiler
+  rejects a static arena that would grow into its font or row tables.
+- The shared record buffer is 65 bytes. A full 64-column line plus `$9B` must
+  not overlap the CIO scratch at `$1DC0/$1DC1`.
+- Update the [Scribe](docs/apps/scribe.md), [Scribe v2](docs/apps/scribe2.md),
+  [Abacus](docs/apps/abacus.md), and [Easel](docs/apps/easel.md) guides and
+  the [Library Reference](docs/reference/library.md) when the API changes.
 
 ### Game (`atari/tetris-atari.scm`)
 

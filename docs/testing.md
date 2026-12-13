@@ -13,6 +13,8 @@ make test-emulator     # game + hardware probes in atari800
 make test-mutation     # deliberate compiler mutations
 make test-scribe       # Scribe screen/CIO tests
 make test-scribe-dos   # Scribe load/save on a real DOS 2.5 ATR
+make test-scribe2      # Scribe v2 bitmap/font/theme/scroll tests
+make test-scribe2-dos  # Scribe v2 65-byte record on a real DOS 2.5 ATR
 make test-abacus       # spreadsheet editing, formulas, save/load
 make test-abacus-dos   # Abacus load/save on a real DOS 2.5 ATR
 make test-easel        # paint tools, bitmap, PMG cursor, .MIC save/load
@@ -34,6 +36,7 @@ run_semantic_tests.py:      52 passed, 0 failed
 game probes:                30 passed, 0 failed
 hardware probes:            28 passed, 0 failed
 Scribe tests:                1 suite + DOS round-trip passed
+Scribe v2 tests:             1 suite + DOS round-trip passed
 Abacus tests:                1 suite + DOS round-trip passed
 Easel tests:                 1 suite passed (headless .MIC round-trip)
 mutation suite:             10/10 killed (100%)
@@ -199,6 +202,35 @@ it as `AUTORUN.SYS`, and compares the file fetched from the ATR:
 ```sh
 make test-scribe-dos
 # PASS: Scribe loaded and saved 10 bytes under DOS 2.5
+```
+
+## Scribe v2 tests
+
+`atari/tests/run_scribe2_tests.py` builds `scribe2.com` and runs it in the
+6502 interpreter with the CIO harness. The screen is not a text screen, so the
+suite decodes the 320×192 bitmap through the row-major 5×8 font at `$9200`.
+It checks:
+
+- the 64-column title, status, and help bars;
+- typing, Return, Backspace, and the 64-column line buffer;
+- save, save-as, Esc, new, load, and a missing file;
+- dark/light theme registers and the status text;
+- loading 25 lines and scrolling the 21-row window;
+- the help overlay;
+- a full 64-column line through the 65-byte record path.
+
+```sh
+make test-scribe2
+# PASS: scribe2 boots, edits, saves, loads, themes, scrolls, help
+```
+
+The real-DOS companion builds a probe from the real `scribe2.scm`, boots it as
+`AUTORUN.SYS`, loads a 65-byte record, saves it again, and compares the file
+fetched from the ATR:
+
+```sh
+make test-scribe2-dos
+# PASS: Scribe v2 loaded and saved 65 bytes under DOS 2.5
 ```
 
 ## Abacus tests

@@ -22,10 +22,12 @@ needs input and more state.
 
 ## Build another application
 
-The repository includes three native applications: Scribe (a text editor),
-Abacus (a spreadsheet), and Easel (a paint program). Together they cover the
-OS font and inverse bars, a filename prompt, text and binary DOS files, a
-mode-E bitmap, a mixed display list, and a PMG cursor. Read their guides in
+The repository includes four native applications: Scribe (a 40-column text
+editor), Scribe v2 (a 64-column mode-15 editor with a 5×8 font and light/dark
+themes), Abacus (a spreadsheet), and Easel (a paint program). Together they
+cover the OS font and inverse bars, a filename prompt, text and binary DOS
+files, a mode-E bitmap, a mode-15 bitmap, a mixed display list, and a PMG
+cursor. Read their guides in
 [apps/](../apps/) and the
 [Atari 8-bit programming notes](../reference/atari-programming-notes.md), then
 try an application of your own: a contact list, a maze editor, a simple music
@@ -38,7 +40,8 @@ The hardware library is a good place for reusable primitives:
 
 - a general PMG sprite API (move, animate, collision helpers);
 - DLI handlers for split palettes or raster effects;
-- a small bitmap-mode text routine;
+- a reusable bitmap text routine extracted from Scribe v2's font and
+  pre-shifted cell tables;
 - timers/VBI callbacks;
 - more POKEY envelopes and noise effects;
 - a generic banked data reader/writer.

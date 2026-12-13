@@ -13,6 +13,10 @@ It is deliberately a **screen editor**, not a line-numbered BASIC-style
 editor. Type directly into the page, use the arrows to move, and press Return
 to split a line.
 
+For the 64-column graphics version, see [Scribe v2](scribe2.md). It keeps the
+same editing model and file format but draws a 320×192 mode-15 screen with a
+5×8 font, light/dark themes, and a 192-line buffer.
+
 ## Build and run
 
 Requires CHICKEN Scheme (`csc`). From the repository root:
@@ -165,4 +169,5 @@ real DOS path is verified separately with an ATR and `atari800`.
 - [Library Reference](../reference/library.md) — video, input, and CIO API
 - [Atari 8-bit programming notes](../reference/atari-programming-notes.md) —
   source-backed techniques and pitfalls
+- [Scribe v2](scribe2.md) — the 64-column mode-15 editor
 - [Tetris Guide](../tetris.md) — the other native application

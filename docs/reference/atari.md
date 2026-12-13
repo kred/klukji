@@ -53,6 +53,7 @@ upper memory in different ways:
 | Application | Code ends | Application memory |
 |---|---|---|
 | Scribe | `$46D2` (9,946 B) | document `$6000-$73FF`; line tables `$5D80-$5F7F`; screen `$8000` |
+| Scribe v2 | `$59ED` (14,829 B) | document `$6200-$91FF`; line tables `$5D80-$607F`; font `$9200-$94FF`; shift/row/mask tables `$9500-$98AF`; static arena `$9900-$9DFF`; bitmap `$A000-$AFEF` and `$B000-$BE0F`; display list `$BE10` |
 | Abacus | `$6DA9` (19,881 B) | cell text `$7100-$77BF`; values `$7800/$7880`; flags `$7900`; edit buffer `$7980`; screen `$8000` |
 | Easel | `$68CD` (18,637 B) | fill stack `$7A00-$7DFF`; PMG base `$8000`; display list `$8C00`; bitmap `$A000-$B90F` with a 16-byte hole at `$AFF0`; text rows `$BA00` |
 
@@ -149,6 +150,32 @@ Modes 2-7 are character modes; modes 8-15 are map/bitmap modes. Mode 0 is a
 blank line and mode 1 is a jump. `display-list` has a `blank` clause and
 appends the JVB automatically; when building manually, call `dl-jvb!`. There
 is no `jvb` macro clause.
+
+### Mode 15 and Scribe v2
+
+Mode 15 is the 320×192 one-bit map mode (GRAPHICS 8). It uses 40 bytes per
+scanline and one scanline per mode line, so a full screen needs 192 mode
+lines and 7,680 bytes. Scribe v2 builds this list once at `$BE10`:
+
+```text
+$70 $70 $70          three blank 8-scanline lines (24-line top border)
+$4F $00 $A0          line 0, LMS to $A000
+$0F × 101            lines 1..101
+$4F $00 $B0          line 102, LMS to $B000
+$0F × 89             lines 103..191
+$41 $10 $BE          JVB back to $BE10
+```
+
+The list is 202 bytes. The bitmap is split at the 4K boundary: rows 0..101
+are at `$A000-$AFEF`, the 16 bytes at `$AFF0-$AFFF` are unused, and rows
+102..191 are at `$B000-$BE0F`. The second LMS is required because a scanline
+may not cross a 4K boundary.
+
+Scribe v2 uses COLPF1 for the 1 bits and COLBK for the 0 bits. Its dark theme
+is COLPF1 `$0E` on COLBK `$00`; the light theme swaps them. The 5×8 cell is
+drawn from a row-major 4×6 glyph table at `$9200`, with pre-shifted pattern
+tables at `$9500/$9600` and masks at `$9880`. The application memory map is
+in the [Scribe v2 guide](../apps/scribe2.md).
 
 ### Display list
 
@@ -409,6 +436,8 @@ the heap and about 4.4 KB below `$8000`.
 ```text
 Tetris:  code $2000-$6EA0, 20,129 bytes, 73 / 75 zero-page bytes
 Scribe:  code $2000-$46D2,  9,946 bytes, 70 / 75 zero-page bytes
+Scribe v2: code $2000-$59ED, 14,829 bytes, 67 / 75 zero-page bytes,
+           37 / 1,280 static-arena bytes
 Abacus:  code $2000-$6DA9, 19,881 bytes, 72 / 75 zero-page bytes
 Easel:   code $2000-$68CD, 18,637 bytes, 64 / 75 zero-page bytes
 ```
