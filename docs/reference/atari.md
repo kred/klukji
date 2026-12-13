@@ -52,10 +52,10 @@ upper memory in different ways:
 
 | Application | Code ends | Application memory |
 |---|---|---|
-| Scribe | `$46D2` (9,946 B) | document `$6000-$73FF`; line tables `$5D80-$5F7F`; screen `$8000` |
-| Scribe v2 | `$59ED` (14,829 B) | document `$6500-$94FF`; line tables `$C200-$C4FF`; font `$BF00-$C1FF`; shift/row/mask tables `$9500-$98AF`; static arena `$9900-$9DFF`; bitmap `$A000-$AFEF` and `$B000-$BE0F`; display list `$BE10` |
-| Abacus | `$6DA9` (19,881 B) | cell text `$7100-$77BF`; values `$7800/$7880`; flags `$7900`; edit buffer `$7980`; screen `$8000` |
-| Easel | `$68CD` (18,637 B) | fill stack `$7A00-$7DFF`; PMG base `$8000`; display list `$8C00`; bitmap `$A000-$B90F` with a 16-byte hole at `$AFF0`; text rows `$BA00` |
+| Scribe | `$46D9` (9,946 B) | document `$6000-$73FF`; line tables `$5D80-$5F7F`; screen `$8000` |
+| Scribe v2 | `$59EC` (14,829 B) | document `$6600-$95FF`; line tables `$C200-$C4FF`; font `$BF00-$C1FF`; shift/row/mask tables `$9600-$98AF` and shifted high `$9F00-$9FFF`; static arena `$9900-$9DFF`; bitmap `$A000-$AFEF` and `$B000-$BE0F`; display list `$BE10` |
+| Abacus | `$6DA9` (19,882 B) | screen `$9E00-$A1BF`; display list `$A200`; cell text `$A300-$A9BF`; values `$AA00/$AA80`; flags `$AB00`; edit buffer `$AB80` |
+| Easel | `$68CC` (18,637 B) | fill stack `$8500-$88FF`; PMG base `$8000`; display list `$8C00`; bitmap `$A000-$B90F` with a 16-byte hole at `$AFF0`; text rows `$BA00` |
 
 Easel's bitmap is split because a mode-E scan line cannot cross a 4K
 boundary. Its display list reloads the screen pointer with LMS at `$B000`.
@@ -174,7 +174,7 @@ may not cross a 4K boundary.
 Scribe v2 uses COLPF1 for the 1 bits and COLBK for the 0 bits. Its dark theme
 is COLPF1 `$0E` on COLBK `$00`; the light theme swaps them. The 5×8 cell is
 drawn from a row-major 4×6 glyph table at `$BF00`, with pre-shifted pattern
-tables at `$9500/$9600` and masks at `$9880`. The application memory map is
+tables at `$9F00/$9600` and masks at `$9880`. The application memory map is
 in the [Scribe v2 guide](../apps/scribe2.md).
 
 ### Display list
@@ -435,11 +435,11 @@ the heap and about 4.4 KB below `$8000`.
 
 ```text
 Tetris:  code $2000-$6EA0, 20,129 bytes, 73 / 75 zero-page bytes
-Scribe:  code $2000-$46D2,  9,946 bytes, 70 / 75 zero-page bytes
-Scribe v2: code $2000-$59ED, 14,829 bytes, 67 / 75 zero-page bytes,
+Scribe:  code $2000-$46D9,  9,946 bytes, 70 / 75 zero-page bytes
+Scribe v2: code $2000-$59EC, 14,829 bytes, 67 / 75 zero-page bytes,
            37 / 1,280 static-arena bytes
-Abacus:  code $2000-$6DA9, 19,881 bytes, 72 / 75 zero-page bytes
-Easel:   code $2000-$68CD, 18,637 bytes, 64 / 75 zero-page bytes
+Abacus:  code $2000-$6DA9, 19,882 bytes, 72 / 75 zero-page bytes
+Easel:   code $2000-$68CC, 18,637 bytes, 64 / 75 zero-page bytes
 ```
 
 When adding code or globals, check these budgets before assuming a feature will

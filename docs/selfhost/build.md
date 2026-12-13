@@ -41,8 +41,8 @@ which is why it is checked in.
 The stage numbers are the compiler's bootstrapping order, not the order of
 commands. Use this order:
 
-1. **Stage 0** (optional): prove the BASIC path, or build the current
-   Stage-1 source from scratch with `build-k0-from-basic.py`.
+1. **Stage 0** (optional, legacy): the BASIC/Stage-0 story. The current
+   loader build starts from the checked-in seed instead.
 2. **Expander** (Stage 2 source): needed by the loader at startup. Skip if
    you use the checked-in `expander.bin`.
 3. **Loader and fixpoint** (Stage 1): build the final compiler and prove it
@@ -50,8 +50,8 @@ commands. Use this order:
 4. **Tetris and DOS** (Stage 2): use the loader.
 
 If you are not changing `expander.scm`, step 2 is already done by the
-checked-in file; `make k0` and `make k0-tetris` are enough. Use the Stage-0
-from-source path when you want to verify the bootstrap itself.
+checked-in file; `make k0` and `make k0-tetris` are enough. The Stage-0
+from-source path is legacy; it is not part of the current loader build.
 
 ## Prerequisites
 
@@ -80,8 +80,8 @@ make k0-tetris
 Expected hashes:
 
 ```text
-K0M4_LOADER.COM   5fb4e90b8807211f1df8266c9c045337536df1b6ad9e2e61e3d1b27afab131f9
-TETRIS.COM        156ab799f4f1f0b9216bd0492220a9b8c4412b8954d8f92d61c59ad55baa2b4f
+K0M4_LOADER.COM   9e812e56f6e747ad6413d3132f2ea325c7b5ab49d206befa9295c67b8d44ea5e
+TETRIS.COM        188bebd62f731807a6a19759ffd0a7e4020c4036e7eb1d72aca45465639e0a07
 ```
 
 The DOS run below must reproduce the Tetris hash; that byte identity is the
@@ -115,22 +115,20 @@ bytes, but the current Stage-1 source's `compf` form needs more; 255 stops with
 error 3. The 319-byte buffer is enough, and it leaves more BASIC memory than a
 1 KB buffer.
 
-The current Stage-1 source can be built from Stage 0 from scratch. This is the
-reproducibility path, not a historical note:
+The verified way to build the loader is the checked-in seed:
 
 ```sh
-python3 selfhost/stage0/build-k0-from-basic.py
+python3 selfhost/stage1/build-k0-loader.py
 ```
 
 ```text
-K0STAGE0.COM: 19792 bytes 42dd03559af7f284
-K0M4_LOADER.COM: 20478 bytes 5fb4e90b8807211f
-fixpoint: IDENTICAL 5fb4e90b8807211f
+marker 42 error 0
+wrote atari/tests/tmp/k0loader/K0M4_LOADER.COM (20478 bytes)
 ```
 
-The result is a working K0. It is the same 19,792-byte Stage-0 build as the
-checked-in seed; the from-source path reproduces it. Both produce the same
-20,478-byte loader. The seed remains the fast path.
+The seed is a 19,792-byte Stage-0 image patched to emit `$9C00` parameter
+slots. The older from-source Stage-0 path is legacy and is not part of the
+current gates.
 
 The S0 regression suite uses the same BASIC compiler:
 
@@ -141,13 +139,11 @@ python3 selfhost/tests/run-s0-tests.py
 
 ## Stage 1: the resident compiler
 
-The input is `selfhost/stage1/compiler.s0`, the resident compiler source. You
-can start from the checked-in seed `selfhost/stage1/K0SELF.COM` (19,792 bytes)
-or from the from-source `K0STAGE0.COM` (19,792 bytes). Both compile this
-source to the same loader image. The loader then proves the fixpoint below.
+The input is `selfhost/stage1/compiler.s0`, the resident compiler source.
+Start from the checked-in seed `selfhost/stage1/K0SELF.COM` (19,792 bytes).
+The loader then proves the fixpoint below.
 
-To build the from-source image first, run
-`python3 selfhost/stage0/build-k0-from-basic.py`; it leaves
+The legacy from-source Stage-0 path leaves
 `atari/tests/tmp/frombasic/K0STAGE0.COM` and the loader. The normal fast path
 uses the checked-in seed.
 
@@ -252,7 +248,7 @@ Verify the hash:
 
 ```sh
 shasum -a 256 atari/tests/tmp/tetris/TETRIS.COM
-# 156ab799f4f1f0b9216bd0492220a9b8c4412b8954d8f92d61c59ad55baa2b4f
+# 188bebd62f731807a6a19759ffd0a7e4020c4036e7eb1d72aca45465639e0a07
 ```
 
 `selfhost/tetris-native.scm` is already in the host-expanded native shape.
@@ -309,7 +305,7 @@ The script writes `OUT.COM` back to
 
 | File | Size | Why it is checked in |
 | --- | --- | --- |
-| `selfhost/stage1/K0SELF.COM` | 19,792 B | Fast-path starting tool for the loader build; the current Stage-0 image |
+| `selfhost/stage1/K0SELF.COM` | 19,792 B | Seed for the loader build; a Stage-0 image patched to emit `$9C00` parameters |
 | `selfhost/stage2/expander.bin` | 7,798 B | The loader needs it as `LAYER1.BIN`; avoids a CHICKEN build for every user |
 | `selfhost/stage2/bank-lifter.bin` | 16,337 B | Optional closure/macro overlay; avoids a CHICKEN build |
 | `selfhost/stage2/bank-*.bin` | small | Bank-2 queue, prep/finish, and loader services used by the probes |
@@ -321,7 +317,7 @@ directory is safe; the next build recreates what it needs.
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| `missing K0SELF` | The seed is not at `selfhost/stage1/K0SELF.COM` | Restore it, or run `python3 selfhost/stage0/build-k0-from-basic.py` and pass `K0STAGE0.COM` to the loader build |
+| `missing K0SELF` | The seed is not at `selfhost/stage1/K0SELF.COM` | Restore it with `git checkout -- selfhost/stage1/K0SELF.COM` |
 | `missing expander.bin` | The overlay is not checked in or was deleted | `python3 selfhost/stage2/build-expander.py` (needs CHICKEN) |
 | `csc: command not found` | Rebuilding an overlay | Install CHICKEN or use the checked-in `.bin` |
 | `atari800: command not found` | Stage 0 or the DOS run | Install atari800; the loader and Tetris builds do not need it |

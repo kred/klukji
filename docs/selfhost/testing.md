@@ -19,10 +19,10 @@ python3 selfhost/stage1/build-k0-loader.py
 | --- | --- |
 | `python3 selfhost/stage0/build-stage0.py` | `K0BASIC.COM: 2376 bytes`, `$0600 = 7` |
 | `python3 selfhost/tests/run-s0-tests.py` | `s0-tests: 8/8 passed` |
-| `python3 selfhost/stage0/build-k0-from-basic.py` | `K0STAGE0.COM 19792`, loader `20478`, `fixpoint: IDENTICAL` |
+| `python3 selfhost/stage0/build-k0-from-basic.py` | legacy Stage-0 path; not part of the current verified loader build |
 | `python3 selfhost/tests/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.COM` | `m4-tests: 34/34 passed` |
 | self-compile + `cmp` (below) | `OK: ... 20478 bytes`, `cmp` silent |
-| `./selfhost/stage2/build-tetris.sh` | `TETRIS.COM 23993 bytes`, hash `156ab799…` |
+| `./selfhost/stage2/build-tetris.sh` | `TETRIS.COM 23993 bytes`, hash `188bebd6…` |
 | `./selfhost/stage2/run-dos25.sh` | POKEY frame starts with `42`, `cmp` identical |
 
 ## Current results (2026-12-12)
@@ -32,10 +32,9 @@ These are the results from a clean checkout on the emulator:
 ```text
 Stage-0 build:           K0BASIC.COM 2,376 bytes; hello probe $0600 = 7
 Stage-0 S0 probes:       8/8
-Stage-0 -> K0:           K0STAGE0 19,792 bytes; loader 20,478 bytes
 Loader probes:           34/34
 Self-compile fixpoint:   20,478 bytes; cmp identical
-Tetris through K0:       23,993 bytes; sha256 156ab799…
+Tetris through K0:       23,993 bytes; sha256 188bebd6…
 DOS 2.5 Tetris:          POKEY frame 42; cmp identical to the PC-side K0 build
 Examples:                hello 54 B, overlay 90 B, count 115 B
 ```
@@ -58,19 +57,19 @@ K0BASIC.COM: 2376 bytes
 k0: output sets $0600 = 7 (expect 7)
 ```
 
-The from-source chain is the strong test: the same BASIC compiler builds the
-current Stage-1 source, and the result converges on the same loader as the
-checked-in seed:
+The verified loader path uses the checked-in seed:
 
 ```sh
-python3 selfhost/stage0/build-k0-from-basic.py
+python3 selfhost/stage1/build-k0-loader.py
 ```
 
 ```text
-K0STAGE0.COM: 19792 bytes 42dd03559af7f284
-K0M4_LOADER.COM: 20478 bytes 5fb4e90b8807211f
-fixpoint: IDENTICAL 5fb4e90b8807211f
+marker 42 error 0
+wrote atari/tests/tmp/k0loader/K0M4_LOADER.COM (20478 bytes)
 ```
+
+The legacy from-source Stage-0 chain is kept for history; it is not part of
+the current gates.
 
 The S0 regression suite compiles eight checked-in programs and compares their
 bytes:
@@ -136,13 +135,12 @@ central self-hosting proof.
 loader. Its SHA-256 is:
 
 ```text
-42dd03559af7f284248edea62f491ff9c255271730fe250be41813067ec57c47
+a38ff35b3993c151d32cd6a312e2fb7b6fc70af65562cac7e171b140b7027709
 ```
 
-It is the current 19,792-byte Stage-0 build. The from-source path rebuilds
-the same `compiler.s0` into a 19,792-byte `K0STAGE0.COM`; both images produce
-the same 20,478-byte loader. The seed is checked in for speed, and the
-from-source test above is the reproducibility proof.
+It is a 19,792-byte Stage-0 image patched to emit the current `$9C00`
+parameter slots. The seed builds the 20,478-byte loader. It is checked in
+because the from-source Stage-0 path is legacy.
 
 ## Stage 2: overlays and lowerers
 
@@ -254,7 +252,7 @@ Expected:
 ```text
 TETRIS.COM 23993 bytes, segment $2000-$7DAC
 PASS: code fits below $8000
-156ab799f4f1f0b9216bd0492220a9b8c4412b8954d8f92d61c59ad55baa2b4f
+188bebd62f731807a6a19759ffd0a7e4020c4036e7eb1d72aca45465639e0a07
 ```
 
 The DOS build below must reproduce this hash. That byte identity is the

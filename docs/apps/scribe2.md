@@ -27,8 +27,10 @@ make scribe2.com
 atari800 -xl -nobasic -run scribe2.com
 ```
 
-The program is linked at `$2000` and must end below `$6500`. The current build
-is 14,829 bytes of code and ends at `$59ED`. It uses 67 of the 75 zero-page
+The program is linked at `$2000` and must end below `$6600`. The current host
+build is 14,829 bytes of code and ends at `$59EC`; the K0 build ends at
+`$6562`, below its `$6600` limit. The K0 build is the tighter one, so the
+document starts at `$6600`. It uses 67 of the 75 zero-page
 bytes and 37 of the 1,280 bytes in its static arena. The compiler is told
 `-a 40448` (`$9E00`), so a future build that grows the static arena into the
 font or row tables fails instead of silently corrupting them.
@@ -115,10 +117,11 @@ the two bytes that place the pattern at that offset. A second pair of tables
 holds the masks that preserve the neighbouring cells. A glyph row is then a
 table lookup, two AND/OR operations, and one or two byte writes.
 
-The document occupies `$6500-$94FF`.  The 768-byte font is at
+The document occupies `$6600-$95FF`.  The 768-byte font is at
 `$BF00-$C1FF`; the two 256-byte shift tables, the 192-byte row-address
-tables, the masks, and the line/column tables live between `$9500` and
-`$9EFF`.  The bitmap is above them.
+tables, the masks, and the line/column tables live between `$9600` and
+`$9EFF`, with the shifted-high table at `$9F00-$9FFF`.  The bitmap is above
+them.
 
 ## Memory map
 
@@ -128,9 +131,9 @@ tables, the masks, and the line/column tables live between `$9500` and
 | `$C2C0-$C37F` | 192 B | slot → address low byte |
 | `$C380-$C43F` | 192 B | slot → address high byte |
 | `$C440-$C4FF` | 192 B | free-slot stack |
-| `$6500-$94FF` | 12,288 B | document: 192 lines × 64 columns |
+| `$6600-$95FF` | 12,288 B | document: 192 lines × 64 columns |
 | `$BF00-$C1FF` | 768 B | row-major 5×8 font |
-| `$9500-$95FF` | 256 B | shifted-pattern high bytes |
+| `$9F00-$9FFF` | 256 B | shifted-pattern high bytes |
 | `$9600-$96FF` | 256 B | shifted-pattern low bytes |
 | `$9700-$97BF` | 192 B | scanline address low bytes |
 | `$97C0-$987F` | 192 B | scanline address high bytes |

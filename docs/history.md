@@ -397,28 +397,42 @@ the primitives the apps had been using only through the host compiler:
 - a procedure-address carry fix, so a body that starts on a page boundary
   gets the correct 16-bit address.
 
-The compiler still self-compiles byte-identically. The loader grew from
-18,640 to 20,478 bytes, and the K0 Tetris build changed from the old
-`e7f0…` hash to `156a…` as procedure addresses moved. The old K0 Tetris
-boot also stops at a helper address; that boot issue is not new.
+The compiler still self-compiles byte-identically. The loader stayed 20,478
+bytes but its hash changed to
+`9e812e56f6e747ad6413d3132f2ea325c7b5ab49d206befa9295c67b8d44ea5e`.
+Procedure parameters moved from `$B300` to `$9C00` so Scribe v2's bitmap at
+`$A000-$BE0F` no longer overlaps them. The K0 Tetris build changed to
+`188bebd62f731807a6a19759ffd0a7e4020c4036e7eb1d72aca45465639e0a07`;
+its boot still stops at `$041D`, a pre-existing failure.
 
-On the app side, `selfhost/stage2/lowerers/lower-app.py` lowers the host
-compiler's expanded forms to K0. It keeps locals and temporaries in a static
-arena at `$9900-$9DFF`, emits strings and vectors as separate data segments,
-and splits large procedures. `selfhost/stage2/build-app.sh` runs the whole
-pipeline. Scribe builds and boots:
+On the app side, `lower-app.py` lowers the host compiler's expanded forms to
+K0. It keeps locals and temporaries in a static arena at `$9900-$9DFF`, emits
+strings and vectors as separate data segments, and splits large procedures.
+Splitting now covers large `if` branches, `while` bodies, and conditions,
+using result-flag slots to keep early `return`s correct. Helpers receive only
+the parameters they use, which keeps the 256-byte parameter area from
+overflowing on Easel. Every emitted form is held to 240 tokens.
 
-```text
- SCRIBE   D1:NOTES.TXT
-LINE 001 COL 001 INS
-```
+`selfhost/stage2/build-app.sh` runs the whole pipeline. All four apps build
+and pass their headless K0 tests:
 
-Scribe v2 compiles below its `$6500` document and boots with the correct
-display list, font, and line tables, but its glyph plotting is still wrong.
-Easel compiles below `$7000` but still stops at a bad call. Abacus lowers
-within the symbol and arena budgets but its code currently reaches `$8402`,
-above the `$7100` limit. The remaining blocker is the 255-token form limit
-in K0: a few large app procedures still need finer splitting.
+| App | Code ends | Limit |
+| --- | --- | --- |
+| Scribe | `$5292` | `$6000` |
+| Scribe v2 | `$6562` | `$6600` |
+| Easel | `$7AA1` | `$8000` |
+| Abacus | `$9821` | `$9900` |
+
+Scribe v2 moved its document to `$6600` and its shifted-high table to
+`$9F00` to make room for the larger K0 code. Easel moved its flood-fill stack
+to `$8500`. Abacus moved its screen to `$9E00`, its display list to `$A200`,
+and its cell storage to `$A300-$ABFF`. Its recursive evaluator required one
+extra change: the current parser cell is kept in `pcell` and saved around
+nested evaluation, because K0's parameter slots are static and a recursive
+call reuses them.
+
+Tetris remains the only K0 build that does not boot. The build is still a
+useful size and self-hosting check.
 
 ## 17. Publication
 

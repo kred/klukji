@@ -141,22 +141,23 @@ Generated programs use the same addresses at every stage:
 | `$0400-$05FF` | globals |
 | `$0600` | expression temporary |
 | `$2000` | entry trampoline and code |
-| `$B300` | parameter slots (Stage 1 and later) |
+| `$9C00` | parameter slots (current K0 loader and later) |
 | `$8000` | screen memory |
 
-Stage 0 puts parameter slots at `$0700`; Stage 1 moved them to `$B300`. Both
+Stage 0 puts parameter slots at `$0700`; the first K0 loaders used `$B300`, and the current loader uses `$9C00`. Both
 are fixed-slot calling conventions. Arguments are evaluated, saved, and copied
 into the callee's slots; the result comes back in `A`. There is no stack frame
 in the C sense, no heap, and no hidden allocation.
 
 Once a compiler compiles itself, its own calling convention becomes part of
 the language it emits. That is why the parameter move matters: the loader K0
-is compiled by the seed, and from then on K0's own procedures use `$B300`, the
+is compiled by the seed, and from then on K0's own procedures use `$9C00`, the
 same slots it gives to the programs it compiles.
 
 The from-source `K0STAGE0.COM` is a Stage-0 build, so its own parameters are at
-`$0700`; it still emits the `$B300` loader. Both paths converge on the same
-20,478-byte image and the same fixpoint.
+`$0700`. The checked-in `K0SELF.COM` is a Stage-0 image patched to emit
+`$9C00` parameter slots; rebuilding the loader with it reproduces the same
+20,478-byte image.
 
 ### Code is a stream, not a buffer
 

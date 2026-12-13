@@ -95,12 +95,12 @@ All of these run in this repository; exact commands and outputs are in
 
 ```text
 Stage-0 -> K0             K0STAGE0 19,792 bytes -> loader 20,478 bytes
-K0 loader compiler       20,478 bytes  sha256 5fb4e90b…  self-compiles byte-identically
-Tetris through K0        23,993 bytes  sha256 156ab799…  same as K0's PC-side and DOS builds
+K0 loader compiler       20,478 bytes  sha256 9e812e56…  self-compiles byte-identically
+Tetris through K0        23,993 bytes  sha256 188bebd6…  same as K0's PC-side and DOS builds
 Loader probes            34/34
 Stage-0 S0 probes        8/8
 Full probe matrix        55/55 scripts, full run (2026-12-12)
-Seed compiler            19,792 bytes  sha256 42dd0355…  fast path
+Seed compiler            19,792 bytes  sha256 a38ff35b…  fast path
 $8000 expander           7,798 bytes   sha256 b62ab75e…  checked in
 Bank-2 lifter            8,155-byte program, 16,337-byte image
 ```
@@ -117,8 +117,9 @@ are the acceptance evidence for now.
 - **S0** — the small Scheme subset the BASIC compiler accepts and K0 is
   written in. The reference is the [K0 Reference](../reference/k0.md).
 - **K0SELF** — the fast-path seed compiler, `selfhost/stage1/K0SELF.COM`
-  (19,792 bytes). It is the current Stage-0 build; the from-source path
-  rebuilds it as `K0STAGE0.COM`.
+  (19,792 bytes). It is a Stage-0 image patched to emit `$9C00` parameter
+  slots and builds the current loader. The older from-source Stage-0 path is
+  legacy.
 - **K0STAGE0** — the compiler built from source by the current BASIC compiler,
   `atari/tests/tmp/frombasic/K0STAGE0.COM`.
 - **Loader K0** — the final on-target compiler, built from the seed or

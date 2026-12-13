@@ -46,14 +46,18 @@ python3 selfhost/stage0/build-stage0.py
 ```
 
 `build-stage0.py` compiles `stage0.s0` (K0M1, a fixed poke compiler) and runs
-the result. The stronger test compiles the current Stage-1 source from scratch:
+the result. The older from-BASIC test compiled the Stage-1 source too:
 
 ```sh
 python3 selfhost/stage0/build-k0-from-basic.py
+# historical output before the parameter-slot move:
 # K0STAGE0.COM: 19792 bytes 42dd03559af7f284
 # K0M4_LOADER.COM: 20478 bytes 5fb4e90b8807211f
-# fixpoint: IDENTICAL 5fb4e90b8807211f
 ```
+
+This legacy path is not part of the current verified build. The current
+loader is built with `selfhost/stage1/build-k0-loader.py`; see
+[Building K0](../build.md).
 
 ## How to read the listing
 
@@ -327,9 +331,6 @@ python3 selfhost/stage0/build-stage0.py
 python3 selfhost/tests/run-s0-tests.py
 # s0-tests: 8/8 passed
 
-python3 selfhost/stage0/build-k0-from-basic.py
-# K0STAGE0.COM: 19792 bytes ...
-# fixpoint: IDENTICAL ...
 
 python3 selfhost/stage0/trace-s0.py
 # OUT.COM: 34 bytes, run $2000

@@ -31,26 +31,17 @@ first draft. The rungs and the comments are the human layer; the compact code
 is the memory-budget layer.
 
 The current build starts at rung 3 because the checked-in seed is already a
-working K0. The from-source path starts at Stage 0, compiles the current
-source directly, and closes the fixpoint; the lower rungs are for reading the
-construction, not required build steps.
+working K0. The verified path uses the seed:
+
+- **Fast path:** `K0SELF.COM` (19,792 B, sha256 `a38ff35b...`) compiles
+  `compiler.s0` → the 20,478-B loader.
 
 ```sh
-python3 selfhost/stage0/build-k0-from-basic.py
-# K0STAGE0.COM: 19792 bytes 42dd03559af7f284
-# K0M4_LOADER.COM: 20478 bytes 5fb4e90b8807211f
-# fixpoint: IDENTICAL 5fb4e90b8807211f
+python3 selfhost/stage1/build-k0-loader.py
 ```
 
-There are two ways to get the same loader:
-
-- **From source:** Stage 0 compiles `compiler.s0` → `K0STAGE0.COM` (19,792 B);
-  K0STAGE0 compiles it again → 20,478-B loader.
-- **Fast path:** the checked-in `K0SELF.COM` (19,792 B, sha256
-  `42dd0355...`) compiles `compiler.s0` → the same 20,478-B loader.
-
-The seed is the current Stage-0 build; the from-source path rebuilds the same
-image. It is kept for speed; it is no longer the only way to build K0.
+The lower rungs and the from-source Stage-0 chain are for reading the
+construction and are not part of the current verified build.
 
 ## Why this stage exists
 
@@ -74,7 +65,7 @@ cmp atari/tests/tmp/selfcheck/OUT.COM atari/tests/tmp/k0loader/K0M4_LOADER.COM
 
 `compiler.s0` is 894 lines and 32,803 bytes. It is pretty-printed one form per
 block, so the structure is visible without changing the token stream; the
-loader still hashes to `5fb4e90b...`. It reads a line at a time from
+loader still hashes to `9e812e56...`. It reads a line at a time from
 `D1:IN.S0`, writes raw code to `D1:TMP.S0`, and wraps that file into
 `D1:OUT.COM`.
 
@@ -91,16 +82,16 @@ The loader image is 20,478 bytes. When it runs, its address space contains:
 
 | Range | Contents |
 | --- | --- |
-| `$2000-$68C3` | compiler code |
+| `$2000-$6FFD` | compiler code |
 | `$7000-$75FF` | token type, value low, value high pages |
 | `$7600-$79FF` | 1 KB code buffer (four pages) |
 | `$8000-$9E75` | loaded expander overlay (`LAYER1.BIN`) |
 | `$A000-$A6FF` | symbol names, 8 columns × 224 |
-| `$A700-$B3FF` | kind, address, arity, parameter, fixup, label, line, file, load, and param tables |
+| `$A700-$AF9F` | kind, address, arity, parameter, fixup, label, line, file, load, and param tables |
 
 The precise table addresses are in the source header. The important point is
 the budget: the compiler, its token pages, its tables, and the overlay all fit
-below `$A000`/`$B400`; the program it compiles uses `$2000-$7FFF` and `$B300`.
+below `$B000`; the program it compiles uses `$2000-$7FFF` and `$9C00`.
 
 Source map:
 
@@ -159,11 +150,11 @@ stored in the first free slot; lookup is a linear scan comparing the columns.
 | kind | `$A700` | 0 = global/undefined, 1 = `defun`, 2 = called procedure |
 | address low/high | `$A7E0/$A8C0` | global or procedure address |
 | arity | `$A9A0` | parameter count |
-| parameter base low/high | `$AA80/$AB60` | `$B300 + slot` |
+| parameter base low/high | `$AA80/$AB60` | `$9C00 + slot` |
 
 Every new symbol is first given a global byte at `$0400 + gbl`. A `defun`
 later overwrites that address with its code address; a parameter is resolved
-through the current procedure's parameter list, and its slot is at `$B300`.
+through the current procedure's parameter list, and its slot is at `$9C00`.
 The unused global slot remains reserved. That is a compact design: one symbol
 record, one address field, context decides how to read it.
 
@@ -186,8 +177,8 @@ the symbol table contains:
 ```text
 name       kind     address  arity  params
 score      global   $0400     0    $0000
-bump       defun    $2018     1    $B300
-n          param    $B300     0    $0000
+bump       defun    $2018     1    $9C00
+n          param    $9C00     0    $0000
 ```
 
 The `n` row is a parameter of `bump`; the trace tool labels it from the source
@@ -249,12 +240,12 @@ $2003  A9 00      LDA #0          ; zero globals
 $2010  A9 00      LDA #0
 $2012  8D 00 04   STA $0400       ; score = 0
 $2015  4C 27 20   JMP $2027       ; jump over bump
-$2018  AD 00 B3   LDA $B300       ; bump body: n
+$2018  AD 00 B3   LDA $9C00       ; bump body: n
 ...
 $2027  A9 07      LDA #7
 $2029  48         PHA
 $202A  68         PLA
-$202B  8D 00 B3   STA $B300       ; argument -> n's slot
+$202B  8D 00 B3   STA $9C00       ; argument -> n's slot
 $202E  20 18 20   JSR $2018
 $2031  8D 00 06   STA $0600       ; poke target 1536
 $2034  60         RTS
@@ -326,7 +317,7 @@ A call is compiled by `cf1a`/`cf2c`/`cf2d`/`cf2b`:
 
 ```text
 cf1a: evaluate each argument, PHA, count it
-cf2c: pop arguments in reverse, STA into $B300 + slot
+cf2c: pop arguments in reverse, STA into $9C00 + slot
 cf2d: check arity and procedure kind
 cf2b: JSR target (or JMP for rt)
 ```
@@ -401,13 +392,16 @@ or `let` means. It only knows how to call a token rewriter.
 
 ## Self-hosting and the ABI shift
 
-The seed `K0SELF.COM` was built by Stage 0, so its own parameter slots are at
-`$0700`. It compiles `compiler.s0` into the loader. The loader's code was
-generated by K0, so its own parameter slots are at `$B300`. From that point
-on, K0's compiler code and the programs it emits share the `$B300` ABI.
+The seed `K0SELF.COM` was built by Stage 0 and patched to emit `$9C00`
+parameter slots, so its own parameter slots are still at `$0700`. It compiles
+`compiler.s0` into the loader. The loader's code was generated by K0, so its
+own parameter slots are at `$9C00`. Earlier loaders
+used `$B300`; the base moved to `$9C00` so Scribe v2's bitmap at
+`$A000-$BE0F` does not overlap the parameter slots. From that point on, K0's
+compiler code and the programs it emits share the `$9C00` ABI.
 
 The from-source `K0STAGE0.COM` is also a Stage-0 build, so it also uses `$0700`
-for its own parameters. It produces the same `$B300` loader. That is the
+for its own parameters. It produces the same `$9C00` loader. That is the
 practical proof that the ABI shift is real and that both bootstrap paths
 converge.
 
@@ -422,7 +416,7 @@ the seed-built loader, and the loader-built loader all agree.
   them is the difference between a toy and a compiler that supports recursion.
 - **Two passes are also a debugging tool.** Pass 2 checks pass 1's layout, so
   internal drift becomes an error code instead of a mysterious crash.
-- **A stable ABI is a contract.** Once K0 emits `$B300` parameter slots, the
+- **A stable ABI is a contract.** Once K0 emits `$9C00` parameter slots, the
   compiler itself uses them.
 - **Overlays need a stable interface.** The token call is small enough to be
   the boundary between the resident compiler and Stage 2.

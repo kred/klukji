@@ -63,6 +63,8 @@ def main():
     ap.add_argument("source", help="S0 source file")
     ap.add_argument("-o", "--output", help="output binary load file (default: SOURCE.com)")
     ap.add_argument("--compiler", help="use a specific K0 image")
+    ap.add_argument("--limit", type=lambda x: int(x, 0), default=0x8000,
+                    help="maximum code end address (default $8000)")
     ap.add_argument("--run", action="store_true",
                     help="start atari800 on the compiled program")
     args = ap.parse_args()
@@ -81,9 +83,9 @@ def main():
     built = compile_source(source, compiler)
     _, segments, _, _ = load_xex(built)
     end = max(addr + len(data) for addr, _, data in segments)
-    if end > 0x8000:
-        sys.exit(f"compiled code reaches ${end - 1:04X}, which overlaps "
-                 "screen memory at $8000; split the program")
+    if end > args.limit:
+        sys.exit(f"compiled code reaches ${end - 1:04X}, above the "
+                 f"${args.limit:04X} code limit; split the program")
     shutil.copyfile(built, out)
     size = os.path.getsize(out)
     print(f"{os.path.basename(out)}: {size} bytes "

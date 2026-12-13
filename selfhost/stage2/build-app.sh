@@ -26,23 +26,26 @@ case "$APP" in
     scribe2)
         LIBS="$ROOT/atari/hw-lib.scm $ROOT/atari/text-lib.scm $ROOT/atari/font5x8.scm"
         SRC="$ROOT/atari/scribe2.scm"
-        LIMIT=0x6500
+        LIMIT=0x6600
         ;;
     abacus)
         LIBS="$ROOT/atari/hw-lib.scm $ROOT/atari/text-lib.scm"
         SRC="$ROOT/atari/abacus.scm"
-        LIMIT=0x7100
+        LIMIT=0x9900
+        SCREEN=0x9E00
         ;;
     easel)
         LIBS="$ROOT/atari/hw-lib.scm $ROOT/atari/text-lib.scm"
         SRC="$ROOT/atari/easel.scm"
-        LIMIT=0x7000
+        LIMIT=0x8000
         ;;
     *)
         echo "unknown app: $APP" >&2
         exit 2
         ;;
 esac
+
+SCREEN=${SCREEN:-0x8000}
 
 if [ ! -f "$K0" ]; then
     echo "missing K0 loader: $K0" >&2
@@ -56,11 +59,12 @@ echo "== native expansion =="
 
 echo "== K0 lowering =="
 python3 "$ROOT/selfhost/stage2/lowerers/lower-app.py" \
-    "$WORK/native.scm" "$WORK/app.s0" "$WORK/app.data.json" --app "$APP"
+    "$WORK/native.scm" "$WORK/app.s0" "$WORK/app.data.json" --app "$APP" \
+    --screen-base "$SCREEN"
 
 echo "== K0 compile =="
 python3 "$ROOT/selfhost/compile.py" \
-    "$WORK/app.s0" -o "$WORK/app.com" --compiler "$K0"
+    "$WORK/app.s0" -o "$WORK/app.com" --compiler "$K0" --limit "$LIMIT"
 
 echo "== link data =="
 python3 "$ROOT/selfhost/stage2/link-data.py" \

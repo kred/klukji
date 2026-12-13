@@ -19,12 +19,17 @@ BUILD = os.path.join(ATARI, "build-game")
 LIB = os.path.join(ATARI, "hw-lib.scm")
 TEXT = os.path.join(ATARI, "text-lib.scm")
 SRC = os.path.join(ATARI, "easel.scm")
-OUT = os.path.join(ATARI, "easel.com")
+K0APP = os.environ.get("K0APP")
+OUT = os.path.abspath(K0APP) if K0APP else os.path.join(ATARI, "easel.com")
+K0 = bool(K0APP)
 WORK = os.path.join(ROOT, "tmp", "easel")
 TEXT_BASE = 0xBA00
 
 
 def build():
+    if K0:
+        os.makedirs(WORK, exist_ok=True)
+        return "using the K0 build"
     os.makedirs(WORK, exist_ok=True)
     env = dict(os.environ, KLUKJI_ABS_BASE="32256")
     r = subprocess.run(
@@ -71,9 +76,13 @@ class Easel:
         self.run(3_000_000)
 
     def run(self, steps):
+        if K0:
+            steps *= 2
         self.cpu.run(self.cpu.steps + steps)
 
     def key(self, code, steps=1_200_000):
+        if K0:
+            steps *= 8
         self.cpu.mem[764] = 1
         self.cpu.mem[763] = code
         for _ in range(40):
@@ -100,7 +109,10 @@ class Easel:
         self.key(32, steps)
 
     def wait_for(self, pred, limit=80_000_000):
-        while self.cpu.steps < limit:
+        if K0:
+            limit *= 4
+        deadline = self.cpu.steps + limit
+        while self.cpu.steps < deadline:
             self.cpu.run(self.cpu.steps + 400_000)
             if pred():
                 return True
@@ -132,6 +144,8 @@ def main():
     assert s.cpu.mem[53248] == 128, s.cpu.mem[53248]
     assert s.cpu.mem[0x8400 + 56] == 0xC0, s.cpu.mem[0x8400 + 56]
 
+    print("stage: boot", flush=True)
+    print("stage: pencil", flush=True)
     # Pencil: colour 3, freehand on, move right three pixels.
     s.key(51)      # colour 3
     s.key(80)      # P
@@ -141,6 +155,7 @@ def main():
         [s.pixel(80 + i, 80) for i in range(4)]
     s.space()      # toggle off
 
+    print("stage: line", flush=True)
     # Clear, then a line from the current point.
     s.key(88)
     s.run(2_000_000)
@@ -153,6 +168,7 @@ def main():
     assert all(s.pixel(x, 80) == 3 for x in range(83, 94)), \
         [s.pixel(x, 80) for x in range(83, 94)]
 
+    print("stage: rect", flush=True)
     # Rectangle outline.
     s.key(88)
     s.run(2_000_000)
@@ -165,6 +181,7 @@ def main():
     assert s.pixel(98, 80) == 3 and s.pixel(93, 85) == 3
     assert s.pixel(98, 85) == 0
 
+    print("stage: filled", flush=True)
     # Filled rectangle.
     s.key(88)
     s.run(2_000_000)
@@ -176,6 +193,7 @@ def main():
     assert s.pixel(103, 90) == 3 and s.pixel(108, 95) == 3
     assert s.pixel(105, 92) == 3
 
+    print("stage: circle", flush=True)
     # Circle outline: radius is the larger axis distance.
     s.key(88)
     s.run(2_000_000)
@@ -187,6 +205,7 @@ def main():
     assert s.pixel(118, 95) == 3 and s.pixel(108, 105) == 3
     assert s.pixel(108, 95) == 0
 
+    print("stage: bucket", flush=True)
     # Bucket inside a box.
     s.key(88)
     s.run(2_000_000)
@@ -203,6 +222,7 @@ def main():
     assert s.pixel(118, 95) == 3, s.pixel(118, 95)
     assert s.pixel(117, 94) == 0, s.pixel(117, 94)
 
+    print("stage: save", flush=True)
     # Save the picture; check the .MIC size and palette.
     s.key(19)
     assert s.wait_for(lambda: "FILE: D1:EASEL.MIC" in s.screen()[3]), \

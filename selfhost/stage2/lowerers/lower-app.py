@@ -290,14 +290,23 @@ class Arena:
 # ---------------------------------------------------------------------
 
 
+class SplitCtx:
+    def __init__(self, params, status, rf, rv):
+        self.params = list(params)
+        self.status = status
+        self.rf = rf
+        self.rv = rv
+
+
 class Lower:
     GLOBAL_BASE = 0x9900
     LOCAL_BASE = 0x9A00
     ARENA_END = 0x9E00
 
-    def __init__(self, names, data):
+    def __init__(self, names, data, screen_base=0x8000):
         self.names = names
         self.data = data
+        self.screen_base = screen_base
         self.globals = []          # helper K0 symbols
         self.defs = []
         self.main_forms = []       # lowered executable statements
@@ -395,9 +404,11 @@ class Lower:
                          ['aset!', self.GLOBAL_BASE, 'zi', 0],
                          ['set!', 'zi', ['1+', 'zi']]]])
         out.extend(helpers)
-        out.extend(self.prune_defs(self.split_defs(self.defs),
-                                   self.main_forms))
-        out.extend(self.main_forms)
+        self.defs = [self.simplify_s0(f) for f in self.defs]
+        self.main_forms = [self.simplify_s0(f) for f in self.main_forms]
+        defs, main_forms = self.split_program()
+        out.extend(self.prune_defs(defs, main_forms))
+        out.extend(main_forms)
         return out
 
     def prune_defs(self, defs, roots):
@@ -434,79 +445,186 @@ class Lower:
                 out.append(f)
         return out
 
+    # -- S0 simplification and splitting ----------------------------
+    FORM_LIMIT = 240
+    EXPR_LIMIT = 40
+
+    def simplify_s0(self, form):
+        if not isinstance(form, list) or not form:
+            return form
+        h = head(form)
+        if h == 'begin':
+            body = [self.simplify_s0(x) for x in form[1:]]
+            body = [x for x in body if x != 0]
+            if not body:
+                return 0
+            if len(body) == 1:
+                return body[0]
+            return ['begin'] + body
+        if h in ('and', 'or'):
+            args = [self.simplify_s0(x) for x in form[1:]]
+            if h == 'and':
+                args = [x for x in args if x != 1]
+                if not args:
+                    return 1
+            else:
+                args = [x for x in args if x != 0]
+                if not args:
+                    return 0
+            if len(args) == 1:
+                return args[0]
+            return self.binary(h, args)
+        if h == 'not':
+            x = self.simplify_s0(form[1])
+            if x == 0:
+                return 1
+            if x == 1:
+                return 0
+            return ['not', x]
+        if h == 'if':
+            test = self.simplify_s0(form[1])
+            then = self.simplify_s0(form[2]) if len(form) > 2 else 0
+            els = self.simplify_s0(form[3]) if len(form) > 3 else None
+            if test == 0:
+                return els if els is not None else 0
+            if test == 1:
+                return then
+            return ['if', test, then] + ([els] if els is not None else [])
+        return [h] + [self.simplify_s0(x) for x in form[1:]]
+
+    def stmt_limit(self, params):
+        return self.FORM_LIMIT - 9 - len(params)
+
+    def split_program(self):
+        self.split_queue = []
+        self.helper_params = {}
+        main = []
+        mctx = SplitCtx([], False, None, None)
+        for f in self.main_forms:
+            self.shrink_stmt(f, main, mctx)
+        defs = self.split_defs(self.defs)
+        while self.split_queue:
+            name, stmts, ctx, kind = self.split_queue.pop(0)
+            body = self.optimize_body(stmts, ctx)
+            if not body:
+                body = [0]
+            defs.append(['defun', name, ctx.params, ['begin'] + body])
+        return defs, main
+
     def split_defs(self, defs):
         out = []
         for form in defs:
-            if head(form) != 'defun' or self.tokens(form) <= 255:
+            if (head(form) != 'defun'
+                    or self.tokens(form) <= self.FORM_LIMIT):
                 out.append(form)
                 continue
-            params = form[2]
-            body = form[3]
-            stmts = body[1:] if head(body) == 'begin' else [body]
-            final = None
-            if stmts and head(stmts[-1]) in ('ret', 'rt'):
-                final = stmts[-1]
-                stmts = stmts[:-1]
-            if any(self.has_ret(s) for s in stmts):
-                out.extend(self.split_ret_def(form, params, stmts))
-                continue
-            helpers = []
-            flat = self.split_block(stmts, params, helpers)
-            chunks = []
-            cur = []
-            for stmt in flat:
-                if cur and self.tokens(['begin'] + cur + [stmt]) > 200:
-                    chunks.append(cur)
-                    cur = [stmt]
-                else:
-                    cur.append(stmt)
-            if cur:
-                chunks.append(cur)
-            if len(chunks) <= 1:
-                newbody = ['begin'] + flat + ([final] if final else [])
-                out.extend(helpers)
-                out.append(['defun', form[1], params, newbody])
-                continue
-            calls = []
-            for chunk in chunks:
-                helper = self.names.fresh('h')
-                helpers.append(['defun', helper, params, ['begin'] + chunk])
-                calls.append([helper] + params)
-            newbody = ['begin'] + calls + ([final] if final else [])
-            out.extend(helpers)
-            out.append(['defun', form[1], params, newbody])
+            out.extend(self.split_one_def(form))
         return out
 
-    def split_ret_def(self, form, params, stmts):
-        rf = self.global_arena.alloc()
-        rv = self.global_arena.alloc()
-        xst = [self.xform_ret(s, rf, rv) for s in stmts]
-        chunks = []
+    def split_one_def(self, form):
+        params = form[2]
+        body = form[3]
+        stmts = body[1:] if head(body) == 'begin' else [body]
+        if any(self.has_ret(s) for s in stmts):
+            rf = self.global_arena.alloc()
+            rv = self.global_arena.alloc()
+            xst = [self.xform_ret(s, rf, rv) for s in stmts]
+            used = self.used_params(xst, params)
+            ctx = SplitCtx(used, True, rf, rv)
+            root = self.names.fresh('h')
+            root_body = self.optimize_body(xst, ctx)
+            root_def = ['defun', root, used, ['begin'] + root_body]
+            dispatch = ['defun', form[1], params,
+                        ['begin',
+                         ['aset!', rf, 0, 0], ['aset!', rv, 0, 0],
+                         [root] + used,
+                         ['if', ['=', ['abyte', rf, 0], 1],
+                          ['begin', ['aset!', rf, 0, 0],
+                           ['ret', ['abyte', rv, 0]]], 0],
+                         ['ret', 0]]]
+            return [root_def, dispatch]
+        ctx = SplitCtx(params, False, None, None)
+        body2 = self.optimize_body(stmts, ctx)
+        return [['defun', form[1], params, ['begin'] + body2]]
+
+    def optimize_body(self, stmts, ctx):
+        flat = []
+        for stmt in stmts:
+            self.shrink_stmt(stmt, flat, ctx)
+        if not flat:
+            return [0]
+        cand = ['defun', 'h', ctx.params, ['begin'] + flat]
+        if self.tokens(cand) <= self.FORM_LIMIT:
+            return flat
+        groups = self.partition(flat, ctx)
+        if len(groups) <= 1:
+            raise SystemExit('cannot split a single S0 statement: '
+                             + flat(stmts)[:80])
+        out = []
+        for group in groups:
+            st = self.has_status_ret(group)
+            name = self.make_helper(group, ctx, st)
+            out.extend(self.checked_call(name, ctx, st))
+        return out
+
+    def partition(self, stmts, ctx):
+        groups = []
         cur = []
-        for stmt in xst:
-            limit = 246 - 4 * len(params)
-            if cur and self.tokens(['begin'] + cur + [stmt]) > limit:
-                chunks.append(cur)
+        for stmt in stmts:
+            cand = ['defun', 'h', ctx.params,
+                    ['begin'] + cur + [stmt]]
+            if cur and self.tokens(cand) > self.FORM_LIMIT:
+                groups.append(cur)
                 cur = [stmt]
             else:
                 cur.append(stmt)
         if cur:
-            chunks.append(cur)
-        out = []
-        calls = []
-        for chunk in chunks:
-            helper = self.names.fresh('h')
-            out.append(['defun', helper, params,
-                        ['begin'] + chunk + [['ret', 0]]])
-            calls.append([helper] + params)
-        body = [['aset!', rf, 0, 0], ['aset!', rv, 0, 0]]
-        for call in calls:
-            body.append(call)
-            body.append(['if', ['=', ['abyte', rf, 0], 1],
-                         ['ret', ['abyte', rv, 0]], 0])
-        body.append(['ret', 0])
-        out.append(['defun', form[1], params, ['begin'] + body])
-        return out
+            groups.append(cur)
+        return groups
+
+    def used_params(self, form, params):
+        found = set()
+
+        def walk(x):
+            if isinstance(x, list):
+                for y in x:
+                    walk(y)
+            elif isinstance(x, str) and x in params:
+                found.add(x)
+
+        walk(form)
+        return [p for p in params if p in found]
+
+    def make_helper(self, stmts, ctx, status_ret):
+        name = self.names.fresh('h')
+        used = self.used_params(stmts, ctx.params)
+        self.helper_params[name] = used
+        self.split_queue.append(
+            (name, list(stmts), SplitCtx(used, ctx.status, ctx.rf, ctx.rv),
+             'body'))
+        return name
+
+    def checked_call(self, name, ctx, status_ret):
+        call = [name] + self.helper_params.get(name, list(ctx.params))
+        if ctx.status and status_ret:
+            return [call, ['if', ['=', ['abyte', ctx.rf, 0], 1],
+                           ['ret', 1], 0]]
+        return [call]
+
+    def checked_branch(self, name, ctx, status_ret):
+        call = [name] + self.helper_params.get(name, list(ctx.params))
+        if ctx.status and status_ret:
+            return ['begin', call,
+                    ['if', ['=', ['abyte', ctx.rf, 0], 1],
+                     ['ret', 1], 0]]
+        return call
+
+    def has_status_ret(self, form):
+        if isinstance(form, list):
+            if head(form) == 'ret' and len(form) > 1 and form[1] == 1:
+                return True
+            return any(self.has_status_ret(x) for x in form)
+        return False
 
     def xform_ret(self, form, rf, rv):
         if not isinstance(form, list) or not form:
@@ -521,65 +639,183 @@ class Lower:
             return form
         return [self.xform_ret(x, rf, rv) for x in form]
 
-    def split_block(self, stmts, params, helpers):
-        out = []
-        for stmt in stmts:
-            out.extend(self.split_stmt(stmt, params, helpers))
-        return out
+    def branch_stmts(self, branch):
+        if branch == 0 or not isinstance(branch, list):
+            return []
+        if head(branch) == 'begin':
+            return branch[1:]
+        return [branch]
 
-    def split_stmt(self, stmt, params, helpers):
-        if self.tokens(stmt) <= 200:
-            return [stmt]
+    def shrink_stmt(self, stmt, out, ctx):
+        if not isinstance(stmt, list):
+            out.append(stmt)
+            return
+        if self.tokens(stmt) <= self.stmt_limit(ctx.params):
+            out.append(stmt)
+            return
         h = head(stmt)
         if h == 'begin':
-            return self.split_block(stmt[1:], params, helpers)
+            for s in stmt[1:]:
+                self.shrink_stmt(s, out, ctx)
+            return
         if h == 'if':
-            then = self.split_branch(stmt[2], params, helpers)
-            els = self.split_branch(stmt[3], params, helpers) if len(stmt) > 3 else 0
-            return [['if', stmt[1], then, els]]
+            self.shrink_if(stmt, out, ctx)
+            return
         if h == 'while':
-            body = self.split_block(stmt[2:], params, helpers)
-            if self.has_ret(body):
-                return [stmt]
-            body_form = ['begin'] + body if len(body) != 1 else body[0]
-            if self.tokens(body_form) > 200:
-                calls = self.chunk_calls(body, params, helpers)
-                body_form = calls[0] if len(calls) == 1 else ['begin'] + calls
-            return [['while', stmt[1], body_form]]
-        return [stmt]
+            self.shrink_while(stmt, out, ctx)
+            return
+        if h == 'ret':
+            expr = stmt[1] if len(stmt) > 1 else 0
+            temp = self.fresh_local()
+            self.shrink_stmt(['aset!', temp, 0, expr], out, ctx)
+            out.append(['ret', self.local(temp)])
+            return
+        self.shrink_simple(stmt, out, ctx)
 
-    def split_branch(self, branch, params, helpers):
-        if branch == 0 or not isinstance(branch, list):
-            return branch
-        if head(branch) == 'begin':
-            stmts = self.split_block(branch[1:], params, helpers)
-        else:
-            stmts = self.split_stmt(branch, params, helpers)
-        if len(stmts) == 1:
-            return stmts[0]
-        body = ['begin'] + stmts
-        if self.tokens(body) > 200 and not self.has_ret(stmts):
-            calls = self.chunk_calls(stmts, params, helpers)
-            return calls[0] if len(calls) == 1 else ['begin'] + calls
-        return body
-
-    def chunk_calls(self, stmts, params, helpers):
-        chunks = []
-        cur = []
-        for stmt in stmts:
-            if cur and self.tokens(['begin'] + cur + [stmt]) > 200:
-                chunks.append(cur)
-                cur = [stmt]
+    def shrink_if(self, stmt, out, ctx):
+        test = stmt[1]
+        then = stmt[2] if len(stmt) > 2 else 0
+        els = stmt[3] if len(stmt) > 3 else 0
+        limit = self.stmt_limit(ctx.params)
+        if self.tokens(test) > self.EXPR_LIMIT:
+            test2, pre = self.split_expr(test, ctx, self.EXPR_LIMIT)
+            for p in pre:
+                self.shrink_stmt(p, out, ctx)
+            if self.tokens(test2) > self.EXPR_LIMIT:
+                temp = self.fresh_local()
+                self.shrink_stmt(['aset!', temp, 0, test2], out, ctx)
+                test2 = self.local(temp)
+            test = test2
+            stmt = ['if', test, then, els]
+        while self.tokens(stmt) > limit:
+            then_stmts = self.branch_stmts(then)
+            els_stmts = self.branch_stmts(els)
+            tt = self.tokens(then) if then_stmts else 0
+            ee = self.tokens(els) if els_stmts else 0
+            if tt >= ee and tt > 1:
+                st = self.has_status_ret(then_stmts)
+                name = self.make_helper(then_stmts, ctx, st)
+                then = self.checked_branch(name, ctx, st)
+            elif ee > 1:
+                st = self.has_status_ret(els_stmts)
+                name = self.make_helper(els_stmts, ctx, st)
+                els = self.checked_branch(name, ctx, st)
+            elif self.tokens(test) > 8:
+                temp = self.fresh_local()
+                self.shrink_stmt(['aset!', temp, 0, test], out, ctx)
+                test = self.local(temp)
             else:
-                cur.append(stmt)
-        if cur:
-            chunks.append(cur)
-        calls = []
-        for chunk in chunks:
-            helper = self.names.fresh('h')
-            helpers.append(['defun', helper, params, ['begin'] + chunk])
-            calls.append([helper] + params)
-        return calls
+                break
+            stmt = ['if', test, then, els]
+        out.append(stmt)
+
+    def shrink_while(self, stmt, out, ctx):
+        test = stmt[1]
+        body = stmt[2] if len(stmt) > 2 else 0
+        limit = self.stmt_limit(ctx.params)
+        if self.tokens(stmt) <= limit:
+            out.append(stmt)
+            return
+        body_stmts = self.branch_stmts(body)
+        if body_stmts and self.tokens(body) > 1:
+            st = self.has_status_ret(body_stmts)
+            name = self.make_helper(body_stmts, ctx, st)
+            body = self.checked_branch(name, ctx, st)
+            stmt = ['while', test, body]
+        if self.tokens(stmt) <= limit:
+            out.append(stmt)
+            return
+        test2, pre = self.split_expr(test, ctx, self.EXPR_LIMIT)
+        temp = self.fresh_local()
+        cont = self.fresh_local()
+        out.append(['aset!', cont, 0, 1])
+        loop = []
+        for p in pre:
+            self.shrink_stmt(p, loop, ctx)
+        self.shrink_stmt(['aset!', temp, 0, test2], loop, ctx)
+        loop.append(['if', self.local(temp), body,
+                     ['aset!', cont, 0, 0]])
+        out.append(['while', self.local(cont), ['begin'] + loop])
+
+    def shrink_simple(self, stmt, out, ctx):
+        limit = self.stmt_limit(ctx.params)
+        args = []
+        pre = []
+        for a in stmt[1:]:
+            a2, p = self.split_expr(a, ctx, self.EXPR_LIMIT)
+            pre.extend(p)
+            args.append(a2)
+        for p in pre:
+            self.shrink_stmt(p, out, ctx)
+        stmt2 = [stmt[0]] + args
+        if self.tokens(stmt2) <= limit:
+            out.append(stmt2)
+            return
+        hoisted = []
+        for a in args:
+            if isinstance(a, list) and self.tokens(a) > 8:
+                temp = self.fresh_local()
+                self.shrink_stmt(['aset!', temp, 0, a], out, ctx)
+                hoisted.append(self.local(temp))
+            else:
+                hoisted.append(a)
+        stmt3 = [stmt[0]] + hoisted
+        if self.tokens(stmt3) <= limit:
+            out.append(stmt3)
+            return
+        self.hoist_operands(stmt3, out, ctx)
+
+    def hoist_operands(self, stmt, out, ctx):
+        limit = self.stmt_limit(ctx.params)
+        parts = []
+        for a in stmt[1:]:
+            temp = self.fresh_local()
+            self.shrink_stmt(['aset!', temp, 0, a], out, ctx)
+            parts.append(self.local(temp))
+        stmt2 = [stmt[0]] + parts
+        if self.tokens(stmt2) > limit:
+            raise SystemExit('cannot split S0 form: ' + flat(stmt)[:80])
+        out.append(stmt2)
+
+    def split_expr(self, expr, ctx, limit):
+        if not isinstance(expr, list) or self.tokens(expr) <= limit:
+            return expr, []
+        h = head(expr)
+        if h in ('if', 'begin', 'let', 'let*', 'letrec', 'while', 'ret'):
+            return self.value_helper(expr, ctx)
+        args = []
+        pre = []
+        for a in expr[1:]:
+            a2, p = self.split_expr(a, ctx, limit)
+            pre.extend(p)
+            if self.tokens(a2) > limit:
+                temp = self.fresh_local()
+                pre.append(['aset!', temp, 0, a2])
+                a2 = self.local(temp)
+            args.append(a2)
+        new = [h] + args
+        if self.tokens(new) <= limit:
+            return new, pre
+        args2 = []
+        for a in args:
+            if self.tokens(a) > max(6, limit // 2):
+                temp = self.fresh_local()
+                pre.append(['aset!', temp, 0, a])
+                args2.append(self.local(temp))
+            else:
+                args2.append(a)
+        new = [h] + args2
+        if self.tokens(new) <= limit:
+            return new, pre
+        return self.value_helper(new, ctx)[0], pre
+
+    def value_helper(self, expr, ctx):
+        name = self.names.fresh('h')
+        used = self.used_params(expr, ctx.params)
+        self.helper_params[name] = used
+        vctx = SplitCtx(used, False, None, None)
+        self.split_queue.append((name, [['ret', expr]], vctx, 'value'))
+        return [name] + used, []
 
     @staticmethod
     def tokens(form):
@@ -588,7 +824,7 @@ class Lower:
 
     def has_ret(self, form):
         if isinstance(form, list):
-            if head(form) in ('ret', 'rt'):
+            if head(form) == 'ret':
                 return True
             return any(self.has_ret(x) for x in form)
         return False
@@ -758,8 +994,18 @@ class Lower:
         if h == 'cond':
             return self.stmt(self.lower_cond(form[1:]), env)
         if h == 'while':
+            test_stmts = []
+            self.sinks.append(test_stmts)
             test = self.test(form[1], env)
+            self.sinks.pop()
             body = self.body(form[2:], env)
+            if test_stmts:
+                cont = self.fresh_local()
+                return [
+                    self.set_local(cont, 1),
+                    ['while', self.local(cont),
+                     ['begin'] + test_stmts +
+                     [['if', test, body, self.set_local(cont, 0)]]]]
             return [['while', test, body]]
         if h == 'set!':
             return self.set_form(form[1], form[2], env)
@@ -817,8 +1063,16 @@ class Lower:
         if h == 'poke':
             return [['poke', form[1], self.expr(form[2], env)]]
         if h == 'aset!':
-            return [['aset!', form[1], self.expr(form[2], env),
-                     self.expr(form[3], env)]]
+            idx_form = form[2]
+            val_form = form[3]
+            idx = self.expr(idx_form, env)
+            if (not isinstance(idx_form, int)
+                    and isinstance(val_form, list)
+                    and head(val_form) == 'mem-read'):
+                temp = self.fresh_local()
+                return [self.set_local(temp, self.expr(val_form, env)),
+                        ['aset!', form[1], idx, self.local(temp)]]
+            return [['aset!', form[1], idx, self.expr(val_form, env)]]
         if h == 'mw':
             return [['mw', self.expr(form[1], env), self.expr(form[2], env),
                      self.expr(form[3], env)]]
@@ -855,6 +1109,8 @@ class Lower:
             out = self.let_stmt(let_form, env)
             out.extend(self.set_form(target, body[-1], env))
             return out
+        if target in env and env[target][0] == 'byte':
+            return [['set!', env[target][1], self.expr(value, env)]]
         if target in env and env[target][0] == 'abs':
             return [self.set_local(env[target][1], self.expr(value, env))]
         if self.is_word(target, env):
@@ -1327,8 +1583,13 @@ class Lower:
             hi = self.fresh_local()
             st = sa + sb + [
                 self.set_local(lo, ['hmul', al, bl]),
-                self.set_local(hi, ['+', ['hmul', ah, bl],
-                                    ['hmul', al, bh]])]
+                self.set_local(hi, 'hmh')]
+            if ah != 0:
+                st.append(self.set_local(
+                    hi, ['+', self.local(hi), ['hmul', ah, bl]]))
+            if bh != 0:
+                st.append(self.set_local(
+                    hi, ['+', self.local(hi), ['hmul', al, bh]]))
             return self.local(lo), self.local(hi), st
         if h in ('w/', 'wmod'):
             self.need('div')
@@ -1410,9 +1671,9 @@ class Lower:
     # -- screen ------------------------------------------------------
     def screen(self, row, col, value, env):
         if isinstance(row, int) and isinstance(col, int):
-            off = row * 40 + col
-            page = 128 + off // 256
-            low = off % 256
+            addr = self.screen_base + row * 40 + col
+            page = (addr >> 8) & 0xFF
+            low = addr & 0xFF
             return ['mw', page, low, self.expr(value, env)]
         self.need('screen')
         return ['k0scr', self.expr(row, env), self.expr(col, env),
@@ -1423,10 +1684,13 @@ class Lower:
         out = []
         if 'mul' in self.helpers:
             self.globals.append('hmr')
+            self.globals.append('hmh')
             out.append(['defun', 'hmul', ['ma', 'mb'],
-                        ['begin', ['set!', 'hmr', 0],
+                        ['begin', ['set!', 'hmr', 0], ['set!', 'hmh', 0],
                          ['while', ['>', 'mb', 0],
                           ['set!', 'hmr', ['+', 'hmr', 'ma']],
+                          ['if', ['<', 'hmr', 'ma'],
+                           ['set!', 'hmh', ['1+', 'hmh']]],
                           ['set!', 'mb', ['-', 'mb', 1]]], 'hmr']])
         if 'div' in self.helpers:
             self.globals.append('hdq')
@@ -1478,6 +1742,8 @@ def main():
     ap.add_argument('output')
     ap.add_argument('data')
     ap.add_argument('--app', default='scribe')
+    ap.add_argument('--screen-base', type=lambda x: int(x, 0),
+                    default=0x8000)
     args = ap.parse_args()
 
     forms = parse(open(args.source).read())
@@ -1485,10 +1751,12 @@ def main():
         data = Data(base=0x1E00, font_base=0xBF00)
     elif args.app == 'easel':
         data = Data(base=0xC000)
+    elif args.app == 'abacus':
+        data = Data(base=0xAC00)
     else:
         data = Data(base=0x9E00)
     names = Names()
-    lower = Lower(names, data)
+    lower = Lower(names, data, screen_base=args.screen_base)
     out_forms = lower.program(forms)
     lines = []
     for form in out_forms:

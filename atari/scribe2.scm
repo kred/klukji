@@ -5,12 +5,13 @@
 ;;; so the grid is 64 columns by 24 rows.  The top row is a title bar, rows
 ;;; 1..21 are the document window, and rows 22/23 are status and help bars.
 ;;;
-;;; The document is 192 lines of 64 columns at $6500.  Two tables at $C200
+;;; The document is 192 lines of 64 columns at $6600.  Two tables at $C200
 ;;; map logical lines to physical 64-byte slots and slots to addresses; a
 ;;; free stack makes line insert/delete cheap.  The bitmap is at $A000 with
 ;;; the usual 16-byte hole at $AFF0 and a second LMS at $B000.  The display
 ;;; list is at $BE10, the font at $BF00, and the shift/mask/row tables at
-;;; $9500-$98FF.  The compiler's static arena lives at $9900-$9DFF.
+;;; $9600-$98FF, with the shifted-high table at $9F00.  The compiler's
+;;; static arena lives at $9900-$9DFF.
 ;;;
 ;;; Keys: arrows move, RETURN splits a line, BACKSPACE deletes left,
 ;;; CTRL+D deletes a line, CTRL+S saves, CTRL+O opens, CTRL+T toggles the
@@ -67,7 +68,7 @@
  ;; Memory map constants.
  ;; ------------------------------------------------------------------
  ;; $C200 line map, $C2C0 slot low, $C380 slot high, $C440 free stack.
- ;; $6500 document, $BF00 font, $9500 shifted high, $9600 shifted low,
+ ;; $6600 document, $BF00 font, $9F00 shifted high, $9600 shifted low,
  ;; $9700 row low, $97C0 row high, $9880 masks, $9E00 line cache,
  ;; $9E40 column byte, $9E80 column bit, $A000 bitmap, $BE10 display list.
 
@@ -87,7 +88,7 @@
      (while (< i 192)
        (aset! 49664 i i)                  ; logical line -> physical slot
        (set! i (1+ i))))
-   (let-word ((addr 25856))               ; $6500
+   (let-word ((addr 26112))               ; $6600
      (let ((i 0))
        (while (< i 192)
          (aset! 49856 i (wlow addr))      ; slot -> address low
@@ -123,9 +124,9 @@
      (while (< p 48)
        (set! o 0)
        (while (< o 255)
-         (mem-write (+ 101 p) o 32)       ; $65 + p
+         (mem-write (+ 102 p) o 32)       ; $66 + p
          (set! o (1+ o)))
-       (mem-write (+ 101 p) 255 32)
+       (mem-write (+ 102 p) 255 32)
        (set! p (1+ p)))))
 
  (define (clear-line line)
@@ -212,7 +213,7 @@
          (set! i (+ (* o 32) p))
          (let-word ((v 0))
            (set-word! v (wshr (wshl (wbytes p 0) 11) o))
-           (aset! 38144 i (whigh v))             ; $9500
+           (aset! 40704 i (whigh v))             ; $9F00
            (aset! 38400 i (wlow v)))             ; $9600
          (set! p (1+ p)))
        (set! o (1+ o))))
@@ -329,7 +330,7 @@
       (set-word! paddr (w+ rowbase (wbytes boff 0)))
       (set! oldhi (mem-read (whigh paddr) (wlow paddr)))
       (set! newhi (bor (band oldhi (abyte 39056 off))
-                       (band (abyte 38144 idx) mhi)))
+                       (band (abyte 40704 idx) mhi)))
       (mem-write (whigh paddr) (wlow paddr) newhi)
       (if (> off 3)
           (begin

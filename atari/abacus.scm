@@ -12,14 +12,17 @@
 ;;; floating-point ROM calls and no heap allocation.
 ;;;
 ;;; Memory:
-;;;   $7100-$77BF  cell text, 108 cells x 16 bytes
-;;;   $7800-$786B  value low bytes
-;;;   $7880-$78EB  value high bytes
-;;;   $7900-$796B  evaluation flags (0 new, 1 visiting, 2 done, 3 error)
-;;;   $7980-$79A7  edit buffer
-;;;   $79C0-$79C5  decimal conversion scratch
-;;;   $8000        screen, $E000 OS font
-;;; The program must end below $7100.
+;;;   $9E00-$A1BF  screen, 24 rows x 40 columns
+;;;   $A200-$A21F  display list
+;;;   $A300-$A9BF  cell text, 108 cells x 16 bytes
+;;;   $AA00-$AA6B  value low bytes
+;;;   $AA80-$AAEB  value high bytes
+;;;   $AB00-$AB6B  evaluation flags (0 new, 1 visiting, 2 done, 3 error)
+;;;   $AB80-$ABA7  edit buffer
+;;;   $ABC0-$ABC5  decimal conversion scratch
+;;;   $ABE0        save-status byte
+;;;   $9C00-$9CFF  K0 procedure parameters (reserved)
+;;; The program must end below $9900.
 
 (
  ;; ------------------------------------------------------------------
@@ -50,19 +53,40 @@
    `(begin (set-word! msg ,s)
            (call draw-text-inv ,x ,y (wlow msg) (whigh msg))))
 
+ ;; Mode-2 display list at $A200.  LMS points at the screen at $9E00.
+ (define-abs (init-sheet-video)
+   (aset! 41472 0 112) (aset! 41472 1 112) (aset! 41472 2 112)
+   (aset! 41472 3 66) (aset! 41472 4 0) (aset! 41472 5 158)
+   (let ((i 0))
+     (while (< i 23)
+       (aset! 41472 (+ 6 i) 2)
+       (set! i (1+ i))))
+   (aset! 41472 29 65) (aset! 41472 30 0) (aset! 41472 31 140)
+   (poke 560 0) (poke 561 162)
+   (screen-page! 158)
+   (call fill-screen 0)
+   (call set-chbase! 224)
+   (call set-color! 1 14)
+   (call set-color! 2 132)
+   (call set-color! 4 0)
+   (poke 559 34)
+   (poke 54272 34)
+   (poke 54286 64)
+   (return 0))
+
  ;; ------------------------------------------------------------------
  ;; Cell storage.  A 16-byte stride keeps the page arithmetic simple:
- ;; cell n is at page 96+n/16, offset (n&15)*16.  Bytes 12..15 stay zero.
+ ;; cell n is at page 163+n/16, offset (n&15)*16.  Bytes 12..15 stay zero.
  ;; ------------------------------------------------------------------
  (define-abs (cell-index row col)
    (return (+ (* row 6) col)))
 
  (define-abs (cell-char idx pos)
-   (return (mem-read (+ 113 (quotient idx 16))
+   (return (mem-read (+ 163 (quotient idx 16))
                      (+ (* (band idx 15) 16) pos))))
 
  (define-abs (cell-put idx pos value)
-   (mem-write (+ 113 (quotient idx 16))
+   (mem-write (+ 163 (quotient idx 16))
               (+ (* (band idx 15) 16) pos) value)
    (return 0))
 
@@ -79,12 +103,12 @@
      (return n)))
 
  (define-abs (load-value idx)
-   (set-word! gval (wbytes (abyte 30720 idx) (abyte 30848 idx)))
+   (set-word! gval (wbytes (abyte 43520 idx) (abyte 43648 idx)))
    (return 0))
 
  (define-abs (store-value idx)
-   (aset! 30720 idx (wlow gval))
-   (aset! 30848 idx (whigh gval))
+   (aset! 43520 idx (wlow gval))
+   (aset! 43648 idx (whigh gval))
    (return 0))
 
  ;; ------------------------------------------------------------------
@@ -277,8 +301,8 @@
                (set! pp sp)
                (set! pe (bor se (if (zero? good) 1 0)))
                (if (not (zero? good))
-                   (set-word! gval (wbytes (abyte 30720 si)
-                                           (abyte 30848 si)))))
+                   (set-word! gval (wbytes (abyte 43520 si)
+                                           (abyte 43648 si)))))
              (if (zero? good) (set-word! gval 0))
              (return good))
            (return (call parse-function))))
@@ -366,8 +390,8 @@
              (if (zero? good)
                  (set! bad 1)
                  (begin
-                   (set-word! gval (wbytes (abyte 30720 cell)
-                                           (abyte 30848 cell)))
+                   (set-word! gval (wbytes (abyte 43520 cell)
+                                           (abyte 43648 cell)))
                    (set-word! total (w+ total gval))
                    (if (zero? first)
                        (begin
@@ -414,27 +438,27 @@
    (return ok))
 
  (define-abs (eval-cell idx)
+   (set! pcell idx)
    (let ((flag 0) (good 0) (c0 0))
-     (set! flag (abyte 30976 idx))
+     (set! flag (abyte 43776 pcell))
      (if (= flag 2)
          (return 1))
      (if (= flag 4)
          (begin
-           (aset! 30720 idx 0)
-           (aset! 30848 idx 0)
+           (aset! 43520 pcell 0)
+           (aset! 43648 pcell 0)
            (return 1)))
      (if (= flag 1)
          (begin (set! pe 1) (return 0)))
      (if (= flag 3)
          (return 0))
-     (aset! 30976 idx 1)
-     (set! c0 (call cell-char idx 0))
+     (aset! 43776 pcell 1)
+     (set! c0 (call cell-char pcell 0))
      (if (= c0 61)
-         (set! good (call parse-formula idx))
+         (set! good (call parse-formula pcell))
          (if (= c0 0)
              (begin (set-word! gval 0) (set! good 1))
              (begin
-               (set! pcell idx)
                (set! pp 0)
                (set! pe 0)
                (set! good (call parse-number))
@@ -444,23 +468,23 @@
          (if (or (and (>= c0 65) (<= c0 90))
                  (and (>= c0 97) (<= c0 122)))
              (begin
-               (aset! 30976 idx 4)
+               (aset! 43776 pcell 4)
                (set-word! gval 0)
                (return 1))
              (begin
-               (aset! 30976 idx 3)
-               (aset! 30720 idx 0)
-               (aset! 30848 idx 0)
+               (aset! 43776 pcell 3)
+               (aset! 43520 pcell 0)
+               (aset! 43648 pcell 0)
                (set-word! gval 0)
                (return 0))))
-     (aset! 30976 idx 2)
-     (call store-value idx)
+     (aset! 43776 pcell 2)
+     (call store-value pcell)
      (return 1)))
 
  (define-abs (recalc-all)
    (let ((n 0))
      (while (< n 108)
-       (aset! 30976 n 0)
+       (aset! 43776 n 0)
        (set! n (1+ n)))
      (set! n 0)
      (while (< n 108)
@@ -477,7 +501,7 @@
  (define-abs (invert-rect x y w)
    (let ((p 0) (code 0))
      (while (< p w)
-       (set! code (mem-read 128 (+ (* y 40) (+ x p))))
+       (set! code (mem-read 158 (+ (* y 40) (+ x p))))
        (screen! y (+ x p) (bor 128 (band 127 code)))
        (set! p (1+ p)))))
 
@@ -489,9 +513,9 @@
            (set-word! v (w- 0 gval))
            (set-word! v gval))
        (if (w= v 0)
-           (begin (aset! 31168 0 0) (set! count 1))
+           (begin (aset! 43968 0 0) (set! count 1))
            (while (w> v 0)
-             (aset! 31168 count (wmod v 10))
+             (aset! 43968 count (wmod v 10))
              (set-word! v (w/ v 10))
              (set! count (1+ count))))
        (set! x (+ x (- 6 (+ count (if (zero? neg) 0 1)))))
@@ -499,7 +523,7 @@
            (begin (call draw-ascii x y 45) (set! x (1+ x))))
        (while (> count 0)
          (set! count (1- count))
-         (call draw-ascii x y (+ 48 (abyte 31168 count)))
+         (call draw-ascii x y (+ 48 (abyte 43968 count)))
          (set! x (1+ x))))))
 
  (define-abs (draw-cell idx)
@@ -510,9 +534,9 @@
      (set! y (+ 2 r))
      (call fill-rect! x y 6 1 0)
      (if (not (= (call cell-char idx 0) 0))
-         (if (= (abyte 30976 idx) 3)
+         (if (= (abyte 43776 idx) 3)
              (call draw-text (+ x 3) y (wlow err-text) (whigh err-text))
-             (if (= (abyte 30976 idx) 4)
+             (if (= (abyte 43776 idx) 4)
                  (let ((n (call cell-len idx)))
                    (let ((p 0))
                      (while (and (< p n) (< p 6))
@@ -573,21 +597,21 @@
        (begin
          (let ((p 0))
            (while (< p edit-len)
-             (call draw-ascii (+ 4 p) 20 (abyte 31104 p))
+             (call draw-ascii (+ 4 p) 20 (abyte 43904 p))
              (set! p (1+ p))))
          (if (= edit-pos edit-len)
              (screen! 20 (+ 4 edit-pos) 128)
              (screen! 20 (+ 4 edit-pos)
                       (call invert-screen
-                            (call atascii-screen (abyte 31104 edit-pos)))))))
+                            (call atascii-screen (abyte 43904 edit-pos)))))))
    (return 0))
 
  (define-abs (draw-status)
    (call fill-rect! 0 21 40 1 0)
    (text 0 21 "VALUE")
-   (if (= (abyte 30976 sel) 3)
+   (if (= (abyte 43776 sel) 3)
        (text 7 21 "ERR")
-       (if (= (abyte 30976 sel) 4)
+       (if (= (abyte 43776 sel) 4)
            (text 7 21 "LABEL")
            (begin
              (call load-value sel)
@@ -609,9 +633,9 @@
    (let ((n (call cell-len sel)))
      (let ((p 0))
        (while (< p n)
-         (aset! 31104 p (call cell-char sel p))
+         (aset! 43904 p (call cell-char sel p))
          (set! p (1+ p)))
-       (aset! 31104 p 0)
+       (aset! 43904 p 0)
        (set! edit-len n)
        (set! edit-pos n))))
 
@@ -619,12 +643,12 @@
    (if (>= edit-len 15) (return 0))
    (let ((p edit-len))
      (while (> p edit-pos)
-       (aset! 31104 p (abyte 31104 (- p 1)))
+       (aset! 43904 p (abyte 43904 (- p 1)))
        (set! p (1- p))))
-   (aset! 31104 edit-pos c)
+   (aset! 43904 edit-pos c)
    (set! edit-pos (1+ edit-pos))
    (set! edit-len (1+ edit-len))
-   (aset! 31104 edit-len 0)
+   (aset! 43904 edit-len 0)
    (return 0))
 
  (define-abs (edit-backspace)
@@ -632,7 +656,7 @@
    (set! edit-pos (1- edit-pos))
    (let ((p edit-pos))
      (while (< p edit-len)
-       (aset! 31104 p (abyte 31104 (1+ p)))
+       (aset! 43904 p (abyte 43904 (1+ p)))
        (set! p (1+ p))))
    (set! edit-len (1- edit-len))
    (return 0))
@@ -641,7 +665,7 @@
    (if (>= edit-pos edit-len) (return 0))
    (let ((p edit-pos))
      (while (< p edit-len)
-       (aset! 31104 p (abyte 31104 (1+ p)))
+       (aset! 43904 p (abyte 43904 (1+ p)))
        (set! p (1+ p))))
    (set! edit-len (1- edit-len))
    (return 0))
@@ -652,7 +676,7 @@
    (call draw-edit-line))
 
  (define-abs (start-edit-new c)
-   (aset! 31104 0 0)
+   (aset! 43904 0 0)
    (set! edit-len 0)
    (set! edit-pos 0)
    (call edit-insert c)
@@ -664,7 +688,7 @@
    (call cell-clear sel)
    (let ((p 0))
      (while (< p edit-len)
-       (call cell-put sel p (abyte 31104 p))
+       (call cell-put sel p (abyte 43904 p))
        (set! p (1+ p))))
    (set! modified 1)
    (call recalc-all)
@@ -678,9 +702,9 @@
 
  (define-abs (clear-cell)
    (call cell-clear sel)
-   (aset! 30976 sel 0)
-   (aset! 30720 sel 0)
-   (aset! 30848 sel 0)
+   (aset! 43776 sel 0)
+   (aset! 43520 sel 0)
+   (aset! 43648 sel 0)
    (set! modified 1)
    (call recalc-all)
    (call draw-grid)
@@ -710,9 +734,9 @@
    (let ((n 0))
      (while (< n 108)
        (call cell-clear n)
-       (aset! 30976 n 0)
-       (aset! 30720 n 0)
-       (aset! 30848 n 0)
+       (aset! 43776 n 0)
+       (aset! 43520 n 0)
+       (aset! 43648 n 0)
        (set! n (1+ n))))
    (set! cur-row 0)
    (set! cur-col 0)
@@ -768,11 +792,11 @@
          ;; temporaries, so decide the message after the redraw from a byte
          ;; that no helper touches.
          (if (zero? ok)
-             (aset! 31264 0 0)
-             (begin (set! modified 0) (aset! 31264 0 1)))
+             (aset! 44000 0 0)
+             (begin (set! modified 0) (aset! 44000 0 1)))
          (call draw-title)
          (call draw-bar 23)
-         (if (zero? (abyte 31264 0))
+         (if (zero? (abyte 44000 0))
              (text-inv 0 23 "SAVE ERR")
              (text-inv 0 23 "SAVED")))))
 
@@ -801,9 +825,9 @@
                    (call cell-put target n (abyte 7488 p))
                    (set! p (1+ p))
                    (set! n (1+ n)))
-                 (aset! 30976 target 0)
-                 (aset! 30720 target 0)
-                 (aset! 30848 target 0)))))))
+                 (aset! 43776 target 0)
+                 (aset! 43520 target 0)
+                 (aset! 43648 target 0)))))))
 
  (define-abs (load-file)
    (set! ok (call cio-open-buf 4))
@@ -864,7 +888,7 @@
                     (begin (set! edit-pos (1+ edit-pos))
                            (call draw-edit-line))))
     ((= key 21) (begin
-                 (aset! 31104 0 0)
+                 (aset! 43904 0 0)
                  (set! edit-len 0)
                  (set! edit-pos 0)
                  (call draw-edit-line)))
@@ -902,7 +926,7 @@
      (call wait-vblank)))
 
  (label START)
- (call init-text-video)
+ (call init-sheet-video)
  (call filename-set (wlow fname) (whigh fname))
  (call main-loop)
 )

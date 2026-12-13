@@ -6,7 +6,7 @@
 ; Symbols: $A000-$A6FF (8 columns x 224); KI/AD/IC/PB $A700-$AC3F.
 ; HDR $AC40; FP $AC50/$AC90; FT $ACD0; FK $AD10; LP $AD50/$AD90;
 ; SEQ $ADD0; stacks $AE40-$AF9F; line $B000; filenames $B0D0;
-; token name $B100; CIO byte $B110; load buffer $B200; params $B300.
+; token name $B100; CIO byte $B110; load buffer $B200; params $9C00.
 ; Tokens: TT $7000, TVL $7200, TVH $7400 (512 entries).
 ; Code buffer: four 256-byte pages at $7600-$79FF.
 ; --- I/O: CIO byte reads, 4-page code buffer, TMP writes ---
@@ -629,7 +629,7 @@
   (begin (set! k 1) (set! found 0)
     (while (and (< k (+ npc 1)) (= found 0))
       (if (= (abyte 44800 k) sid)
-        (begin (set! found 1) (set! avl (abyte 44808 k)) (set! avh 179))
+        (begin (set! found 1) (set! avl (abyte 44808 k)) (set! avh 156))
         (set! k (1+ k))))
     (if (= found 0)
       (begin (set! avl (abyte 42976 sid)) (set! avh (abyte 43200 sid)))) 0))
@@ -673,7 +673,7 @@
 (defun dfb1a ()
   (begin
     (if (= pass 1)
-      (begin (aset! 43648 sid ps) (aset! 43872 sid 179) (set! ps (+ ps npc))
+      (begin (aset! 43648 sid ps) (aset! 43872 sid 156) (set! ps (+ ps npc))
         (set! avl (+ cll cp))
         (set! avh (+ clh 32))
         (if (< avl cp) (set! avh (1+ avh)))

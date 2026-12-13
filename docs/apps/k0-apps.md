@@ -1,94 +1,113 @@
 # Building the example apps with K0
 
-K0, the compiler that runs on the Atari, now accepts the primitives the
-example applications need.  This page records what is verified today, how
-to reproduce each build, and the one remaining limitation.
+K0, the compiler that runs on the Atari, now builds and runs Scribe, Scribe
+v2, Abacus, and Easel.  This page records the verified builds, the commands
+that reproduce them, and the one remaining limitation.
 
-The app build uses the same three steps as the self-hosted Tetris build:
+The app build uses the same pipeline as the self-hosted Tetris build:
 
 ```text
 host compiler front end  ->  lower-app.py  ->  K0  ->  link-data.py
 ```
 
-`selfhost/stage2/build-app.sh` runs all four steps for one app.  It writes
-the binary load file to `atari/tests/tmp/k0app/APP/APP.com`.
+`selfhost/stage2/build-app.sh` runs every step for one app and writes the
+binary load file to `atari/tests/tmp/k0app/APP/APP.com`.
 
 ```sh
-# Build the K0 compiler once (if the loader is not already present).
+# Build the K0 loader once.
 make k0
 
 # Build an app with the on-target compiler.
 ./selfhost/stage2/build-app.sh scribe
 ./selfhost/stage2/build-app.sh scribe2
+./selfhost/stage2/build-app.sh abacus
 ./selfhost/stage2/build-app.sh easel
 ```
 
 ## Verified builds
 
-| App | S0 forms | Symbols | Code ends | Result |
-| --- | ---: | ---: | --- | --- |
-| Scribe | 156 | 130 | `$4F44` | **runs**: boots, edits, redraws |
-| Scribe v2 | 196 | 163 | `$5FE6` | boots; glyph drawing still wrong |
-| Easel | 190 | 177 | `$6E53` | builds; boot still hits a bad call |
-| Abacus | 213 | 217 | `$8402` | build stops above `$8000` |
-| Tetris | — | 217 | `$7DAC` | builds; boot issue is pre-existing |
+Every K0 form in these builds is at most 240 tokens, below K0's 255-token
+limit.  Each app also passes its full headless runtime test when the test is
+pointed at the K0 binary:
 
-Scribe is the end-to-end reference.  `build-app.sh` produces
-`atari/tests/tmp/k0app/scribe/scribe.com`; a headless run boots to
+| App | S0 forms | Lowerer names | Code ends | Limit | Result |
+| --- | ---: | ---: | --- | --- | --- |
+| Scribe | 158 | 131 | `$5292` | `$6000` | **runs** |
+| Scribe v2 | 200 | 166 | `$6562` | `$6600` | **runs** |
+| Easel | 224 | 210 | `$7AA1` | `$8000` | **runs** |
+| Abacus | 246 | 248 | `$9821` | `$9900` | **runs** |
+| Tetris | — | — | `$7DAC` | `$8000` | builds; boot still fails at `$041D` |
 
-```text
- SCRIBE   D1:NOTES.TXT
-LINE 001 COL 001 INS
+```sh
+K0APP=atari/tests/tmp/k0app/scribe/scribe.com \
+    python3 atari/tests/run_scribe_tests.py
+K0APP=atari/tests/tmp/k0app/scribe2/scribe2.com \
+    python3 atari/tests/run_scribe2_tests.py
+K0APP=atari/tests/tmp/k0app/abacus/abacus.com \
+    python3 atari/tests/run_abacus_tests.py
+K0APP=atari/tests/tmp/k0app/easel/easel.com \
+    python3 atari/tests/run_easel_tests.py
 ```
 
-and typing `HI!` followed by RETURN writes `HI!` into the document buffer.
-That is the same screen and buffer layout as the host-compiler build.
+The tests inject keys through `CH`/`ATACHR` and read back the screen,
+document buffer, spreadsheet values, and saved files.  `K0APP` skips the
+host build and uses the K0 binary instead.
 
-Scribe v2 builds below its document at `$6500`.  The display list at
-`$BE10`, the font at `$BF00`, the 192-line line map at `$C200`, and the
-shift tables at `$9500`/`$9600` are all correct at run time.  Its glyph
-plotting still produces wrong 5-bit patterns, so the screen text is not
-readable yet.
+## App memory maps
 
-Easel builds below `$7000` and links its data at `$C000`, but its boot
-still jumps to a global address.  Abacus lowers to 217 symbols and fits the
-symbol and arena limits, but its generated code reaches `$8402`; Abacus
-requires code below `$7100`, so it needs a smaller lowering before it can
-run.
+The K0 builds place their working data above the lowerer's static arena
+(`$9900-$9DFF`) and below the K0 parameter area where possible:
+
+| App | Screen or bitmap | Working data | Linked data |
+| --- | --- | --- | --- |
+| Scribe | `$8000` | `$6000-$94FF` | `$9E00` |
+| Scribe v2 | `$A000-$BE0F` | document `$6600-$95FF`, tables `$9600-$9FFF` | `$1E00`, font `$BF00` |
+| Easel | `$A000-$B90F` bitmap, `$BA00` text | flood stack `$8500-$88FF` | `$C000` |
+| Abacus | screen `$9E00-$A1BF` | display list `$A200`, cells `$A300-$ABFF` | `$AC00` |
+
+K0 procedure parameters live at `$9C00-$9CFF`.  `lower-app.py` passes only
+the parameters a helper actually uses, which keeps Easel's many split
+helpers inside that 256-byte area.
+
+## Tetris
 
 Tetris still builds to a 23,993-byte file ending at `$7DAC`.  Its current
 SHA-256 is
-`156ab799f4f1f0b9216bd0492220a9b8c4412b8954d8f92d61c59ad55baa2b4f`.
-The K0 Tetris boot hits a call to a helper whose symbol address was never
-resolved; the same boot failure occurs with the original checked-in K0
-compiler, so this is not an app-lowering regression.  The Tetris build is
-still useful as a code-size and self-hosting check.
+`188bebd62f731807a6a19759ffd0a7e4020c4036e7eb1d72aca45465639e0a07`.
 
-## What the compiler gained
+The K0 Tetris build does not boot yet: it reaches a call whose target
+becomes `$041D`, then executes an invalid opcode.  The same failure occurs
+with the checked-in K0 compiler from before the app lowering work, so it is
+not a regression in `lower-app.py`.  The build remains useful as a code-size
+and self-hosting check.
 
-The loader K0 image now accepts four forms that the apps need:
-
-| Form | Meaning |
-| --- | --- |
-| `(mread page offset)` | read `page*256+offset` through a patched absolute load |
-| `(bitop op a b)` | `op` 0/1/2 selects AND/ORA/EOR; the apps use constants or hoisted temporaries |
-| `(sty addr)` | store Y at a literal address, for the DOS CIO status |
-| `(ldxa addr)` | load X from a literal address |
+## What the lowerer does
 
 `lower-app.py` lowers the host compiler's expanded app forms to S0.  It
-keeps procedure locals and expression temporaries in a static byte arena
+keeps procedure locals and expression temporaries in the static byte arena
 at `$9900-$9DFF`, so only procedure names, parameters, top-level word
 variables, and helpers occupy K0's 224-symbol table.  Strings and vectors
-are emitted as separate data segments and linked by `link-data.py`.
+become separate data segments linked by `link-data.py`.
 
-## Limits
+Large procedures are split recursively:
 
-The compiler's tokenizer still stores at most 255 tokens in one top-level
-form.  Large app procedures are split by the lowerer.  A few very large
-forms are still over the limit; that is why the Scribe v2, Easel, and
-Abacus runtime work above is not complete.  The next lowering step is to
-split the condition and loop bodies of those remaining procedures, not to
-change the K0 source language.
+- a large `if` branch or `while` body becomes a helper call;
+- a `while` test that needs emitted statements is rewritten as a
+  continuation flag so the test runs on every iteration;
+- large conditions are spilled into byte temporaries;
+- helpers receive only the parameters they reference;
+- early `return`s share the procedure's result-flag slots, and every helper
+  call propagates them to the original function.
 
-The loader image and the expected Tetris hash are recorded in
+The net effect is that every app procedure, including its generated helpers,
+stays below K0's token limit without changing the source programs into
+assembly-like code.
+
+## Remaining work
+
+- Tetris boot (`$041D`) is still unresolved.
+- Real 130XE hardware verification is deferred; the emulator and DOS 2.5
+  evidence above is the current acceptance path.
+
+The loader image and its self-compile fixpoint are recorded in
 [Building K0](../selfhost/build.md).

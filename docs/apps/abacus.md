@@ -30,9 +30,10 @@ make abacus.com
 atari800 -xl -nobasic -run abacus.com
 ```
 
-The program is linked at `$2000`. The current build is 19,881 bytes of code
-and ends at `$6DA9`; its cell storage starts at `$7100`, so there is room for
-future growth. It uses 72 of the 75 zero-page bytes.
+The program is linked at `$2000`. The current host build is 19,882 bytes of
+code and ends at `$6DA9`; the K0 build ends at `$9821` below its `$9900`
+limit. The screen is at `$9E00`, and cell storage starts at `$A300`. It uses
+72 of the 75 zero-page bytes.
 
 ## Keys
 
@@ -123,12 +124,12 @@ filename can be typed at the prompt.
 
 ## Design notes
 
-The 108 cells are stored in fixed memory, 16 bytes each, at `$7100`. Values,
+The 108 cells are stored in fixed memory, 16 bytes each, at `$A300`. Values,
 flags, and the edit buffer live in the following pages. Cell lookup uses page
 arithmetic instead of a 16-bit multiply:
 
 ```text
-page   = 113 + cell / 16
+page   = 163 + cell / 16
 offset = (cell & 15) * 16
 ```
 

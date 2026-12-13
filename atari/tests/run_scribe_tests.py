@@ -19,13 +19,18 @@ from runk0lib import CioFiles  # noqa: E402
 BUILD = os.path.join(ATARI, "build-game")
 LIB = os.path.join(ATARI, "hw-lib.scm")
 SRC = os.path.join(ATARI, "scribe.scm")
-OUT = os.path.join(ATARI, "scribe.com")
+K0APP = os.environ.get("K0APP")
+OUT = os.path.abspath(K0APP) if K0APP else os.path.join(ATARI, "scribe.com")
+K0 = bool(K0APP)
 WORK = os.path.join(ROOT, "tmp", "scribe")
 BUFFER = 0x6000
 SCREEN = 0x8000
 
 
 def build():
+    if K0:
+        os.makedirs(WORK, exist_ok=True)
+        return "using the K0 build"
     os.makedirs(WORK, exist_ok=True)
     r = subprocess.run(
         [BUILD, "-l", "23936", LIB, os.path.join(ATARI, "text-lib.scm"), SRC, OUT],
@@ -69,9 +74,13 @@ class Scribe:
         self.run(2_000_000)  # init-video, clear buffer, first redraw
 
     def run(self, steps):
+        if K0:
+            steps *= 2
         self.cpu.run(self.cpu.steps + steps)
 
     def key(self, code, steps=1_000_000):
+        if K0:
+            steps *= 8
         self.cpu.mem[764] = 1
         self.cpu.mem[763] = code
         for _ in range(20):
@@ -79,9 +88,14 @@ class Scribe:
             if self.cpu.mem[764] == 255:
                 break
         self.run(100_000)
+        if K0:
+            self.run(1_500_000)
 
     def wait_for(self, pred, limit=30_000_000):
-        while self.cpu.steps < limit:
+        if K0:
+            limit *= 4
+        deadline = self.cpu.steps + limit
+        while self.cpu.steps < deadline:
             self.cpu.run(self.cpu.steps + 200_000)
             if pred():
                 return True

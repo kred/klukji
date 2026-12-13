@@ -91,7 +91,7 @@ K0 sees it. The script does both steps:
 ```
 
 The output is `atari/tests/tmp/tetris/TETRIS.COM`; its SHA-256 must be
-`156ab799f4f1f0b9216bd0492220a9b8c4412b8954d8f92d61c59ad55baa2b4f`.
+`188bebd62f731807a6a19759ffd0a7e4020c4036e7eb1d72aca45465639e0a07`.
 That is the same compiler you used for `hello.s0`; the only extra step is
 `lowerers/lower-to-s0.py`. The lowered source is left at
 `atari/tests/tmp/tetris/build/tetris.s0`; that is the file to put on a DOS

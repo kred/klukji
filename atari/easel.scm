@@ -15,7 +15,7 @@
 ;;; blank because the text window lives there on screen.
 ;;;
 ;;; Memory:
-;;;   $7A00-$7DFF  flood-fill stack, 512 (x,y) pairs
+;;;   $8500-$88FF  flood-fill stack, 512 (x,y) pairs
 ;;;   $8000-$83FF  PMG base, player 0 data at $8400
 ;;;   $A000-$AFEF  bitmap, lines 0..101
 ;;;   $B000-$B90F  bitmap, lines 102..159
@@ -282,7 +282,7 @@
  ;; ------------------------------------------------------------------
  (define (push-pixel x y)
    (if (w>= sp 512) (return 0))
-   (set-word! staddr (w+ 31232 (w* sp 2)))
+   (set-word! staddr (w+ 34048 (w* sp 2)))
    (mem-write (whigh staddr) (wlow staddr) x)
    (set-word! staddr (w+ staddr 1))
    (mem-write (whigh staddr) (wlow staddr) y)
@@ -291,7 +291,7 @@
 
  (define (pop-pixel)
    (set-word! sp (w- sp 1))
-   (set-word! staddr (w+ 31232 (w* sp 2)))
+   (set-word! staddr (w+ 34048 (w* sp 2)))
    (set! px (mem-read (whigh staddr) (wlow staddr)))
    (set-word! staddr (w+ staddr 1))
    (set! py (mem-read (whigh staddr) (wlow staddr)))

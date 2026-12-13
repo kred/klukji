@@ -21,9 +21,11 @@ HW = os.path.join(ATARI, "hw-lib.scm")
 TEXT = os.path.join(ATARI, "text-lib.scm")
 FONT = os.path.join(ATARI, "font5x8.scm")
 SRC = os.path.join(ATARI, "scribe2.scm")
-OUT = os.path.join(ATARI, "scribe2.com")
+K0APP = os.environ.get("K0APP")
+OUT = os.path.abspath(K0APP) if K0APP else os.path.join(ATARI, "scribe2.com")
+K0 = bool(K0APP)
 WORK = os.path.join(ROOT, "tmp", "scribe2")
-BUFFER = 0x6500
+BUFFER = 0x6600
 LINE_MAP = 0xC200
 SLOT_LO = 0xC2C0
 SLOT_HI = 0xC380
@@ -33,6 +35,9 @@ ROW_HI = 0x97C0
 
 
 def build():
+    if K0:
+        os.makedirs(WORK, exist_ok=True)
+        return "using the K0 build"
     os.makedirs(WORK, exist_ok=True)
     env = dict(os.environ, KLUKJI_ABS_BASE="39168")
     r = subprocess.run(
@@ -63,9 +68,13 @@ class Scribe2:
         self.inverse[bytes([31] * 8)] = " "
 
     def run(self, steps):
+        if K0:
+            steps *= 2
         self.cpu.run(self.cpu.steps + steps)
 
     def key(self, code, steps=8_000_000):
+        if K0:
+            steps *= 8
         self.cpu.mem[764] = 1
         self.cpu.mem[763] = code
         for _ in range(80):
@@ -73,12 +82,16 @@ class Scribe2:
             if self.cpu.mem[764] == 255:
                 break
         self.run(500_000)
+        if K0:
+            self.run(1_500_000)
 
     def type(self, text, steps=8_000_000):
         for code in text.encode("latin-1"):
             self.key(code, steps)
 
     def wait_for(self, pred, limit=120_000_000, chunk=1_000_000):
+        if K0:
+            limit *= 2
         deadline = self.cpu.steps + limit
         while self.cpu.steps < deadline:
             self.cpu.run(self.cpu.steps + chunk)
@@ -142,8 +155,8 @@ def main():
     assert s.rowbase(102) == 0xB000 and s.rowbase(191) == 0xBDE8
     glyph_a = [s.cpu.mem[FONT_BASE + g * 96 + 33] for g in range(8)]
     assert glyph_a == [0x00, 0x08, 0x14, 0x1C, 0x14, 0x14, 0x00, 0x00], glyph_a
-    assert s.cpu.mem[0x9500 + 1] == 0x08 and s.cpu.mem[0x9600 + 1] == 0x00
-    assert s.cpu.mem[0x9500 + 4 * 32 + 1] == 0x00
+    assert s.cpu.mem[0x9F00 + 1] == 0x08 and s.cpu.mem[0x9600 + 1] == 0x00
+    assert s.cpu.mem[0x9F00 + 4 * 32 + 1] == 0x00
     assert s.cpu.mem[0x9600 + 4 * 32 + 1] == 0x80
     assert s.cpu.mem[0x9880] == 0xF8 and s.cpu.mem[0x9880 + 4] == 0x0F
     assert s.cpu.mem[0x9888 + 4] == 0x80

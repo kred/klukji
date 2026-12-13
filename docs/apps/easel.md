@@ -66,7 +66,7 @@ name, `DRAW` when freehand is on, and `ANCH` when an anchor is waiting.
 ## Screen and memory
 
 ```text
-$7A00-$7DFF   flood-fill stack, 512 (x,y) pairs
+$8500-$88FF   flood-fill stack, 512 (x,y) pairs
 $7E00         save/load error flag
 $8000-$83FF   PMG base; player 0 data starts at $8400
 $8C00-$8CAF   display list
@@ -104,7 +104,7 @@ bits preserved.
 - **Rectangle**: normalized corners, then four lines or a filled nested loop.
 - **Circle**: the midpoint algorithm. Each step plots eight symmetric points;
   coordinates that fall outside the canvas are simply clipped.
-- **Bucket**: a four-connected flood fill with an explicit stack at `$7A00`.
+- **Bucket**: a four-connected flood fill with an explicit stack at `$8500`.
   The stack holds 512 pixels, so very large fills can stop early; `X` clears
   the whole canvas.
 
