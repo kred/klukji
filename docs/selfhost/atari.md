@@ -91,7 +91,7 @@ K0 sees it. The script does both steps:
 ```
 
 The output is `atari/tests/tmp/tetris/TETRIS.COM`; its SHA-256 must be
-`e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2`.
+`156ab799f4f1f0b9216bd0492220a9b8c4412b8954d8f92d61c59ad55baa2b4f`.
 That is the same compiler you used for `hello.s0`; the only extra step is
 `lowerers/lower-to-s0.py`. The lowered source is left at
 `atari/tests/tmp/tetris/build/tetris.s0`; that is the file to put on a DOS
@@ -109,7 +109,7 @@ stage-by-stage build is in [Build K0](build.md).
 4. Checks that the code ends below `$8000`, then copies the compiler's
    `OUT.COM` to `SOURCE.com` next to your source.
 
-The compiler really is K0 — the same 18,640-byte image that runs on the
+The compiler really is K0 — the same 20,478-byte image that runs on the
 Atari. The Python harness only supplies the CPU and the DOS file calls.
 
 ## Write your own program
@@ -195,7 +195,7 @@ First build the loader if it is not there yet:
 ```sh
 make k0
 # or: python3 selfhost/stage1/build-k0-loader.py
-# -> atari/tests/tmp/k0loader/K0M4_LOADER.COM (18,640 bytes)
+# -> atari/tests/tmp/k0loader/K0M4_LOADER.COM (20,478 bytes)
 ```
 
 Then put three files on a DOS 2.5 disk in drive `D1:` (`D1:` means disk

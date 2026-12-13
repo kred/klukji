@@ -94,9 +94,9 @@ All of these run in this repository; exact commands and outputs are in
 [Testing K0](testing.md).
 
 ```text
-Stage-0 -> K0             K0STAGE0 19,792 bytes -> loader 18,640 bytes
-K0 loader compiler       18,640 bytes  sha256 c8e7b236…  self-compiles byte-identically
-Tetris through K0        23,993 bytes  sha256 e7f0c933…  same as K0's PC-side and DOS builds
+Stage-0 -> K0             K0STAGE0 19,792 bytes -> loader 20,478 bytes
+K0 loader compiler       20,478 bytes  sha256 5fb4e90b…  self-compiles byte-identically
+Tetris through K0        23,993 bytes  sha256 156ab799…  same as K0's PC-side and DOS builds
 Loader probes            34/34
 Stage-0 S0 probes        8/8
 Full probe matrix        55/55 scripts, full run (2026-12-12)

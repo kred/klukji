@@ -71,7 +71,7 @@ From the repository root:
 
 ```sh
 make k0
-# -> atari/tests/tmp/k0loader/K0M4_LOADER.COM (18,640 bytes)
+# -> atari/tests/tmp/k0loader/K0M4_LOADER.COM (20,478 bytes)
 
 make k0-tetris
 # -> atari/tests/tmp/tetris/TETRIS.COM (23,993 bytes)
@@ -80,8 +80,8 @@ make k0-tetris
 Expected hashes:
 
 ```text
-K0M4_LOADER.COM   c8e7b236d1803a5153b7fd794eb8acfaea23a78c0cc7a5a8c19e3cc4b0911f26
-TETRIS.COM        e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
+K0M4_LOADER.COM   5fb4e90b8807211f1df8266c9c045337536df1b6ad9e2e61e3d1b27afab131f9
+TETRIS.COM        156ab799f4f1f0b9216bd0492220a9b8c4412b8954d8f92d61c59ad55baa2b4f
 ```
 
 The DOS run below must reproduce the Tetris hash; that byte identity is the
@@ -124,13 +124,13 @@ python3 selfhost/stage0/build-k0-from-basic.py
 
 ```text
 K0STAGE0.COM: 19792 bytes 42dd03559af7f284
-K0M4_LOADER.COM: 18640 bytes c8e7b236d1803a51
-fixpoint: IDENTICAL c8e7b236d1803a51
+K0M4_LOADER.COM: 20478 bytes 5fb4e90b8807211f
+fixpoint: IDENTICAL 5fb4e90b8807211f
 ```
 
 The result is a working K0. It is the same 19,792-byte Stage-0 build as the
 checked-in seed; the from-source path reproduces it. Both produce the same
-18,640-byte loader. The seed remains the fast path.
+20,478-byte loader. The seed remains the fast path.
 
 The S0 regression suite uses the same BASIC compiler:
 
@@ -167,7 +167,7 @@ Expected result:
 
 ```text
 marker 42 error 0 ...
-wrote atari/tests/tmp/k0loader/K0M4_LOADER.COM (18640 bytes)
+wrote atari/tests/tmp/k0loader/K0M4_LOADER.COM (20478 bytes)
 ```
 
 ### 2. Prove the fixpoint
@@ -183,7 +183,7 @@ cmp atari/tests/tmp/selfcheck/OUT.COM atari/tests/tmp/k0loader/K0M4_LOADER.COM
 ```
 
 Expected result: the self-compile ends with
-`OK: .../OUT.COM 18640 bytes`, and `cmp` prints nothing. Identical output is
+`OK: .../OUT.COM 20478 bytes`, and `cmp` prints nothing. Identical output is
 the self-hosting proof: the source and the compiler in hand agree.
 
 How the resident compiler is put together: [Stage 1 internals](internals/stage1.md).
@@ -252,7 +252,7 @@ Verify the hash:
 
 ```sh
 shasum -a 256 atari/tests/tmp/tetris/TETRIS.COM
-# e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
+# 156ab799f4f1f0b9216bd0492220a9b8c4412b8954d8f92d61c59ad55baa2b4f
 ```
 
 `selfhost/tetris-native.scm` is already in the host-expanded native shape.
@@ -262,6 +262,10 @@ host Scheme front end in this pipeline.
 How the expander, lifter, and lowerers work:
 [Stage 2 internals](internals/stage2.md) and
 [host lowerers](internals/lowerers.md).
+
+The example apps use the same loader and the app-side lowerer.  Their
+builds, evidence, and remaining limits are in
+[Building the example apps with K0](../apps/k0-apps.md).
 
 ## DOS 2.5 run
 

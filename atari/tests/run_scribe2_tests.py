@@ -3,7 +3,7 @@
 
 The program is executed in the project's 6502 interpreter with the CIO
 harness.  Keys are injected through CH/ATACHR.  The screen is decoded from
-the 320x192 bitmap and the row-major 5x8 font at $9200.
+the 320x192 bitmap and the row-major 5x8 font at $BF00.
 """
 import os
 import subprocess
@@ -23,11 +23,11 @@ FONT = os.path.join(ATARI, "font5x8.scm")
 SRC = os.path.join(ATARI, "scribe2.scm")
 OUT = os.path.join(ATARI, "scribe2.com")
 WORK = os.path.join(ROOT, "tmp", "scribe2")
-BUFFER = 0x6200
-LINE_MAP = 0x5D80
-SLOT_LO = 0x5E40
-SLOT_HI = 0x5F00
-FONT_BASE = 0x9200
+BUFFER = 0x6500
+LINE_MAP = 0xC200
+SLOT_LO = 0xC2C0
+SLOT_HI = 0xC380
+FONT_BASE = 0xBF00
 ROW_LO = 0x9700
 ROW_HI = 0x97C0
 

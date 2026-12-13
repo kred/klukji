@@ -26,6 +26,8 @@ want to understand or extend the system.
   320×192 bitmap, light/dark themes, scrolling, and 65-byte records.
 - **[Abacus](apps/abacus.md)** — the 6×18 spreadsheet: labels, formulas,
   range functions, evaluation, and the text file format.
+- **[Building the apps with K0](apps/k0-apps.md)** — the on-target compiler
+  pipeline, verified builds, and the remaining limits.
 - **[Easel](apps/easel.md)** — the four-colour paint program: mode-E canvas,
   PMG cursor, tools, flood fill, and `.MIC` pictures.
 - **[Atari 8-bit Programming Notes](reference/atari-programming-notes.md)** —

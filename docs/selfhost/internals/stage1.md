@@ -16,7 +16,7 @@ the [K0 Reference](../../reference/k0.md); the build is in
 | --- | --- | --- | --- | --- |
 | 1 | `selfhost/stage0/stage0.s0` | fixed `(poke addr value)` parser, load-file writer | S0BAS | 2,376 B |
 | 2 | `selfhost/stage1/history/k0m3.s0` | tokens, symbols, expressions, `define`/`set!`, `if`/`while`/`begin` | S0BAS | 11,921 B |
-| 3 | `selfhost/stage1/compiler.s0` | procedures, calls, two passes, overlay loader | seed or K0STAGE0 | 18,640 B |
+| 3 | `selfhost/stage1/compiler.s0` | procedures, calls, two passes, overlay loader | seed or K0STAGE0 | 20,478 B |
 
 Rung 1 is the same `stage0.s0` used by `build-stage0.py`. The name is
 historical: it is a Stage-1 source, compiled by Stage 0. Rung 2 is the archived
@@ -38,16 +38,16 @@ construction, not required build steps.
 ```sh
 python3 selfhost/stage0/build-k0-from-basic.py
 # K0STAGE0.COM: 19792 bytes 42dd03559af7f284
-# K0M4_LOADER.COM: 18640 bytes c8e7b236d1803a51
-# fixpoint: IDENTICAL c8e7b236d1803a51
+# K0M4_LOADER.COM: 20478 bytes 5fb4e90b8807211f
+# fixpoint: IDENTICAL 5fb4e90b8807211f
 ```
 
 There are two ways to get the same loader:
 
 - **From source:** Stage 0 compiles `compiler.s0` → `K0STAGE0.COM` (19,792 B);
-  K0STAGE0 compiles it again → 18,640-B loader.
+  K0STAGE0 compiles it again → 20,478-B loader.
 - **Fast path:** the checked-in `K0SELF.COM` (19,792 B, sha256
-  `42dd0355...`) compiles `compiler.s0` → the same 18,640-B loader.
+  `42dd0355...`) compiles `compiler.s0` → the same 20,478-B loader.
 
 The seed is the current Stage-0 build; the from-source path rebuilds the same
 image. It is kept for speed; it is no longer the only way to build K0.
@@ -74,7 +74,7 @@ cmp atari/tests/tmp/selfcheck/OUT.COM atari/tests/tmp/k0loader/K0M4_LOADER.COM
 
 `compiler.s0` is 894 lines and 32,803 bytes. It is pretty-printed one form per
 block, so the structure is visible without changing the token stream; the
-loader still hashes to `c8e7b236...`. It reads a line at a time from
+loader still hashes to `5fb4e90b...`. It reads a line at a time from
 `D1:IN.S0`, writes raw code to `D1:TMP.S0`, and wraps that file into
 `D1:OUT.COM`.
 
@@ -87,7 +87,7 @@ D1:IN.S0
   -> wrap TMP.S0 in a load header + run address
 ```
 
-The loader image is 18,640 bytes. When it runs, its address space contains:
+The loader image is 20,478 bytes. When it runs, its address space contains:
 
 | Range | Contents |
 | --- | --- |

@@ -19,10 +19,10 @@ python3 selfhost/stage1/build-k0-loader.py
 | --- | --- |
 | `python3 selfhost/stage0/build-stage0.py` | `K0BASIC.COM: 2376 bytes`, `$0600 = 7` |
 | `python3 selfhost/tests/run-s0-tests.py` | `s0-tests: 8/8 passed` |
-| `python3 selfhost/stage0/build-k0-from-basic.py` | `K0STAGE0.COM 19792`, loader `18640`, `fixpoint: IDENTICAL` |
+| `python3 selfhost/stage0/build-k0-from-basic.py` | `K0STAGE0.COM 19792`, loader `20478`, `fixpoint: IDENTICAL` |
 | `python3 selfhost/tests/run-m4-tests.py atari/tests/tmp/k0loader/K0M4_LOADER.COM` | `m4-tests: 34/34 passed` |
-| self-compile + `cmp` (below) | `OK: ... 18640 bytes`, `cmp` silent |
-| `./selfhost/stage2/build-tetris.sh` | `TETRIS.COM 23993 bytes`, hash `e7f0c933…` |
+| self-compile + `cmp` (below) | `OK: ... 20478 bytes`, `cmp` silent |
+| `./selfhost/stage2/build-tetris.sh` | `TETRIS.COM 23993 bytes`, hash `156ab799…` |
 | `./selfhost/stage2/run-dos25.sh` | POKEY frame starts with `42`, `cmp` identical |
 
 ## Current results (2026-12-12)
@@ -32,10 +32,10 @@ These are the results from a clean checkout on the emulator:
 ```text
 Stage-0 build:           K0BASIC.COM 2,376 bytes; hello probe $0600 = 7
 Stage-0 S0 probes:       8/8
-Stage-0 -> K0:           K0STAGE0 19,792 bytes; loader 18,640 bytes
+Stage-0 -> K0:           K0STAGE0 19,792 bytes; loader 20,478 bytes
 Loader probes:           34/34
-Self-compile fixpoint:   18,640 bytes; cmp identical
-Tetris through K0:       23,993 bytes; sha256 e7f0c933…
+Self-compile fixpoint:   20,478 bytes; cmp identical
+Tetris through K0:       23,993 bytes; sha256 156ab799…
 DOS 2.5 Tetris:          POKEY frame 42; cmp identical to the PC-side K0 build
 Examples:                hello 54 B, overlay 90 B, count 115 B
 ```
@@ -68,8 +68,8 @@ python3 selfhost/stage0/build-k0-from-basic.py
 
 ```text
 K0STAGE0.COM: 19792 bytes 42dd03559af7f284
-K0M4_LOADER.COM: 18640 bytes c8e7b236d1803a51
-fixpoint: IDENTICAL c8e7b236d1803a51
+K0M4_LOADER.COM: 20478 bytes 5fb4e90b8807211f
+fixpoint: IDENTICAL 5fb4e90b8807211f
 ```
 
 The S0 regression suite compiles eight checked-in programs and compares their
@@ -126,7 +126,7 @@ python3 selfhost/stage1/self-compile.py \
 cmp atari/tests/tmp/selfcheck/OUT.COM atari/tests/tmp/k0loader/K0M4_LOADER.COM
 ```
 
-Expected: the run ends with `OK: .../OUT.COM 18640 bytes` and `cmp` prints
+Expected: the run ends with `OK: .../OUT.COM 20478 bytes` and `cmp` prints
 nothing. The loader recompiles its own source to the same bytes. This is the
 central self-hosting proof.
 
@@ -141,7 +141,7 @@ loader. Its SHA-256 is:
 
 It is the current 19,792-byte Stage-0 build. The from-source path rebuilds
 the same `compiler.s0` into a 19,792-byte `K0STAGE0.COM`; both images produce
-the same 18,640-byte loader. The seed is checked in for speed, and the
+the same 20,478-byte loader. The seed is checked in for speed, and the
 from-source test above is the reproducibility proof.
 
 ## Stage 2: overlays and lowerers
@@ -254,7 +254,7 @@ Expected:
 ```text
 TETRIS.COM 23993 bytes, segment $2000-$7DAC
 PASS: code fits below $8000
-e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2
+156ab799f4f1f0b9216bd0492220a9b8c4412b8954d8f92d61c59ad55baa2b4f
 ```
 
 The DOS build below must reproduce this hash. That byte identity is the

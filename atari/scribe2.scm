@@ -5,11 +5,11 @@
 ;;; so the grid is 64 columns by 24 rows.  The top row is a title bar, rows
 ;;; 1..21 are the document window, and rows 22/23 are status and help bars.
 ;;;
-;;; The document is 192 lines of 64 columns at $6200.  Two tables at $5D80
+;;; The document is 192 lines of 64 columns at $6500.  Two tables at $C200
 ;;; map logical lines to physical 64-byte slots and slots to addresses; a
 ;;; free stack makes line insert/delete cheap.  The bitmap is at $A000 with
 ;;; the usual 16-byte hole at $AFF0 and a second LMS at $B000.  The display
-;;; list is at $BE10, the font at $9200, and the shift/mask/row tables at
+;;; list is at $BE10, the font at $BF00, and the shift/mask/row tables at
 ;;; $9500-$98FF.  The compiler's static arena lives at $9900-$9DFF.
 ;;;
 ;;; Keys: arrows move, RETURN splits a line, BACKSPACE deletes left,
@@ -66,8 +66,8 @@
  ;; ------------------------------------------------------------------
  ;; Memory map constants.
  ;; ------------------------------------------------------------------
- ;; $5D80 line map, $5E40 slot low, $5F00 slot high, $5FC0 free stack.
- ;; $6200 document, $9200 font, $9500 shifted high, $9600 shifted low,
+ ;; $C200 line map, $C2C0 slot low, $C380 slot high, $C440 free stack.
+ ;; $6500 document, $BF00 font, $9500 shifted high, $9600 shifted low,
  ;; $9700 row low, $97C0 row high, $9880 masks, $9E00 line cache,
  ;; $9E40 column byte, $9E80 column bit, $A000 bitmap, $BE10 display list.
 
@@ -85,26 +85,26 @@
  (define (init-buffer-table)
    (let ((i 0))
      (while (< i 192)
-       (aset! 23936 i i)                  ; logical line -> physical slot
+       (aset! 49664 i i)                  ; logical line -> physical slot
        (set! i (1+ i))))
-   (let-word ((addr 25088))               ; $6200
+   (let-word ((addr 25856))               ; $6500
      (let ((i 0))
        (while (< i 192)
-         (aset! 24128 i (wlow addr))      ; slot -> address low
-         (aset! 24320 i (whigh addr))     ; slot -> address high
+         (aset! 49856 i (wlow addr))      ; slot -> address low
+         (aset! 50048 i (whigh addr))     ; slot -> address high
          (set-word! addr (w+ addr 64))
          (set! i (1+ i)))))
    (let ((i 1))
      (while (< i 192)
-       (aset! 24512 (- i 1) i)            ; free slot stack
+       (aset! 50240 (- i 1) i)            ; free slot stack
        (set! i (1+ i))))
    (set! line-count 1)
    (set! free-sp 191)
    (return 0))
 
  (define (buf-addr line col)
-   (set! slot (abyte 23936 line))
-   (set-word! ba (wbytes (abyte 24128 slot) (abyte 24320 slot)))
+   (set! slot (abyte 49664 line))
+   (set-word! ba (wbytes (abyte 49856 slot) (abyte 50048 slot)))
    (set-word! ba (w+ ba (wbytes col 0)))
    (return 0))
 
@@ -123,9 +123,9 @@
      (while (< p 48)
        (set! o 0)
        (while (< o 255)
-         (mem-write (+ 98 p) o 32)        ; $62 + p
+         (mem-write (+ 101 p) o 32)       ; $65 + p
          (set! o (1+ o)))
-       (mem-write (+ 98 p) 255 32)
+       (mem-write (+ 101 p) 255 32)
        (set! p (1+ p)))))
 
  (define (clear-line line)
@@ -151,24 +151,24 @@
  (define (insert-line at)
    (if (zero? free-sp) (return 0))
    (set! free-sp (1- free-sp))
-   (set! new-slot (abyte 24512 free-sp))
+   (set! new-slot (abyte 50240 free-sp))
    (let ((n 190))
      (while (>= n at)
-       (aset! 23936 (+ n 1) (abyte 23936 n))
+       (aset! 49664 (+ n 1) (abyte 49664 n))
        (set! n (1- n))))
-   (aset! 23936 at new-slot)
+   (aset! 49664 at new-slot)
    (call clear-line at)
    (set! line-count (1+ line-count))
    (return 1))
 
  (define (delete-line at)
-   (aset! 24512 free-sp (abyte 23936 at))
+   (aset! 50240 free-sp (abyte 49664 at))
    (set! free-sp (1+ free-sp))
    (let ((n at))
      (while (< n 191)
-       (aset! 23936 n (abyte 23936 (+ n 1)))
+       (aset! 49664 n (abyte 49664 (+ n 1)))
        (set! n (1+ n))))
-   (aset! 23936 191 255)
+   (aset! 49664 191 255)
    (set! line-count (1- line-count))
    (return 0))
 
@@ -180,22 +180,22 @@
  (define (copy-font-0 lo hi)
    (let ((i 0))
      (while (< i 192)
-       (aset! 37376 i (call str-byte lo hi i))     ; $9200
+       (aset! 48896 i (call str-byte lo hi i))     ; $BF00
        (set! i (1+ i)))))
  (define (copy-font-1 lo hi)
    (let ((i 0))
      (while (< i 192)
-       (aset! 37568 i (call str-byte lo hi i))     ; $92C0
+       (aset! 49088 i (call str-byte lo hi i))     ; $BFC0
        (set! i (1+ i)))))
  (define (copy-font-2 lo hi)
    (let ((i 0))
      (while (< i 192)
-       (aset! 37760 i (call str-byte lo hi i))     ; $9380
+       (aset! 49280 i (call str-byte lo hi i))     ; $C080
        (set! i (1+ i)))))
  (define (copy-font-3 lo hi)
    (let ((i 0))
      (while (< i 192)
-       (aset! 37952 i (call str-byte lo hi i))     ; $9440
+       (aset! 49472 i (call str-byte lo hi i))     ; $C140
        (set! i (1+ i)))))
 
  (define (s2-init-font)
@@ -230,8 +230,8 @@
        (aset! 39056 i (- 255 (abyte 39040 i)))   ; inverse high
        (aset! 39064 i (- 255 (abyte 39048 i)))   ; inverse low
        (set! i (1+ i))))
-   ;; Font row bases: $9200 + g*96, one 96-byte row per glyph row.
-   (let-word ((addr 37376))
+   ;; Font row bases: $BF00 + g*96, one 96-byte row per glyph row.
+   (let-word ((addr 48896))
      (let ((g 0))
        (while (< g 8)
          (aset! 39072 g (wlow addr))             ; $98A0
@@ -692,7 +692,7 @@
          (set! free-sp (- 192 line-count))
          (let ((i 0))
            (while (< i free-sp)
-             (aset! 24512 i (+ line-count i))
+             (aset! 50240 i (+ line-count i))
              (set! i (1+ i))))
          (set! cur-line 0)
          (set! cur-col 0)

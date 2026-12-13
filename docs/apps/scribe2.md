@@ -27,7 +27,7 @@ make scribe2.com
 atari800 -xl -nobasic -run scribe2.com
 ```
 
-The program is linked at `$2000` and must end below `$5D80`. The current build
+The program is linked at `$2000` and must end below `$6500`. The current build
 is 14,829 bytes of code and ends at `$59ED`. It uses 67 of the 75 zero-page
 bytes and 37 of the 1,280 bytes in its static arena. The compiler is told
 `-a 40448` (`$9E00`), so a future build that grows the static arena into the
@@ -115,20 +115,21 @@ the two bytes that place the pattern at that offset. A second pair of tables
 holds the masks that preserve the neighbouring cells. A glyph row is then a
 table lookup, two AND/OR operations, and one or two byte writes.
 
-The 768-byte font, the two 256-byte shift tables, the 192-byte row-address
-tables, the masks, and the column tables live between `$9200` and `$9EFF`.
-The document is below them, and the bitmap is above them.
+The document occupies `$6500-$94FF`.  The 768-byte font is at
+`$BF00-$C1FF`; the two 256-byte shift tables, the 192-byte row-address
+tables, the masks, and the line/column tables live between `$9500` and
+`$9EFF`.  The bitmap is above them.
 
 ## Memory map
 
 | Address | Size | Use |
 | --- | --- | --- |
-| `$5D80-$5E3F` | 192 B | logical line → physical slot |
-| `$5E40-$5EFF` | 192 B | slot → address low byte |
-| `$5F00-$5FBF` | 192 B | slot → address high byte |
-| `$5FC0-$607F` | 192 B | free-slot stack |
-| `$6200-$91FF` | 12,288 B | document: 192 lines × 64 columns |
-| `$9200-$94FF` | 768 B | row-major 5×8 font |
+| `$C200-$C2BF` | 192 B | logical line → physical slot |
+| `$C2C0-$C37F` | 192 B | slot → address low byte |
+| `$C380-$C43F` | 192 B | slot → address high byte |
+| `$C440-$C4FF` | 192 B | free-slot stack |
+| `$6500-$94FF` | 12,288 B | document: 192 lines × 64 columns |
+| `$BF00-$C1FF` | 768 B | row-major 5×8 font |
 | `$9500-$95FF` | 256 B | shifted-pattern high bytes |
 | `$9600-$96FF` | 256 B | shifted-pattern low bytes |
 | `$9700-$97BF` | 192 B | scanline address low bytes |

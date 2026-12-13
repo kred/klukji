@@ -51,8 +51,8 @@ the result. The stronger test compiles the current Stage-1 source from scratch:
 ```sh
 python3 selfhost/stage0/build-k0-from-basic.py
 # K0STAGE0.COM: 19792 bytes 42dd03559af7f284
-# K0M4_LOADER.COM: 18640 bytes c8e7b236d1803a51
-# fixpoint: IDENTICAL c8e7b236d1803a51
+# K0M4_LOADER.COM: 20478 bytes 5fb4e90b8807211f
+# fixpoint: IDENTICAL 5fb4e90b8807211f
 ```
 
 ## How to read the listing

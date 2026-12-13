@@ -67,7 +67,7 @@ the only way to start. The from-source path is
 | 0 | — | `stage0/S0BAS.LST` | Atari BASIC | hand-typed | full S0 compiler |
 | 1 | 1 | `stage0/stage0.s0` | S0 | Stage 0 | K0M1, 2,376 B |
 | 1 | 2 | `stage1/history/k0m3.s0` | S0 | Stage 0 | M3-era source, 11,921 B |
-| 1 | 3 | `stage1/compiler.s0` | S0 | seed or Stage 0 | loader, 18,640 B |
+| 1 | 3 | `stage1/compiler.s0` | S0 | seed or Stage 0 | loader, 20,478 B |
 | 2 | 1 | `stage2/expander.scm` | Scheme | host compiler | `$8000` overlay, 7,798 B |
 | 2 | 2 | `stage2/lifter.scm` | Scheme | host compiler | bank-2 overlay, 8,155-B program |
 | host | — | `stage2/lowerers/` | Python | host | S0 source |
@@ -156,7 +156,7 @@ same slots it gives to the programs it compiles.
 
 The from-source `K0STAGE0.COM` is a Stage-0 build, so its own parameters are at
 `$0700`; it still emits the `$B300` loader. Both paths converge on the same
-18,640-byte image and the same fixpoint.
+20,478-byte image and the same fixpoint.
 
 ### Code is a stream, not a buffer
 

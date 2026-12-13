@@ -386,7 +386,41 @@ arena limit, and the build now reports static arena usage, so a program can
 reserve the space between its tables and its bitmap. The CIO record buffer was
 enlarged to 65 bytes and the shared scratch moved out of its way.
 
-## 16. Publication
+## 16. K0 app compatibility
+
+The on-target compiler and the example apps were brought together. K0 gained
+the primitives the apps had been using only through the host compiler:
+
+- `mread`, a dynamic memory read implemented by patching an absolute load;
+- `bitop`, selecting AND/ORA/EOR with an operation byte;
+- `sty` and `ldxa`, for the DOS CIO status path and absolute X loads;
+- a procedure-address carry fix, so a body that starts on a page boundary
+  gets the correct 16-bit address.
+
+The compiler still self-compiles byte-identically. The loader grew from
+18,640 to 20,478 bytes, and the K0 Tetris build changed from the old
+`e7f0…` hash to `156a…` as procedure addresses moved. The old K0 Tetris
+boot also stops at a helper address; that boot issue is not new.
+
+On the app side, `selfhost/stage2/lowerers/lower-app.py` lowers the host
+compiler's expanded forms to K0. It keeps locals and temporaries in a static
+arena at `$9900-$9DFF`, emits strings and vectors as separate data segments,
+and splits large procedures. `selfhost/stage2/build-app.sh` runs the whole
+pipeline. Scribe builds and boots:
+
+```text
+ SCRIBE   D1:NOTES.TXT
+LINE 001 COL 001 INS
+```
+
+Scribe v2 compiles below its `$6500` document and boots with the correct
+display list, font, and line tables, but its glyph plotting is still wrong.
+Easel compiles below `$7000` but still stops at a bad call. Abacus lowers
+within the symbol and arena budgets but its code currently reaches `$8402`,
+above the `$7100` limit. The remaining blocker is the 255-token form limit
+in K0: a few large app procedures still need finer splitting.
+
+## 17. Publication
 
 The project is published as **Klukji** at
 <https://github.com/kred/klukji>. The name combines *kluk*, the cluck of a hen

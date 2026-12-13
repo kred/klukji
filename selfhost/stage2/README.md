@@ -12,8 +12,10 @@ higher-level sources for K0.
 | `bank-queue.{s,bin}`, `bank-lift-prep/finish.{s,bin}` | Pending-form queue and prep/finish services used by the lifter |
 | `build-expander.py`, `build-bank-lifter.py` | Build the overlays with the host compiler |
 | `build-tetris.sh` | Lower `../tetris-native.scm` and compile it with the loader K0 |
+| `build-app.sh` | Lower and compile Scribe, Scribe v2, Abacus, or Easel with the loader K0 |
+| `link-data.py` | Append an app’s read-only data segments to a K0 binary load file |
 | `run-dos25.sh` | Compile an S0 source under emulated DOS 2.5 (Tetris by default) |
-| `lowerers/` | Host passes: `lower-to-s0.py` (Tetris) plus data, quasiquote, map, words, floats |
+| `lowerers/` | Host passes: `lower-to-s0.py` (Tetris), `lower-app.py` (apps), plus data, quasiquote, map, words, floats |
 
 ## Build the overlays (optional, needs CHICKEN)
 
@@ -40,7 +42,7 @@ The script falls back to the checked-in seed if the loader is missing.
 ```
 
 Expected hash:
-`e7f0c933cdd50eb6fbe5a21dfb16aebcc7affcc731f26d904da7a778b7d3e9e2`.
+`156ab799f4f1f0b9216bd0492220a9b8c4412b8954d8f92d61c59ad55baa2b4f`.
 
 The script lowers `../tetris-native.scm` with `lowerers/lower-to-s0.py`,
 compiles the S0 with `../stage1/self-compile.py` (which serves `expander.bin`

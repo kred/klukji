@@ -53,7 +53,7 @@ upper memory in different ways:
 | Application | Code ends | Application memory |
 |---|---|---|
 | Scribe | `$46D2` (9,946 B) | document `$6000-$73FF`; line tables `$5D80-$5F7F`; screen `$8000` |
-| Scribe v2 | `$59ED` (14,829 B) | document `$6200-$91FF`; line tables `$5D80-$607F`; font `$9200-$94FF`; shift/row/mask tables `$9500-$98AF`; static arena `$9900-$9DFF`; bitmap `$A000-$AFEF` and `$B000-$BE0F`; display list `$BE10` |
+| Scribe v2 | `$59ED` (14,829 B) | document `$6500-$94FF`; line tables `$C200-$C4FF`; font `$BF00-$C1FF`; shift/row/mask tables `$9500-$98AF`; static arena `$9900-$9DFF`; bitmap `$A000-$AFEF` and `$B000-$BE0F`; display list `$BE10` |
 | Abacus | `$6DA9` (19,881 B) | cell text `$7100-$77BF`; values `$7800/$7880`; flags `$7900`; edit buffer `$7980`; screen `$8000` |
 | Easel | `$68CD` (18,637 B) | fill stack `$7A00-$7DFF`; PMG base `$8000`; display list `$8C00`; bitmap `$A000-$B90F` with a 16-byte hole at `$AFF0`; text rows `$BA00` |
 
@@ -173,7 +173,7 @@ may not cross a 4K boundary.
 
 Scribe v2 uses COLPF1 for the 1 bits and COLBK for the 0 bits. Its dark theme
 is COLPF1 `$0E` on COLBK `$00`; the light theme swaps them. The 5×8 cell is
-drawn from a row-major 4×6 glyph table at `$9200`, with pre-shifted pattern
+drawn from a row-major 4×6 glyph table at `$BF00`, with pre-shifted pattern
 tables at `$9500/$9600` and masks at `$9880`. The application memory map is
 in the [Scribe v2 guide](../apps/scribe2.md).
 
