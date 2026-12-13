@@ -45,6 +45,20 @@ and [Library Reference](library.md).
 | `$8D80-$8D87` | 8 B | bank-page masks |
 | `$9000-$97FF` | 2 KB | player/missile graphics |
 
+### Application maps
+
+The project map above is Tetris's layout. The native applications reuse the
+upper memory in different ways:
+
+| Application | Code ends | Application memory |
+|---|---|---|
+| Scribe | `$46D2` (9,946 B) | document `$6000-$73FF`; line tables `$5D80-$5F7F`; screen `$8000` |
+| Abacus | `$6DA9` (19,881 B) | cell text `$7100-$77BF`; values `$7800/$7880`; flags `$7900`; edit buffer `$7980`; screen `$8000` |
+| Easel | `$68CD` (18,637 B) | fill stack `$7A00-$7DFF`; PMG base `$8000`; display list `$8C00`; bitmap `$A000-$B90F` with a 16-byte hole at `$AFF0`; text rows `$BA00` |
+
+Easel's bitmap is split because a mode-E scan line cannot cross a 4K
+boundary. Its display list reloads the screen pointer with LMS at `$B000`.
+
 ### General Atari layout
 
 - `$0000-$00FF`: zero page, fast one-byte addresses.
@@ -393,11 +407,10 @@ the heap and about 4.4 KB below `$8000`.
 ## Current budgets
 
 ```text
-code:           $2000-$6EA0, 20,129 bytes
-zero page:      73 / 75 bytes used
-screen:         960 bytes
-font:           1024 bytes
-PMG:            2048 bytes reserved
+Tetris:  code $2000-$6EA0, 20,129 bytes, 73 / 75 zero-page bytes
+Scribe:  code $2000-$46D2,  9,946 bytes, 70 / 75 zero-page bytes
+Abacus:  code $2000-$6DA9, 19,881 bytes, 72 / 75 zero-page bytes
+Easel:   code $2000-$68CD, 18,637 bytes, 64 / 75 zero-page bytes
 ```
 
 When adding code or globals, check these budgets before assuming a feature will

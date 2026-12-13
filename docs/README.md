@@ -21,7 +21,11 @@ want to understand or extend the system.
 - **[Tetris Guide](tetris.md)** — game architecture, rendering, audio, PMG
   mask, and source tour.
 - **[Scribe](apps/scribe.md)** — the 40-column screen editor: keys, document
-  model, CIO file I/O, and current limits.
+  model, CIO file I/O, filename prompt, and current limits.
+- **[Abacus](apps/abacus.md)** — the 6×18 spreadsheet: labels, formulas,
+  range functions, evaluation, and the text file format.
+- **[Easel](apps/easel.md)** — the four-colour paint program: mode-E canvas,
+  PMG cursor, tools, flood fill, and `.MIC` pictures.
 - **[Atari 8-bit Programming Notes](reference/atari-programming-notes.md)** —
   source-backed hardware, 6502, editor-design, and verification notes.
 - **[Testing](testing.md)** — suites, emulator probes, monitor recipes, and

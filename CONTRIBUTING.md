@@ -21,12 +21,14 @@ host tools are:
 ## Build and test
 
 ```sh
-make                 # build atari/tetris-atari.xex and atari/scribe.com
+make                 # build Tetris, Scribe, Abacus, and Easel
 make test            # compiler + semantic tests
 make test-emulator   # game + hardware probes
 make test-mutation   # mutation suite
 make test-scribe     # Scribe screen/CIO tests
-make test-all        # compiler, semantic, emulator, mutation, Scribe
+make test-abacus     # spreadsheet editing/formula/save tests
+make test-easel      # paint tools/bitmap/.MIC tests
+make test-all        # compiler, semantic, emulator, mutation, apps
 ```
 
 The emulator suites need `atari800` on `PATH`. The compiler and semantic
@@ -74,7 +76,7 @@ The self-compile fixpoint and the full probe matrix are in
   `init-pm`, `player-*`, `player-fill!`, and `pm-priority!`; the library owns
   the DMA/priority/data details.
 
-### Text library and applications (`atari/text-lib.scm`, `atari/scribe.scm`)
+### Text library and applications (`atari/text-lib.scm`, `atari/*.scm`)
 
 - Keep the text-mode setup direct where DOS compatibility matters: the
   display-list builder's `$0980` state is inside DOS 2.5, so text mode uses a
@@ -82,7 +84,10 @@ The self-compile fixpoint and the full probe matrix are in
 - Use the OS font and ATASCII/screen-code conversion helpers; do not store
   ATASCII directly in screen memory.
 - Add screen and CIO tests for editing, save/load, and key handling.
-- Update the [Scribe guide](docs/apps/scribe.md) and
+- Keep the filename prompt and CIO name buffer in sync; apps should call
+  `filename-set`, `prompt-filename`, and `cio-open-buf`.
+- Update the [Scribe](docs/apps/scribe.md), [Abacus](docs/apps/abacus.md),
+  and [Easel](docs/apps/easel.md) guides and the
   [Library Reference](docs/reference/library.md) when the API changes.
 
 ### Game (`atari/tetris-atari.scm`)

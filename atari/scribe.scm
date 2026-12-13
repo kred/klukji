@@ -144,12 +144,6 @@
  ;; ------------------------------------------------------------------
  ;; Drawing.  Inverse bars are the classic 8-bit menu/status strip.
  ;; ------------------------------------------------------------------
- (define (draw-bar row)
-   (let ((c 0))
-     (while (< c 40)
-       (screen! row c 128)
-       (set! c (1+ c)))))
-
  (define (draw-editor-line line row)
    (if (>= line line-count)
        (call fill-rect! 0 row 40 1 0)
@@ -168,7 +162,7 @@
  (define (draw-top)
    (call draw-bar 0)
    (text-inv 1 0 "SCRIBE")
-   (text-inv 26 0 "D1:NOTES.TXT")
+   (call draw-filename-inv 10 0 28)
    (if (not (zero? modified))
        (text-inv 39 0 "*")))
 
@@ -346,7 +340,7 @@
      (return 0)))
 
  (define (save-file)
-   (set! ok (call cio-open (wlow fname) (whigh fname) 8))
+   (set! ok (call cio-open-buf 8))
    (if (>= ok 128)
        (begin
          (call draw-status)
@@ -376,7 +370,7 @@
                (text-inv 22 23 "SAVE ERR"))))))
 
  (define (load-file)
-   (set! ok (call cio-open (wlow fname) (whigh fname) 4))
+   (set! ok (call cio-open-buf 4))
    (if (>= ok 128)
        (begin
          (call draw-status)
@@ -426,6 +420,18 @@
    (set! modified 0)
    (call redraw))
 
+ ;; Both commands ask for a name, pre-filled with the current one.  RETURN
+ ;; accepts it, ESC leaves it unchanged, CTRL+U clears it for a new name.
+ (define (save-command)
+   (if (zero? (call prompt-filename 23))
+       (call redraw)
+       (call save-file)))
+
+ (define (load-command)
+   (if (zero? (call prompt-filename 23))
+       (call redraw)
+       (call load-file)))
+
  ;; ------------------------------------------------------------------
  ;; Help overlay and main loop.
  ;; ------------------------------------------------------------------
@@ -437,11 +443,12 @@
    (text 2 4 "RETURN INSERTS A LINE")
    (text 2 6 "BACKSPACE DELETES LEFT")
    (text 2 8 "CTRL+D DELETES A LINE")
-   (text 2 10 "CTRL+S SAVES")
-   (text 2 12 "CTRL+O OPENS")
-   (text 2 14 "CTRL+N NEW DOCUMENT")
-   (text 2 16 "CTRL+Q PRESS RESET FOR DOS")
-   (text 2 20 "PRESS ANY KEY")
+   (text 2 10 "CTRL+S SAVES (ASKS NAME)")
+   (text 2 12 "CTRL+O OPENS (ASKS NAME)")
+   (text 2 14 "CTRL+U CLEARS A TYPED NAME")
+   (text 2 16 "CTRL+N NEW DOCUMENT")
+   (text 2 18 "CTRL+Q PRESS RESET FOR DOS")
+   (text 2 21 "PRESS ANY KEY")
    (set! key 0)
    (while (zero? key) (set! key (call read-ch)))
    (call redraw))
@@ -453,8 +460,8 @@
 
  (define (handle-key)
    (cond
-    ((= key 19) (call save-file))
-    ((= key 15) (call load-file))
+    ((= key 19) (call save-command))
+    ((= key 15) (call load-command))
     ((= key 14) (call new-file))
     ((= key 17) (call quit))
     ((= key 8) (call help-screen))
@@ -478,5 +485,6 @@
  (label START)
  (call init-text-video)
  (call init-buffer-table)
+ (call filename-set (wlow fname) (whigh fname))
  (call main-loop)
 )

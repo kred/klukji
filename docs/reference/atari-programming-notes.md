@@ -236,14 +236,47 @@ Scribe is the first native application built with this material:
 - A 128-entry row-address table at `$5E80` avoids a 16-bit multiply per
   character.
 - ATASCII line buffer; `$9B` line endings; CIO block I/O for load/save.
-- `Ctrl+S` save, `Ctrl+O` open, `Ctrl+N` new, `Ctrl+H` help, `Ctrl+Q` stop;
-  arrows move, Return splits a line, Backspace deletes left, `Ctrl+D` deletes
-  a line.
+- `Ctrl+S` save and `Ctrl+O` open through a filename prompt that edits the
+  CIO name buffer in place; Return accepts, Esc cancels, and `Ctrl+U` clears.
+  `Ctrl+N` new, `Ctrl+H` help, `Ctrl+Q` stop; arrows move, Return splits a
+  line, Backspace deletes left, `Ctrl+D` deletes a line.
 
 Known limits: 40 columns only, uppercase/lowercase from the OS font, 128
 lines, no undo/selection/find, and no gap buffer yet. The next natural steps
 are a gap buffer, a proper message/confirmation row, a PMG cursor, and a
 mode-3 option for descenders.
+
+## Spreadsheet and paint notes
+
+The two later applications add a few hardware and design facts worth keeping:
+
+- **ANTIC mode E is a bitmap, not a text mode.** It is 160x192 pixels at four
+  colours, one scanline per mode line and 40 bytes per line (7,680 bytes).
+  Modes 4 and 5 look similar but are character modes: 960 or 480 bytes of
+  screen codes plus a 1 KB font.
+- **Mode E cannot cross a 4K boundary in the middle of a line.** A 40-byte
+  line does not divide 4096, so a full-screen picture needs a second LMS at
+  the first line that starts on the far side of the boundary. Standard
+  GRAPHICS 15 lists put that LMS about 102 lines down; the screen data has a
+  small hole there, not a continuous 7,680-byte run.
+- **MicroPainter `.MIC` is the simple interchange format.** It is the 7,680
+  bytes of mode-E screen data followed by four colour bytes in the order
+  background, PF0, PF1, PF2. Koala/Micro Illustrator `.PIC` files add a
+  header and run-length compression, which is a much larger decoder. Easel
+  writes `.MIC` and reads the top 160 lines of a 192-line picture.
+- **A PMG player is a good paint cursor.** A two-pixel-wide player at
+  `HPOSP0 = 48 + X`, with player DMA at `SDMCTL=$3A`, overlays the bitmap
+  without saving or restoring picture bytes. Keep the OS shadow at 559 in
+  step or the VBI turns DMA off.
+- **Spreadsheet values do not need floating point to be useful.** A signed
+  16-bit integer cell, a recursive-descent parser, and a visiting flag give
+  arithmetic, ranges, labels, and cycle errors in a few kilobytes. Range
+  functions are easier to keep correct when they are separate from the
+  general expression parser: a sweep over other cells must not disturb an
+  expression that is already in progress.
+- **Filename prompts belong in the CIO buffer.** DOS 2.5 expects the name at
+  `$1D00`; editing that buffer in place means the title, the prompt, and the
+  open call all agree without copying a second string.
 
 ## Verification checklist
 
@@ -276,5 +309,6 @@ mode-3 option for descenders.
 - [Codebase64: multiplication by a constant](https://codebase64.net/doku.php?id=base:multiplication_with_a_constant)
   and [advanced optimizing](https://codebase64.net/doku.php?id=base:advanced_optimizing)
 - [6502.org self-modifying code thread](https://6502.org/forum/viewtopic.php?t=1255)
+- [Atari Graphics File Formats: Micro-Painter, Koala, Raw Screens](https://atari8.com/news/atari-graphics-file-formats)
 - [Atarimania filename FAQ](https://www.atarimania.com/machines/atari-400-800-xl-xe/faq/86)
 - [Wikipedia: ATASCII](https://en.wikipedia.org/wiki/ATASCII)

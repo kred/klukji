@@ -233,8 +233,8 @@ Call once at startup. It does not enable PMG; call `init-pm` when needed.
 Install a plain 40x24, two-color text screen using the OS font at `$E000`.
 It builds a mode-2 display list with 24 blank scan lines, clears the screen,
 sets `CHBASE=$E0`, white text on black, `SDMCTL`/`DMACTL=$22`, and enables
-the VBI so the OS keyboard handler runs. This is the setup Scribe uses; it
-does not install the custom mode-4 font or PMG.
+the VBI so the OS keyboard handler runs. This is the setup Scribe and Abacus
+use; it does not install the custom mode-4 font or PMG.
 
 ### `(atascii-screen c)` / `(screen-atascii c)` (text-lib)
 
@@ -252,12 +252,47 @@ cell; no timer is required.
 
 Draw one ATASCII character at `x,y` by converting it to a screen code.
 
+### `(draw-bar row)` (text-lib)
+
+Fill one 40-column row with inverse spaces. This is the standard 8-bit
+menu/status strip; Scribe, Abacus, and Easel all use it.
+
+### `(draw-digit-inv x y digit)` / `(draw-number-inv x y n)` (text-lib)
+
+Draw one inverse digit or a three-digit inverse number. Use these when the
+number sits on an inverse bar; normal `draw-digit`/`draw-number` cells would
+stand out as dark boxes.
+
 ### `(draw-text x y lo hi)` / `(draw-text-inv x y lo hi)` (text-lib)
 
 Draw a Scheme string given its low/high pointer bytes in normal or inverse
 video. The compiler's byte procedure ABI cannot pass a word parameter, so
 callers pass `(wlow s)` and `(whigh s)`; the helpers assemble the pointer in
 the library's `text-ptr` word.
+
+### `(str-length lo hi)` / `(str-byte lo hi i)` (text-lib)
+
+Read a string literal's length and a character directly from its header. A
+literal is laid out as a tag byte, two length bytes, then the characters.
+These helpers avoid the `string-length`/`string-ref` forms in code that needs
+to control its heap footprint. The literal itself still makes the compiler
+reserve `$7000-$7FFF`, so keep heap-using code below `$7000`.
+
+### Filename prompt (text-lib)
+
+The prompt edits the CIO name buffer at `$1D00` in place, so the name used by
+`cio-open-buf` is exactly the name on screen.
+
+- `(filename-set lo hi)` copies a Scheme string into `$1D00`, truncated to 33
+  characters, and places the cursor at the end.
+- `(filename-length)` and `(filename-char i)` read the current name.
+- `(filename-clear)`, `(filename-insert c)`, `(filename-backspace)`, and
+  `(filename-delete)` edit the buffer and cursor.
+- `(draw-filename-inv x y max)` draws the name as inverse title text.
+- `(prompt-filename row)` runs the interactive prompt on `row`. Return
+  accepts and returns 1; Esc cancels and returns 0. Backspace, Delete, arrows,
+  and `Ctrl+U` (clear) are supported.
+- `(cio-open-buf mode)` opens the name already in `$1D00`.
 
 ### `(set-chbase! page)`, `(set-dmactl! value)`, `(set-nmien! value)`
 
@@ -676,6 +711,18 @@ line ending is wanted.
 
 Read one EOL-terminated record into `$1D40`, up to `max` bytes. Returns the
 byte count; check `cio-last` for EOF/error (values at or above 128).
+
+### `(cio-write-bytes page off len)` / `(cio-read-bytes page off len)`
+
+Binary block I/O through ICCOM 11/7. Write or read `len` bytes at
+`page:off`; the data may contain any byte, including `$9B`. Returns the CIO
+status. `cio-read-bytes` also stores the actual count in `cio-len`. On DOS 2.5,
+keep each request inside a 125-byte sector; Easel uses five-byte chunks for
+large pictures and stages them through `$1D40`.
+
+### `cio-len`
+
+The byte count from the last `cio-read-bytes` call.
 
 ### `cio-last`
 

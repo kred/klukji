@@ -119,23 +119,60 @@ def main():
     s.key(126)     # backspace
     assert s.line(1) == b"THERE", s.line(1)
 
-    s.key(19)      # CTRL+S
+    s.key(19)      # CTRL+S asks for a name
+    assert s.wait_for(lambda: "FILE: D1:NOTES.TXT" in s.screen()[23]), \
+        s.screen()[23]
+    s.key(155)     # RETURN accepts the current name
     assert s.wait_for(lambda: "D1:NOTES.TXT" in s.cio.named), s.cio.files
     assert s.cio.named["D1:NOTES.TXT"] == b"HI!\x9bTHERE\x9b", \
         s.cio.named["D1:NOTES.TXT"]
     assert s.wait_for(lambda: "SAVED" in s.screen()[23]), s.screen()[23]
     s.run(200_000)
 
+    # SAVE AS: clear the prompt, type a different disk file, accept it.
+    s.key(19)
+    assert s.wait_for(lambda: "FILE: D1:NOTES.TXT" in s.screen()[23]), \
+        s.screen()[23]
+    s.key(21)      # CTRL+U clears the filename
+    for code in b"D1:ALT.TXT":
+        s.key(code)
+    s.key(155)
+    assert s.wait_for(lambda: "D1:ALT.TXT" in s.cio.named), s.cio.files
+    assert s.cio.named["D1:ALT.TXT"] == b"HI!\x9bTHERE\x9b", \
+        s.cio.named["D1:ALT.TXT"]
+    assert "D1:ALT.TXT" in s.screen()[0], s.screen()[0]
+
+    # ESC cancels a prompt without touching the document.
+    s.key(19)
+    assert s.wait_for(lambda: "FILE: D1:ALT.TXT" in s.screen()[23]), \
+        s.screen()[23]
+    s.key(27)
+    assert s.wait_for(lambda: "^S SAVE" in s.screen()[23]), s.screen()[23]
+    assert s.line(0) == b"HI!", s.line(0)
+
     s.key(14)      # CTRL+N
     assert s.wait_for(lambda: "LINE 001" in s.screen()[22]), s.screen()[22]
     assert s.line(0) == b"" and s.line(1) == b"", (s.line(0), s.line(1))
     assert "LINE 001" in s.screen()[22], s.screen()[22]
 
-    s.key(15)      # CTRL+O
+    s.key(15)      # CTRL+O, then choose the file saved above
+    assert s.wait_for(lambda: "FILE: D1:ALT.TXT" in s.screen()[23]), \
+        s.screen()[23]
+    s.key(155)
     assert s.wait_for(lambda: s.line(0) == b"HI!"), s.line(0)
     s.run(200_000)
     assert s.line(1) == b"THERE", s.line(1)
-    assert "D1:NOTES.TXT" in s.screen()[0]
+    assert "D1:ALT.TXT" in s.screen()[0], s.screen()[0]
+
+    # A missing file reports NO FILE and leaves the current document alone.
+    s.key(15)
+    assert s.wait_for(lambda: "FILE:" in s.screen()[23]), s.screen()[23]
+    s.key(21)
+    for code in b"D1:NOPE.TXT":
+        s.key(code)
+    s.key(155)
+    assert s.wait_for(lambda: "NO FILE" in s.screen()[23]), s.screen()[23]
+    assert s.line(0) == b"HI!", s.line(0)
 
     s.key(8)       # CTRL+H
     assert "SCRIBE HELP" in s.screen()[0], s.screen()[0]

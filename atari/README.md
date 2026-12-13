@@ -1,19 +1,22 @@
 # Atari 8-bit sources
 
 This directory contains the Klukji Scheme compiler, the hardware and text
-libraries, the Tetris and Scribe examples, and the test suites. For the
+libraries, the Tetris, Scribe, Abacus, and Easel examples, and the test suites. For the
 project overview and quick start, see the [top-level README](../README.md). For the guided manual, see the
 [book](../docs/book/README.md).
 
 ## Build
 
 ```sh
-make                 # build tetris-atari.xex and scribe.com
+make                 # build tetris-atari.xex, scribe.com, abacus.com, easel.com
 make test            # compiler + semantic tests
 make test-emulator   # game + hardware probes
 make test-mutation   # compiler mutation suite
 make test-scribe     # Scribe screen/CIO tests
 make test-scribe-dos # Scribe load/save on a real DOS 2.5 ATR
+make test-abacus     # spreadsheet editing, formulas, save/load
+make test-abacus-dos # spreadsheet load/save on a real DOS 2.5 ATR
+make test-easel      # paint tools, bitmap, PMG cursor, .MIC save/load
 make clean
 ```
 
@@ -32,10 +35,12 @@ executable is written by `build-game`:
 | `hw-lib.scm` | ANTIC/GTIA/POKEY library: all display modes, display-list DSL, interrupt-driven sequencer |
 | `text-lib.scm` | Text-mode setup, ATASCII screen conversion, full-keyboard input, DOS 2.5 CIO file I/O |
 | `tetris-atari.scm` | Complete seven-piece Tetris example |
-| `scribe.scm` | 40-column screen editor with DOS 2.5 text file I/O |
+| `scribe.scm` | 40-column screen editor with a filename prompt and DOS 2.5 text file I/O |
+| `abacus.scm` | 6×18 spreadsheet with labels, formulas, range functions, and text file I/O |
+| `easel.scm` | 160×160 four-colour paint program with `.MIC` save/load |
 | `build-game.scm` | Host driver; reads one or more library sources plus a program and writes a binary load file |
 | `compiler-tests.scm` | Compiler byte/unit/negative tests |
-| `tests/` | Semantic, game, hardware, Scribe, and mutation test harnesses |
+| `tests/` | Semantic, game, hardware, app, and mutation test harnesses |
 
 `tests/empty.scm` is a minimal input file used by the semantic/mutation
 harnesses.
@@ -74,6 +79,8 @@ relative, absolute, low-byte, and high-byte fixups from symbolic labels. See
 - [Optimization](../docs/optimization.md)
 - [Tetris Guide](../docs/tetris.md)
 - [Scribe](../docs/apps/scribe.md)
+- [Abacus](../docs/apps/abacus.md)
+- [Easel](../docs/apps/easel.md)
 - [Atari 8-bit Programming Notes](../docs/reference/atari-programming-notes.md)
 - [Testing](../docs/testing.md)
 
@@ -85,5 +92,7 @@ run_semantic_tests.py:      52 passed, 0 failed
 game probes:                30 passed, 0 failed
 hardware probes:            28 passed, 0 failed
 Scribe tests:                1 suite + DOS round-trip passed
+Abacus tests:                1 suite + DOS round-trip passed
+Easel tests:                 1 suite passed
 mutation suite:             10/10 killed (100%)
 ```

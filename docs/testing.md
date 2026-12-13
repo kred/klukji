@@ -13,7 +13,10 @@ make test-emulator     # game + hardware probes in atari800
 make test-mutation     # deliberate compiler mutations
 make test-scribe       # Scribe screen/CIO tests
 make test-scribe-dos   # Scribe load/save on a real DOS 2.5 ATR
-make test-all          # compiler, semantic, game, hardware, mutation, Scribe
+make test-abacus       # spreadsheet editing, formulas, save/load
+make test-abacus-dos   # Abacus load/save on a real DOS 2.5 ATR
+make test-easel        # paint tools, bitmap, PMG cursor, .MIC save/load
+make test-all          # compiler, semantic, game, hardware, mutation, apps
 ```
 
 Requirements:
@@ -31,6 +34,8 @@ run_semantic_tests.py:      52 passed, 0 failed
 game probes:                30 passed, 0 failed
 hardware probes:            28 passed, 0 failed
 Scribe tests:                1 suite + DOS round-trip passed
+Abacus tests:                1 suite + DOS round-trip passed
+Easel tests:                 1 suite passed (headless .MIC round-trip)
 mutation suite:             10/10 killed (100%)
 ```
 
@@ -177,6 +182,7 @@ same registers the OS keyboard handler uses. The suite checks:
 
 - the mode-2 screen, inverse title/status/help bars, and cursor;
 - typing, Return, Backspace, and line/column status;
+- the filename prompt, save-as, open, Esc cancellation, and a missing file;
 - save and load of ATASCII text through `CioFiles`;
 - Ctrl+N, Ctrl+O, Ctrl+H, and arrow movement.
 
@@ -193,6 +199,43 @@ it as `AUTORUN.SYS`, and compares the file fetched from the ATR:
 ```sh
 make test-scribe-dos
 # PASS: Scribe loaded and saved 10 bytes under DOS 2.5
+```
+
+## Abacus tests
+
+`atari/tests/run_abacus_tests.py` builds `abacus.com` and drives the real UI:
+it enters numbers, labels, cell references, parentheses, unary minus, and
+`SUM`/`AVG`/`MIN`/`MAX`/`ABS`, then checks the value table, flags, visible
+screen, save file, save-as, load, and error cells (self-reference, division
+by zero, unknown function). Labels are checked for flag 4, left alignment,
+and zero when another formula refers to them.
+
+```sh
+make test-abacus
+# PASS: abacus edits, evaluates, labels, errors, saves, loads, help
+```
+
+The real-DOS companion builds a load+save probe from `abacus.scm`, boots it as
+`AUTORUN.SYS`, and compares `TEST.SHT` fetched from the ATR:
+
+```sh
+make test-abacus-dos
+# PASS: Abacus loaded and saved 16 bytes under DOS 2.5
+```
+
+## Easel tests
+
+`atari/tests/run_easel_tests.py` builds `easel.com` and checks the bitmap
+through the mode-E address calculation, including the 16-byte hole at the
+`$B000` boundary. It exercises pencil dots and freehand lines, line/rectangle/
+filled-rectangle/circle tools, bucket fill, the PMG cursor registers, `.MIC`
+size and palette, save-as, load, Esc, and help. The full 7,684-byte binary
+round-trip runs in the headless CIO harness; a real-DOS large-binary test is
+still on the list.
+
+```sh
+make test-easel
+# PASS: easel draws dots, lines, boxes, circles, fill, save/load, help
 ```
 
 ## Mutation tests

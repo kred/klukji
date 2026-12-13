@@ -30,8 +30,9 @@ atari800 -xl -nobasic -run scribe.com
 ```
 
 The program is linked at `$2000` and must end below `$5D80`; the current
-build ends at `$4111` (8,466 bytes of code). The document buffer is at `$6000-$73FF`, the line
-mapping tables are at `$5D80-$5F7F`, and the screen is `$8000`.
+build ends at `$46D2` (9,946 bytes of code). The document buffer is at
+`$6000-$73FF`, the line mapping tables are at `$5D80-$5F7F`, and the screen is
+`$8000`. It uses 70 of the 75 zero-page bytes.
 
 ## Keys
 
@@ -42,8 +43,10 @@ mapping tables are at `$5D80-$5F7F`, and the screen is `$8000`.
 | Return | Split the line at the cursor and move to the new line |
 | Backspace | Delete the character to the left |
 | `Ctrl+D` | Delete the current line |
-| `Ctrl+S` | Save `D1:NOTES.TXT` |
-| `Ctrl+O` | Load `D1:NOTES.TXT` |
+| `Ctrl+S` | Save; asks for a filename |
+| `Ctrl+O` | Load; asks for a filename |
+| `Ctrl+U` (in the name prompt) | Clear the filename |
+| Esc (in the name prompt) | Cancel without saving or loading |
 | `Ctrl+N` | New, empty document |
 | `Ctrl+H` | Help overlay |
 | `Ctrl+Q` | Stop the editor with the "press RESET" message |
@@ -52,10 +55,15 @@ The Atari OS handles key repeat. Scribe reads `CH`/`ATACHR`, not the raw
 POKEY scan code, so Shift, Ctrl, and the OS click/repeat behavior work as
 they do in other native text tools.
 
+`Ctrl+S` and `Ctrl+O` open a one-line prompt at the bottom of the screen. The
+prompt starts with the current name so Return keeps it; type a new DOS name,
+use Backspace, or press `Ctrl+U` to clear it. The title bar always shows the
+name in the prompt buffer, so save-as and open update it immediately.
+
 ## What is on screen
 
 ```text
-row 0       inverse title bar: SCRIBE, filename, modified marker
+row 0       inverse title bar: SCRIBE, current filename, modified marker
 rows 1-21   21-line editing window
 row 22      inverse status bar: LINE nnn COL nn INS MOD
 row 23      inverse help/command bar
@@ -92,9 +100,12 @@ Scribe uses DOS 2.5 CIO through IOCB #7:
 - `ICCOM=3` open, `5` get record, `11` put bytes, `12` close;
 - `ICAX1=4` read, `8` write (mode 8 truncates an existing file).
 
-The fixed name is `D1:NOTES.TXT`. The file format is ordinary ATASCII text;
-`atr get notes.txt out.txt` or a PC conversion tool can move it out of an ATR.
-The CIO wrapper is in `atari/text-lib.scm` and can be reused by other programs. The build compiles `hw-lib.scm`, `text-lib.scm`, then `scribe.scm`.
+The default name is `D1:NOTES.TXT`, but the prompt accepts any DOS 2.5
+filename, including another disk or directory. The file format is ordinary
+ATASCII text; `atr get notes.txt out.txt` or a PC conversion tool can move it
+out of an ATR. The CIO and filename-prompt wrappers are in
+`atari/text-lib.scm` and are shared with Abacus and Easel. The build compiles
+`hw-lib.scm`, `text-lib.scm`, then `scribe.scm`.
 
 ## Design notes
 
@@ -123,14 +134,15 @@ bytes and copying a 5 KB line array on every newline.
 
 - 40 columns only; no horizontal window.
 - 128 lines, 40 columns per line; no word wrap.
-- No undo, selection, search, delete-right, or file-name prompt.
+- No undo, selection, search, or delete-right.
 - No gap buffer yet; line insert/delete is fast because only slot numbers
   move, but the document is still fixed-size.
 - No PMG cursor or DLI status split yet.
 
-Natural next steps are a gap buffer, a proper message/confirmation row, a PMG
-block cursor, a mode-3 option for descenders, and a filename prompt. The
-hardware background for those changes is in
+Natural next steps are a gap buffer, a proper message/confirmation row, and a
+PMG block cursor. A mode-3 option for descenders would need a 10-scanline
+display list and a different font layout. The hardware background for those
+changes is in
 [Atari 8-bit programming notes](../reference/atari-programming-notes.md).
 
 ## Tests
@@ -143,9 +155,9 @@ make test-scribe-dos   # needs atr and selfhost/dos25.atr
 The headless test builds `scribe.com`, runs it in the project's 6502
 interpreter with the CIO harness, injects keys through `CH`/`ATACHR`, and
 checks the visible screen, the line buffer, save/load bytes, the help
-overlay, and cursor movement. The same test exercises the CIO path against
-the `CioFiles` harness; the real DOS path is verified separately with an ATR
-and `atari800`.
+overlay, cursor movement, save-as, open, prompt cancellation, and a missing
+file. The same test exercises the CIO path against the `CioFiles` harness; the
+real DOS path is verified separately with an ATR and `atari800`.
 
 ## See also
 

@@ -20,16 +20,17 @@ Each of these touches a different part of the stack. A palette change is a
 few register writes; a high-score table needs memory/banking; a two-player mode
 needs input and more state.
 
-## Build a text tool
+## Build another application
 
-The repository now includes Scribe, a 40-column screen editor built with the
-same compiler and hardware library. It is a useful second reference because
-it exercises the OS font, inverse status bars, full-keyboard input, and DOS
-CIO instead of game sprites and POKEY interrupts. Read the
-[Scribe guide](../apps/scribe.md) and the
-[Atari 8-bit programming notes](../reference/atari-programming-notes.md) before
-adding a spreadsheet or paint program; the display-list, PMG, and file-I/O
-patterns carry over.
+The repository includes three native applications: Scribe (a text editor),
+Abacus (a spreadsheet), and Easel (a paint program). Together they cover the
+OS font and inverse bars, a filename prompt, text and binary DOS files, a
+mode-E bitmap, a mixed display list, and a PMG cursor. Read their guides in
+[apps/](../apps/) and the
+[Atari 8-bit programming notes](../reference/atari-programming-notes.md), then
+try an application of your own: a contact list, a maze editor, a simple music
+tracker, or a disk catalogue. The display-list, PMG, and file-I/O patterns
+carry over.
 
 ## Extend the library
 
@@ -126,5 +127,6 @@ mask, sometimes a tail call, and sometimes simply a smaller number.
 1. Pick one game extension and one library extension. Write the smallest test
    that proves each one.
 2. Read `docs/history.md` and identify a decision you would make differently.
-3. Build the project from a clean checkout and run all three suites.
+3. Build the project from a clean checkout and run the host, emulator, app,
+   and self-host suites that match your changes.
 4. If you publish it, keep the `LICENSE` file and add a release note.

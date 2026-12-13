@@ -1,4 +1,4 @@
-.PHONY: all build run scribe run-scribe test test-emulator test-mutation test-scribe test-scribe-dos test-all dist clean k0 k0-tetris
+.PHONY: all build run scribe run-scribe abacus run-abacus easel run-easel test test-emulator test-mutation test-scribe test-scribe-dos test-abacus test-abacus-dos test-easel test-all dist clean k0 k0-tetris
 
 all: build
 
@@ -14,6 +14,18 @@ scribe: build
 run-scribe: scribe
 	atari800 -xl -nobasic -run atari/scribe.com
 
+abacus: build
+	$(MAKE) -C atari abacus.com
+
+run-abacus: abacus
+	atari800 -xl -nobasic -run atari/abacus.com
+
+easel: build
+	$(MAKE) -C atari easel.com
+
+run-easel: easel
+	atari800 -xl -nobasic -run atari/easel.com
+
 test:
 	$(MAKE) -C atari test
 
@@ -26,10 +38,19 @@ test-scribe:
 test-scribe-dos:
 	$(MAKE) -C atari test-scribe-dos
 
+test-abacus:
+	$(MAKE) -C atari test-abacus
+
+test-abacus-dos:
+	$(MAKE) -C atari test-abacus-dos
+
+test-easel:
+	$(MAKE) -C atari test-easel
+
 test-mutation:
 	$(MAKE) -C atari test-mutation
 
-test-all: test test-emulator test-mutation test-scribe
+test-all: test test-emulator test-mutation test-scribe test-abacus test-easel
 
 # On-target compiler (K0). Python only; the seed and overlays are checked in.
 k0:

@@ -351,7 +351,24 @@ commands, and verified hashes are in
 [Build K0](selfhost/build.md); K0 later closed this gap and is described at
 [Self-Hosting (K0)](selfhost/README.md).
 
-## 14. Publication
+## 14. Native applications
+
+The toolchain moved beyond the game with three text/bitmap applications:
+
+- **Scribe**, a 40-column screen editor with a 128-line line-pointer document,
+  a filename prompt, and DOS 2.5 text save/load;
+- **Abacus**, a 6×18 spreadsheet with labels, signed 16-bit values, cached
+  recursive evaluation, cycle detection, and whole-range `SUM`/`AVG`/`MIN`/
+  `MAX` functions;
+- **Easel**, a 160×160 four-colour mode-E paint program with line, box, circle,
+  bucket, PMG cursor, and MicroPainter `.MIC` save/load.
+
+The applications exposed and fixed toolchain gaps: multiple library sources
+in `build-game`, shared text/CIO helpers, a filename prompt that edits the CIO
+name buffer in place, binary block CIO, inverse digits for menu bars, and a
+mixed mode-E/mode-2 display list that handles the 4K bitmap boundary.
+
+## 15. Publication
 
 The project is published as **Klukji** at
 <https://github.com/kred/klukji>. The name combines *kluk*, the cluck of a hen

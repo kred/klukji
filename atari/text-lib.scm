@@ -28,6 +28,13 @@
    (poke 54272 34)                 ; DMACTL
    (poke 54286 64))                ; NMIEN: VBI, so the OS scans keys
 
+ ;; Fill one screen row with inverse video, the classic menu/status bar.
+ (define (draw-bar row)
+   (let ((c 0))
+     (while (< c 40)
+       (screen! row c 128)
+       (set! c (1+ c)))))
+
  ;; ATASCII -> internal screen code for ANTIC text modes.  ATASCII 0..31
  ;; are the graphics/control glyphs, 32..95 are the upper-case page, and
  ;; 96..127 are the lower-case page.  The OS font uses those same slots.
@@ -51,27 +58,48 @@
  (define (draw-ascii x y c)
    (screen! y x (call atascii-screen c)))
 
+ ;; Inverse digits, for numbers printed on an inverse menu bar.
+ (define (draw-digit-inv x y digit)
+   (screen! y x
+            (call invert-screen
+                  (call atascii-screen (+ 48 (band digit 15))))))
+
+ (define (draw-number-inv x y n)
+   (call draw-digit-inv x y (quotient n 100))
+   (call draw-digit-inv (+ x 1) y (quotient (modulo n 100) 10))
+   (call draw-digit-inv (+ x 2) y (modulo n 10)))
+
  ;; String arguments cross the ABI as low/high bytes.  Keep the assembled
  ;; pointer in one word slot; these helpers never recurse.
  (define-word text-ptr 0)
 
+ ;; A string literal is laid out as tag, length low/high, then characters.
+ ;; Reading the header directly avoids the heap-feature path and keeps a
+ ;; text application free to use $7000-$7FFF for its own tables.
+ (define (str-length lo hi)
+   (set-word! text-ptr (wbytes lo hi))
+   (return (mem-read (whigh text-ptr) (+ (wlow text-ptr) 1))))
+
+ (define (str-byte lo hi i)
+   (let-word ((p 0))
+     (set-word! p (w+ (wbytes lo hi) (wbytes (+ i 3) 0)))
+     (return (mem-read (whigh p) (wlow p)))))
+
  ;; Draw a Scheme string at x,y in normal video.
  (define (draw-text x y lo hi)
-   (define i 0)
-   (set-word! text-ptr (wbytes lo hi))
-   (while (< i (string-length text-ptr))
-     (call draw-ascii (+ x i) y (string-ref text-ptr i))
-     (set! i (1+ i))))
+   (let ((i 0) (n (call str-length lo hi)))
+     (while (< i n)
+       (call draw-ascii (+ x i) y (call str-byte lo hi i))
+       (set! i (1+ i)))))
 
  ;; Draw a Scheme string at x,y in inverse video.
  (define (draw-text-inv x y lo hi)
-   (define i 0)
-   (set-word! text-ptr (wbytes lo hi))
-   (while (< i (string-length text-ptr))
-     (screen! y (+ x i)
-              (call invert-screen
-                    (call atascii-screen (string-ref text-ptr i))))
-     (set! i (1+ i))))
+   (let ((i 0) (n (call str-length lo hi)))
+     (while (< i n)
+       (screen! y (+ x i)
+                (call invert-screen
+                      (call atascii-screen (call str-byte lo hi i))))
+       (set! i (1+ i)))))
 
  ;; Full ATASCII from the OS keyboard handler.  CH ($02FC / 764) holds the
  ;; raw keyboard code, ATACHR ($02FB / 763) holds the translated ATASCII,
@@ -112,22 +140,25 @@
 
  ;; Copy a Scheme string to $1D00 and terminate it with ATASCII EOL.
  (define (cio-name lo hi)
-   (define i 0)
-   (set-word! text-ptr (wbytes lo hi))
-   (set! i 0)
-   (while (< i (string-length text-ptr))
-     (aset! 7424 i (string-ref text-ptr i))
-     (set! i (1+ i)))
-   (aset! 7424 i 155)
-   (return 0))
+   (let ((i 0) (n (call str-length lo hi)))
+     (while (< i n)
+       (aset! 7424 i (call str-byte lo hi i))
+       (set! i (1+ i)))
+     (aset! 7424 i 155)
+     (return 0)))
 
- (define (cio-open lo hi mode)
-   (call cio-name lo hi)
+ ;; Open the name already in $1D00.  The filename prompt edits that buffer
+ ;; directly, so an application can open a file without building a string.
+ (define (cio-open-buf mode)
    (poke 946 3)                    ; ICCOM = open (IOCB #7)
    (poke 948 0) (poke 949 29)      ; ICBAL/H = $1D00
    (poke 954 mode) (poke 955 0)    ; ICAX1/2
    (poke 952 0) (poke 953 0)       ; ICBLL/H
    (return (call cio-call)))
+
+ (define (cio-open lo hi mode)
+   (call cio-name lo hi)
+   (return (call cio-open-buf mode)))
 
  (define (cio-close)
    (poke 946 12)
@@ -152,5 +183,141 @@
    (set! len (peek 952))
    (if (> (peek 953) 0) (set! len 255))
    (return len))
+
+  ;; Binary block I/O.  GET/PUT BYTES (ICCOM 7/11) do not stop at $9B, so
+  ;; pictures and other binary files can move through CIO unchanged.
+  (define cio-len 0)
+
+  (define (cio-write-bytes page off len)
+    (poke 948 off) (poke 949 page)
+    (poke 952 len) (poke 953 0)
+    (poke 946 11)
+    (return (call cio-call)))
+
+  (define (cio-read-bytes page off len)
+    (poke 948 off) (poke 949 page)
+    (poke 952 len) (poke 953 0)
+    (poke 946 7)
+    (call cio-call)
+    (set! cio-len (peek 952))
+    (return cio-last))
+
+  ;; --------------------------------------------------------------------
+  ;; Filename prompt.  $1D00 is already the CIO name buffer, so the prompt
+  ;; edits it in place.  Applications keep a default name in a string and
+  ;; call filename-set once; after that the title and CIO calls agree.
+  ;; --------------------------------------------------------------------
+  (define fn-pos 0)
+  (define fn-len 0)
+  (define fn-key 0)
+  (define-word fn-label "FILE: ")
+
+  (define (filename-length)
+    (define i 0)
+    (while (and (< i 40)
+                (not (= (abyte 7424 i) 155))
+                (not (= (abyte 7424 i) 0)))
+      (set! i (1+ i)))
+    (return i))
+
+  (define (filename-char i)
+    (return (abyte 7424 i)))
+
+  ;; Draw the current filename as inverse text, clipped to max cells.
+  (define (draw-filename-inv x y max)
+    (let ((i 0) (n (call filename-length)))
+      (while (and (< i n) (< i max))
+        (screen! y (+ x i)
+                 (call invert-screen
+                       (call atascii-screen (call filename-char i))))
+        (set! i (1+ i)))))
+
+  (define (filename-set lo hi)
+    (let ((i 0) (n (call str-length lo hi)))
+      (if (> n 33) (set! n 33))
+      (while (< i n)
+        (aset! 7424 i (call str-byte lo hi i))
+        (set! i (1+ i)))
+      (aset! 7424 i 155)
+      (set! fn-len i)
+      (set! fn-pos i)
+      (return 0)))
+
+  (define (filename-clear)
+    (aset! 7424 0 155)
+    (set! fn-len 0)
+    (set! fn-pos 0)
+    (return 0))
+
+  (define (filename-insert c)
+    (if (>= fn-len 33) (return 0))
+    (let ((i fn-len))
+      (while (> i fn-pos)
+        (aset! 7424 i (abyte 7424 (- i 1)))
+        (set! i (1- i))))
+    (aset! 7424 fn-pos c)
+    (set! fn-pos (1+ fn-pos))
+    (set! fn-len (1+ fn-len))
+    (aset! 7424 fn-len 155)
+    (return 0))
+
+  (define (filename-backspace)
+    (if (zero? fn-pos) (return 0))
+    (set! fn-pos (1- fn-pos))
+    (let ((i fn-pos))
+      (while (< i fn-len)
+        (aset! 7424 i (abyte 7424 (1+ i)))
+        (set! i (1+ i))))
+    (set! fn-len (1- fn-len))
+    (aset! 7424 fn-len 155)
+    (return 0))
+
+  (define (filename-delete)
+    (if (>= fn-pos fn-len) (return 0))
+    (let ((i fn-pos))
+      (while (< i fn-len)
+        (aset! 7424 i (abyte 7424 (1+ i)))
+        (set! i (1+ i))))
+    (set! fn-len (1- fn-len))
+    (aset! 7424 fn-len 155)
+    (return 0))
+
+  (define (filename-draw row)
+    (call fill-rect! 0 row 40 1 128)
+    (call draw-text-inv 0 row (wlow fn-label) (whigh fn-label))
+    (let ((i 0))
+      (while (< i fn-len)
+        (if (= i fn-pos)
+            (screen! row (+ 6 i)
+                     (call invert-screen
+                           (call atascii-screen (abyte 7424 i))))
+            (call draw-ascii (+ 6 i) row (abyte 7424 i)))
+        (set! i (1+ i))))
+    (if (= fn-pos fn-len)
+        (screen! row (+ 6 fn-pos) 128))
+    (return 0))
+
+  ;; Returns 1 when RETURN accepts the name, 0 when ESC cancels.
+  (define (prompt-filename row)
+    (set! fn-len (call filename-length))
+    (set! fn-pos fn-len)
+    (call filename-draw row)
+    (while (= 1 1)
+      (set! fn-key (call read-ch))
+      (when (not (zero? fn-key))
+        (cond
+         ((= fn-key 155) (return 1))
+         ((= fn-key 27) (return 0))
+         ((= fn-key 126) (call filename-backspace))
+         ((= fn-key 255) (call filename-delete))
+         ((= fn-key 30) (if (> fn-pos 0) (set! fn-pos (1- fn-pos))))
+         ((= fn-key 31) (if (< fn-pos fn-len) (set! fn-pos (1+ fn-pos))))
+         ((= fn-key 21) (call filename-clear))
+         ((and (>= fn-key 32) (< fn-key 127))
+          (call filename-insert fn-key))
+         (else 0))
+        (call filename-draw row))
+      (call wait-vblank))
+    (return 0))
 
 )
