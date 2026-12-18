@@ -166,7 +166,11 @@ $CF/$D0   screen pointer (high byte, low byte always zero)
 $D1-$D3   closure runtime
 $D4-$E5   OS float registers FR0/FR1 (float programs)
 $E6-$FF   OS float workspace (float programs)
-$1B00-$1B0B word/heap scratch (absolute, below code)
+
+page 6 scratch:
+$0600-$0617 word/string scratch and heap pointer
+$0618-$061A closure call state
+$0620-$062B funcall argument block
 ```
 
 The screen pointer is intentionally a high-byte page pointer because the
@@ -174,12 +178,12 @@ screen is page-aligned at `$8000` or `$8400`. `screen!` updates the pointer and
 stores into it.
 
 The closure runtime uses `$D1` for the next ID, `$D2/$D3` for the current
-closure pointer, and `$0AE0` for the argument block. The compiler emits the
-closure runtime and re-entrant wrappers only when needed.
+closure pointer, and `$0620-$062B` for the argument block. The compiler emits
+the closure runtime and re-entrant wrappers only when needed.
 
-Word expressions use `WACC`/`WOP` in the absolute scratch area at
-`$1B00-$1B0B`; the OS FP registers at `$D4-$E5` stay free for floats. The heap
-pointer is at `$1B0A/$1B0B`.
+Word expressions use `WACC`/`WOP` in the page-6 scratch area at `$0600-$0617`;
+the OS FP registers at `$D4-$E5` stay free for floats. The heap pointer is at
+`$060A/$060B`.
 
 ## The calling convention in one example
 

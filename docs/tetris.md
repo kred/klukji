@@ -30,6 +30,9 @@ and design reference. The [book](book/10-tetris.md) has the gentler version.
 
 | Address | Use |
 |---|---|
+| `$0600-$0617` | word/string runtime scratch (page 6) |
+| `$0618-$061A` | closure call ID and saved pointer |
+| `$0620-$062B` | `funcall` argument block |
 | `$0800-$08C7` | board, 200 bytes |
 | `$08D0-$08D6` | seven-bag |
 | `$08DA-$08DC` | keyboard scan/repeat state |
@@ -41,7 +44,6 @@ and design reference. The [book](book/10-tetris.md) has the gentler version.
 | `$0980-$098F` | display-list builder state |
 | `$0990-$099F` | effect overlay and IRQ scratch |
 | `$0A00-$0ACF` | packed music score (208 bytes) |
-| `$0AD0-$0AEF` | closure call state |
 | `$0B00-$1AFF` | closure table |
 | `$2000-$6EA0` | code |
 | `$8000-$83BF` | screen |

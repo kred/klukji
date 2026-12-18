@@ -32,8 +32,9 @@ make easel.com
 atari800 -xl -nobasic -run easel.com
 ```
 
-The current build is 18,637 bytes of code and ends at `$68CD`. It uses 64 of
-the 75 zero-page bytes.
+The current build is 18,729 bytes of code and ends at `$6928`. It uses 64 of
+the 75 zero-page bytes and 58 bytes of its static arena at `$7E00-$7E39`
+(including the dedicated `save-err` variable; `cur-x` starts at `$7E00`).
 
 ## Keys
 
@@ -67,7 +68,7 @@ name, `DRAW` when freehand is on, and `ANCH` when an anchor is waiting.
 
 ```text
 $8500-$88FF   flood-fill stack, 512 (x,y) pairs
-$7E00         save/load error flag
+$7E00-$7E39   static variables, including save-err
 $8000-$83FF   PMG base; player 0 data starts at $8400
 $8C00-$8CAF   display list
 $A000-$AFEF   bitmap, lines 0..101
@@ -124,10 +125,9 @@ viewers. Loading reads the first 160 lines into the canvas, discards the next
 32 lines, and applies the four colours. A 160×192 picture made elsewhere
 therefore shows its top 160 lines, which is the part Easel can edit.
 
-The full 7,684-byte round-trip is covered by the headless CIO harness. Large
-binary files on a real DOS 2.5 ATR are not part of the automated suite yet;
-the DOS block-I/O path needs a dedicated large-file check before it can be
-called finished.
+The full 7,684-byte round-trip is covered by the headless CIO harness.
+`make test-real-apps` also saves a 7,684-byte `.MIC` under real DOS 2.5 and
+verifies the fetched bytes and a clean filesystem.
 
 The default name is `D1:EASEL.MIC`, but the filename prompt accepts any DOS
 name. Return accepts, Esc cancels, and `Ctrl+U` clears the prompt.
@@ -149,12 +149,16 @@ one-level undo in banked RAM, and a Koala compressed-file reader.
 
 ```sh
 make test-easel
+make test-real-apps   # needs atari800, atr, selfhost/dos25.atr
 ```
 
 The headless test builds `easel.com`, runs it in the 6502 interpreter, and
 checks the bitmap through the mode-E address calculation: pencil dots, lines,
 rectangle outlines, filled rectangles, circle points, bucket fill, the PMG
 cursor registers, `.MIC` size and palette, save-as, load, Esc, and help.
+`make test-real-apps` drives the real host binary under DOS 2.5 with keyboard
+playback: cursor moves, line and rectangle drawing, saving, and checking the
+fetched `.MIC` bytes and clean disk.
 
 ## See also
 

@@ -9,6 +9,7 @@ atari/build-game
 atari/compiler-tests
 atari/tetris-atari.xex
 atari/test-out.xex
+atari/native-dump.xex
 atari/tests/tmp/
 **/__pycache__/
 *.pyc

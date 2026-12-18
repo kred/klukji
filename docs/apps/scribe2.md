@@ -8,7 +8,7 @@ mode-15 screen.*
 Scribe v2 is the high-resolution companion to [Scribe](scribe.md). It keeps
 the same editing model and DOS 2.5 file format, but draws text as pixels in
 ANTIC mode 15 instead of using the 40-column OS text screen. The result is a
-64-column by 24-row page, a document buffer of 192 lines, and a light/dark
+64-column by 24-row page, a document buffer of 168 lines, and a light/dark
 theme switch.
 
 ## Build and run
@@ -27,13 +27,14 @@ make scribe2.com
 atari800 -xl -nobasic -run scribe2.com
 ```
 
-The program is linked at `$2000` and must end below `$6600`. The current host
-build is 14,829 bytes of code and ends at `$59EC`; the K0 build ends at
-`$6562`, below its `$6600` limit. The K0 build is the tighter one, so the
-document starts at `$6600`. It uses 67 of the 75 zero-page
-bytes and 37 of the 1,280 bytes in its static arena. The compiler is told
-`-a 40448` (`$9E00`), so a future build that grows the static arena into the
-font or row tables fails instead of silently corrupting them.
+The program is linked at `$2000` and ends below its `$5D80` build limit and
+the `$6600` document base. The current host build is 14,459 bytes of code and
+ends at `$587A`; the K0 build ends at `$6556`, below its `$6600` limit. The
+document starts at `$6600`, followed by the font at `$9000`. The host build
+uses 73 of the 75 zero-page bytes and 45 of the 1,280 bytes in its static
+arena. The compiler is told `-a 40448` (`$9E00`), so a future build that grows
+the static arena into the line cache or tables fails instead of silently
+corrupting them.
 
 ## Keys
 
@@ -53,9 +54,9 @@ font or row tables fails instead of silently corrupting them.
 | `Ctrl+H` | Help overlay |
 | `Ctrl+Q` | Stop the editor with the "press RESET" message |
 
-The Atari OS still handles key repeat and translation. Scribe v2 reads
-`CH`/`ATACHR` exactly as Scribe does, so Shift, Ctrl, and the OS repeat
-behavior work the same way.
+Scribe v2 polls `CH` and reads the translated character through the OS `K:`
+handler exactly as Scribe does, so Shift, Ctrl, arrows, Caps Lock, and the OS
+repeat behavior work the same way.
 
 ## What is on screen
 
@@ -117,23 +118,22 @@ the two bytes that place the pattern at that offset. A second pair of tables
 holds the masks that preserve the neighbouring cells. A glyph row is then a
 table lookup, two AND/OR operations, and one or two byte writes.
 
-The document occupies `$6600-$95FF`.  The 768-byte font is at
-`$BF00-$C1FF`; the two 256-byte shift tables, the 192-byte row-address
-tables, the masks, and the line/column tables live between `$9600` and
-`$9EFF`, with the shifted-high table at `$9F00-$9FFF`.  The bitmap is above
-them.
+The document occupies `$6600-$8FFF` (168 lines × 64 columns). The 768-byte
+font is at `$9000-$92FF`; the line map and slot-address tables are at
+`$9300-$95FF`; the shift, row-address, mask, and column tables live in
+`$9600-$98FF` and `$9E00-$9EBF`, with the shifted-high table at `$9F00-$9FFF`
+and the compiler static arena at `$9900-$9DFF`. The bitmap is above them.
 
 ## Memory map
 
 | Address | Size | Use |
 | --- | --- | --- |
-| `$C200-$C2BF` | 192 B | logical line → physical slot |
-| `$C2C0-$C37F` | 192 B | slot → address low byte |
-| `$C380-$C43F` | 192 B | slot → address high byte |
-| `$C440-$C4FF` | 192 B | free-slot stack |
-| `$6600-$95FF` | 12,288 B | document: 192 lines × 64 columns |
-| `$BF00-$C1FF` | 768 B | row-major 5×8 font |
-| `$9F00-$9FFF` | 256 B | shifted-pattern high bytes |
+| `$6600-$8FFF` | 10,752 B | document: 168 lines × 64 columns |
+| `$9000-$92FF` | 768 B | row-major 5×8 font |
+| `$9300-$93BF` | 192 B | logical line → physical slot (168 used) |
+| `$93C0-$947F` | 192 B | slot → address low byte (168 used) |
+| `$9480-$953F` | 192 B | slot → address high byte (168 used) |
+| `$9540-$95FF` | 192 B | free-slot stack |
 | `$9600-$96FF` | 256 B | shifted-pattern low bytes |
 | `$9700-$97BF` | 192 B | scanline address low bytes |
 | `$97C0-$987F` | 192 B | scanline address high bytes |
@@ -143,12 +143,14 @@ them.
 | `$9E00-$9E3F` | 64 B | current-line character cache |
 | `$9E40-$9E7F` | 64 B | column byte offsets |
 | `$9E80-$9EBF` | 64 B | column bit offsets |
+| `$9F00-$9FFF` | 256 B | shifted-pattern high bytes |
 | `$A000-$AFEF` | 4,080 B | bitmap rows 0..101 |
+| `$AFF0-$AFFF` | 16 B | unused 4K-boundary hole |
 | `$B000-$BE0F` | 3,600 B | bitmap rows 102..191 |
 | `$BE10-$BED9` | 202 B | mode-15 display list |
 
 The document is still line-oriented. A logical line maps to a physical 64-byte
-slot; inserting or deleting a line moves 192 slot bytes, not 12 KB of text.
+slot; inserting or deleting a line moves 168 slot bytes, not 10.5 KB of text.
 The free stack holds deleted slots, so a document can reuse space without
 compacting.
 
@@ -185,26 +187,37 @@ line.
 
 ## Performance
 
-On a 1 MHz Atari, drawing one 64-column line means 512 five-pixel cell rows.
-The row-major font and the pre-shifted tables keep that to a few instructions
-per row, but a full line redraw is still the most expensive edit. Moving the
-cursor is much cheaper because only two cells are redrawn. Scrolling redraws
-the 21 visible lines.
+On a 1.79 MHz Atari, a full 64-column line is 512 five-pixel cell rows. The
+row-major font and pre-shifted tables keep each cell row cheap, but redrawing
+a full line on every key would still outrun a human typist. Scribe v2
+therefore redraws incrementally:
 
-The headless test interpreter is much slower than the real 6502, so the test
-runner waits for visible text rather than assuming a fixed number of steps.
-That is a property of the test harness, not of the editor.
+- `bmp-line` clears the target row once and plots only cells through the last
+  non-space character, so a short line costs few glyphs and blank cells cost
+  nothing;
+- Return redraws only the old and new lines when the window does not scroll;
+- the status bar caches line, column, modified, and theme fields and repaints
+  only changed cells;
+- the title bar repaints only the modified `*` marker during editing, and the
+  static help bar is skipped until a prompt or status message dirties it;
+- moving the cursor redraws the old and new cells plus changed status digits.
+
+The real keyboard playback test runs the host build at 12-frame key spacing
+(about 0.2 seconds per key) through edit, Return, arrows, Backspace, and save;
+the K0 build passes the same scenario at 25-frame spacing. The headless test
+interpreter is much slower than a real 6502, so the test runner waits for
+visible text rather than assuming a fixed number of steps.
 
 ## Limits and next steps
 
 - 64 columns only; there is no horizontal window.
-- 192 lines of 64 columns; no word wrap.
+- 168 lines of 64 columns; no word wrap.
 - The font has no descenders below the 4×6 box and no true bold or italic.
 - No undo, selection, search, or delete-right.
 - The document is fixed-size; there is no gap buffer.
 - The bitmap is not double-buffered, so a scroll redraw is visible.
 
-Natural next steps are a gap buffer, a partial-line redraw after an insert, a
+Natural next steps are a gap buffer, a dirty-cell diff for very long lines, a
 PMG block cursor, and a second font weight for headings. The hardware details
 are in the [Atari 8-bit programming notes](../reference/atari-programming-notes.md).
 
@@ -213,6 +226,7 @@ are in the [Atari 8-bit programming notes](../reference/atari-programming-notes.
 ```sh
 make test-scribe2
 make test-scribe2-dos   # needs atr and selfhost/dos25.atr
+make test-real-apps     # needs atari800, atr, selfhost/dos25.atr
 ```
 
 The headless suite builds `scribe2.com`, runs it in the project's 6502
@@ -234,6 +248,9 @@ fetched from the ATR:
 ```text
 PASS: Scribe v2 loaded and saved 65 bytes under DOS 2.5
 ```
+
+`make test-real-apps` additionally boots the real host binary under DOS 2.5
+with keyboard event playback at human typing pace and checks the saved edit.
 
 ## See also
 

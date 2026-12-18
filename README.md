@@ -26,7 +26,7 @@ Klukji is a self-contained 8-bit development stack:
   test suite.
 - **Native applications**: Scribe, a 40-column screen editor with a filename
   prompt and DOS 2.5 text file I/O; Scribe v2, a 64-column mode-15 editor with
-  a 5×8 font, light/dark themes, and a 192-line buffer; Abacus, a 6×18
+  a 5×8 font, light/dark themes, and a 168-line buffer; Abacus, a 6×18
   spreadsheet with labels, formulas, and range functions; and Easel, a
   four-colour paint program that saves MicroPainter-style `.MIC` pictures. All
   share the language, hardware library, and `text-lib.scm`.
@@ -196,6 +196,8 @@ make test-scribe2-dos  # Scribe v2 65-byte record on a real DOS 2.5 ATR
 make test-abacus       # spreadsheet editing, formulas, save/load
 make test-abacus-dos   # spreadsheet load/save on a real DOS 2.5 ATR
 make test-easel        # paint tools, bitmap, PMG cursor, .MIC save/load
+make test-real-apps    # host apps: real keyboard playback + DOS 2.5 checks
+make test-real-k0-apps # K0 apps: same playback (run make k0 first)
 ```
 
 Current results:
@@ -210,6 +212,7 @@ Scribe v2 tests:             1 suite + DOS round-trip passed
 Abacus tests:                1 suite + DOS round-trip passed
 Easel tests:                 1 suite passed
 mutation suite:             10/10 killed (100%)
+real keyboard/DOS playback:  host and K0 Scribe, Scribe v2, Abacus, Easel passed
 ```
 
 The emulator suites require `atari800` on `PATH`; the compiler and semantic

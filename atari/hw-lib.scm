@@ -173,7 +173,7 @@
        (if (null? vs)
            (let ((data (list->string (map integer->char (reverse bytes)))))
              (if (> (string-length data) 208)
-                 (error "song: score exceeds 208 bytes (closure call block starts at $0AD0)")
+                 (error "song: score exceeds 208 bytes (song page ends at $0ACF)")
                  `(begin
                     (wlow (call-word music-load ,data))
                     ,@(map (lambda (pair)
@@ -920,7 +920,7 @@
  ;;   $0980-$098F  display-list builder (see video section)
  ;;   $0990-$0993  effect overlay
  ;;   $0998-$099F  IRQ scratch
- ;;   $0A00-$0ACF  packed song events (closure call block starts at $0AD0)
+ ;;   $0A00-$0ACF  packed song events (208 bytes, below closure table $0B00)
  ;;
  ;; Voice fields: offset, ticks, note, volume, distortion, transpose,
  ;; packed (decay<<4 | base volume), envelope counter.
@@ -1036,13 +1036,13 @@
    (aset! 2416 1 10)              ; song page $0A
    (return 0))
 
- ;; Copy a packed score (up to 208 bytes) into the song page.  The closure
- ;; call block at $0AD0-$0AEF must not be overwritten.
+ ;; Copy a packed score (up to 208 bytes) into the song page.  The song page
+ ;; ends at $0ACF, before the closure table at $0B00.
  (define-word (music-load score)
    (php) (sei)
    (let ((i 0)
          (n (string-length score)))
-     ;; Never cross into the closure call block at $0AD0.
+     ;; Clamp to the 208-byte song page.
      (when (> n 208) (set! n 208))
      (while (< i n)
        (aset! 2560 i (string-ref score i))

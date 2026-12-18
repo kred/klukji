@@ -56,8 +56,14 @@ test-abacus-dos: build-game
 test-easel: build-game
 	$(PYTHON) tests/run_easel_tests.py
 
+test-real-apps: build-game
+	$(PYTHON) tests/run_real_app_tests.py
+
+test-real-k0-apps: build-game
+	$(PYTHON) tests/run_real_app_tests.py --k0
+
 clean:
 	rm -f build-game compiler-tests test-out.xex tetris-atari.xex scribe.com scribe2.com abacus.com easel.com
 	rm -rf tests/tmp tests/__pycache__
 
-.PHONY: all test test-emulator test-mutation test-scribe test-scribe-dos test-scribe2 test-scribe2-dos test-abacus test-abacus-dos test-easel clean
+.PHONY: all test test-emulator test-mutation test-scribe test-scribe-dos test-scribe2 test-scribe2-dos test-abacus test-abacus-dos test-easel test-real-apps test-real-k0-apps clean

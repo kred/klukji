@@ -50,7 +50,7 @@
 
  ;; ------------------------------------------------------------------
  ;; Buffer access.  Lines are fixed 40-byte records.  A 128-entry table
- ;; at $5F00 holds each line's low/high address so drawing does not pay
+ ;; at $5E80 holds each line's low/high address so drawing does not pay
  ;; for a 16-bit multiply per character.
  ;; ------------------------------------------------------------------
  (define (init-buffer-table)

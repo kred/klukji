@@ -260,7 +260,8 @@ How the expander, lifter, and lowerers work:
 [host lowerers](internals/lowerers.md).
 
 The example apps use the same loader and the app-side lowerer.  Their
-builds, evidence, and remaining limits are in
+builds, memory maps, headless tests, and real keyboard/DOS 2.5 playback
+(`make test-real-k0-apps`) are in
 [Building the example apps with K0](../apps/k0-apps.md).
 
 ## DOS 2.5 run

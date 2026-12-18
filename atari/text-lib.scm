@@ -101,16 +101,32 @@
                       (call atascii-screen (call str-byte lo hi i))))
        (set! i (1+ i)))))
 
- ;; Full ATASCII from the OS keyboard handler.  CH ($02FC / 764) holds the
- ;; raw keyboard code, ATACHR ($02FB / 763) holds the translated ATASCII,
- ;; and clearing CH to 255 consumes the key.  The OS VBI must be enabled.
+ ;; The OS keyboard IRQ puts a raw key code in CH ($02FC / 764): bits 7 and
+ ;; 6 are Ctrl and Shift and the low bits are the hardware key.  It is not
+ ;; ATASCII.  The OS K: handler converts it (using the XL/XE KEYDEF tables,
+ ;; Caps Lock, Ctrl Lock, Shift, arrows, and the OS repeat) and leaves the
+ ;; result in ATACHR ($02FB / 763).  Open K: once on IOCB #6, then call
+ ;; GETCH only when CH is non-empty so the handler never blocks.  The "K:"
+ ;; name shares the text-lib scratch area at $1DC2; IOCB #6 is $03A0 and
+ ;; its ICCOM/ICSTA/ICBAL/ICBAH/ICBLL/ICBLH/ICAX1/ICAX2 fields are set for
+ ;; each open.  DOS uses IOCB #7 for files, so the two never collide.
+ (define key-ready 0)
+
  (define (read-ch)
-   (define k 0)
-   (set! k (peek 764))
-   (if (= k 255) (return 0))
-   (set! k (peek 763))
-   (poke 764 255)
-   (return k))
+   (if (= (peek 764) 255) (return 0))
+   (if (zero? key-ready)
+       (begin
+         (set! key-ready 1)
+         (poke 7618 75) (poke 7619 58) (poke 7620 0)  ; "K:"
+         (poke 930 3)                                 ; ICCOM = OPEN
+         (poke 932 194) (poke 933 29)                 ; ICBAL/H = $1DC2
+         (poke 936 0) (poke 937 0)                    ; ICBLL/H = 0
+         (poke 938 4) (poke 939 0)                    ; ICAX1 = read
+         (poke 7616 96) (ldx 7616) (jsr 58454))       ; X = IOCB #6
+       0)
+   (poke 930 7)                                       ; ICCOM = GETCH
+   (poke 7616 96) (ldx 7616) (jsr 58454)
+   (return (peek 763)))
 
  ;; --------------------------------------------------------------------
  ;; DOS 2.5 file I/O through IOCB #7.

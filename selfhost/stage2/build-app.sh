@@ -76,9 +76,29 @@ sys.path.insert(0, "atari/tests")
 from emu6502 import load_xex
 path, limit = sys.argv[1], int(sys.argv[2], 0)
 mem, segs, run, raw = load_xex(path)
-end = max(a + len(d) for a, b, d in segs if a < 0x8000)
-print(f"{path}: {len(raw)} bytes, code ends ${end - 1:04X}")
-if end > limit:
+code = [(a, a + len(d)) for a, b, d in segs if a == 0x2000]
+if len(code) != 1:
+    raise SystemExit(f"FAIL: expected one $2000 code segment in {path}")
+code_start, code_end = code[0]
+data = sorted((a, a + len(d)) for a, b, d in segs if a != 0x2000)
+data_desc = ", ".join(f"${a:04X}-${e - 1:04X} ({e - a} B)"
+                      for a, e in data) or "none"
+print(f"{path}: {len(raw)} bytes, code ${code_start:04X}-"
+      f"${code_end - 1:04X} ({code_end - code_start} B), data {data_desc}")
+if code_end > limit:
     raise SystemExit(f"FAIL: code overlaps app memory at ${limit:04X}")
-print("PASS: code fits below the app's memory limit")
+ranges = sorted([(code_start, code_end, "code")] +
+                [(a, e, "data") for a, e in data])
+for a, e, kind in ranges:
+    if a < 0x1CFC:
+        raise SystemExit(f"FAIL: {kind} segment ${a:04X}-${e - 1:04X} "
+                         "enters DOS 2.5 memory below $1CFC")
+    if a < 0xD000 and e > 0xC000:
+        raise SystemExit(f"FAIL: {kind} segment ${a:04X}-${e - 1:04X} "
+                         "overlaps XL/XE OS ROM at $C000-$CFFF")
+for (a1, e1, k1), (a2, e2, k2) in zip(ranges, ranges[1:]):
+    if a2 < e1:
+        raise SystemExit(f"FAIL: {k1} segment ${a1:04X}-${e1 - 1:04X} "
+                         f"overlaps {k2} segment ${a2:04X}-${e2 - 1:04X}")
+print("PASS: code fits below the app's memory limit and segments are safe")
 PY

@@ -55,18 +55,21 @@ The compiler's most important constants are at the top of `compiler.scm`:
 (define CLOSURE-NEXT #xD1)
 (define CLOSURE-PTR-LO #xD2)
 (define CLOSURE-PTR-HI #xD3)
-(define ARG-BASE #x0AE0)
+(define ARG-BASE #x0620)
+(define CALL-ID #x0618)
 ```
 
 The code segment starts at `$2000` and must end below `$8000`. The screen
 pointer is a page pointer in `$CF/$D0`; the low byte is always zero. The
 closure table is 256 entries × 16 bytes at `$0B00-$1AFF`.
 
-Word expressions use a 16-bit accumulator at `$1B00-$1B03`; the heap pointer
-lives at `$1B0A/$1B0B`. The Atari OS FP registers at `$D4-$E5` stay reserved
-for float programs. The heap is `$7000-$7FFF`; heap-using programs must end
-below `$7000`. Floats are 7-byte heap objects holding the OS 6-byte decimal FP
-value.
+16-bit expression scratch, string/symbol runtime scratch, and the heap pointer
+live in page 6 at `$0600-$0617`, which the Atari OS leaves free for user
+programs and DOS 2.5 does not touch (`$0700-$1CFB` is DOS memory). Closure call
+state is at `$0618-$061A`; the `funcall` argument block is `$0620-$062B`. The
+Atari OS FP registers at `$D4-$E5` stay reserved for float programs. The heap
+is `$7000-$7FFF`; heap-using programs must end below `$7000`. Floats are 7-byte
+heap objects holding the OS 6-byte decimal FP value.
 
 ## State
 

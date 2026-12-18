@@ -18,6 +18,8 @@ make test-scribe2-dos  # Scribe v2 65-byte record on a real DOS 2.5 ATR
 make test-abacus       # spreadsheet editing, formulas, save/load
 make test-abacus-dos   # Abacus load/save on a real DOS 2.5 ATR
 make test-easel        # paint tools, bitmap, PMG cursor, .MIC save/load
+make test-real-apps    # host apps: keyboard playback + DOS 2.5 ATR checks
+make test-real-k0-apps # K0 apps: same real DOS playback (run make k0 first)
 make test-all          # compiler, semantic, game, hardware, mutation, apps
 ```
 
@@ -40,6 +42,7 @@ Scribe v2 tests:             1 suite + DOS round-trip passed
 Abacus tests:                1 suite + DOS round-trip passed
 Easel tests:                 1 suite passed (headless .MIC round-trip)
 mutation suite:             10/10 killed (100%)
+real keyboard/DOS playback:  Scribe, Scribe v2, Abacus, Easel (host and K0) passed
 ```
 
 All compiler mutations are killed. The `let-arena` guard is covered by the
@@ -180,8 +183,10 @@ package and the Klukji float heap objects.
 ## Scribe tests
 
 `atari/tests/run_scribe_tests.py` builds `scribe.com` and runs it in the 6502
-interpreter with the CIO harness. Keys are injected through `CH`/`ATACHR`, the
-same registers the OS keyboard handler uses. The suite checks:
+interpreter with the CIO harness. Raw Atari key codes are injected into `CH`,
+the same register the OS keyboard IRQ writes; the harness emulates the XL/XE
+`K:` GETCH translation using the real KEYDEF tables and leaves `ATACHR` at
+zero until GETCH fills it. The suite checks:
 
 - the mode-2 screen, inverse title/status/help bars, and cursor;
 - typing, Return, Backspace, and line/column status;
@@ -208,7 +213,7 @@ make test-scribe-dos
 
 `atari/tests/run_scribe2_tests.py` builds `scribe2.com` and runs it in the
 6502 interpreter with the CIO harness. The screen is not a text screen, so the
-suite decodes the 320×192 bitmap through the row-major 5×8 font at `$9200`.
+suite decodes the 320×192 bitmap through the row-major 5×8 font at `$9000`.
 It checks:
 
 - the 64-column title, status, and help bars;
@@ -235,8 +240,10 @@ make test-scribe2-dos
 
 ## Abacus tests
 
-`atari/tests/run_abacus_tests.py` builds `abacus.com` and drives the real UI:
-it enters numbers, labels, cell references, parentheses, unary minus, and
+`atari/tests/run_abacus_tests.py` builds `abacus.com` and drives the real UI
+in the 6502 interpreter with raw keys in `CH` and the `K:` KEYDEF
+translation in `CioFiles`: it enters numbers, labels, cell references,
+parentheses, unary minus, and
 `SUM`/`AVG`/`MIN`/`MAX`/`ABS`, then checks the value table, flags, visible
 screen, save file, save-as, load, and error cells (self-reference, division
 by zero, unknown function). Labels are checked for flag 4, left alignment,
@@ -262,13 +269,40 @@ through the mode-E address calculation, including the 16-byte hole at the
 `$B000` boundary. It exercises pencil dots and freehand lines, line/rectangle/
 filled-rectangle/circle tools, bucket fill, the PMG cursor registers, `.MIC`
 size and palette, save-as, load, Esc, and help. The full 7,684-byte binary
-round-trip runs in the headless CIO harness; a real-DOS large-binary test is
-still on the list.
+round-trip runs in the headless CIO harness; `make test-real-apps` also saves a
+7,684-byte `.MIC` under real DOS 2.5 and verifies the bytes fetched from the
+ATR and a clean filesystem.
 
 ```sh
 make test-easel
 # PASS: easel draws dots, lines, boxes, circles, fill, save/load, help
 ```
+
+## Real keyboard/DOS app tests
+
+`atari/tests/run_real_app_tests.py` is the end-to-end check for the four
+native apps. It builds the host binaries (`make test-real-apps`) or the K0
+binaries (`make test-real-k0-apps`, after `make k0`), puts each app on a copy
+of `selfhost/dos25.atr` as `AUTORUN.SYS`, and feeds Atari800 event playback
+files. Each playback file holds real raw Atari key codes for every frame, so
+the emulator runs the actual OS keyboard IRQ and `K:` translation and the real
+DOS 2.5 filesystem.
+
+Each scenario performs a human session and then checks both the saved bytes and
+`atr check`:
+
+- **Scribe**: type, Return, arrows, Backspace, save, accept filename; check
+  `AXB\x9bCD\x9b`.
+- **Scribe v2**: the same edit/cursor/Backspace/save session; check the saved
+  ATASCII text.
+- **Abacus**: enter numbers and formulas, move with arrows, save; check the
+  `.SHT` text.
+- **Easel**: move the cursor, draw a line and rectangle, save; check the 7,684
+  byte `.MIC`, palette, pixels, and blank bottom 32 lines.
+
+Host runs use 10–12-frame key spacing; K0 runs use the slower spacing noted in
+[Building the apps with K0](apps/k0-apps.md). Requires `atari800`, `atr`, and
+`selfhost/dos25.atr`; otherwise the script prints `SKIP`.
 
 ## Mutation tests
 
@@ -365,7 +399,8 @@ The expected list is compared against the last 8 bytes.
 - Garbage collection, because there is no collector.
 - Malformed forms outside the negative-test corpus.
 - Timing/interrupt races and re-entrancy from an interrupt handler.
-- Full-frame input playback and visual regression.
+- Game full-frame input playback and image-diff visual regression; the app
+  playback tests cover keyboard/DOS scenarios and saved-file bytes.
 - Real hardware; atari800 is the reference.
 
 ## Common pitfalls

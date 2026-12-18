@@ -92,8 +92,9 @@ Atari has three different code spaces:
 - **Internal/screen codes** select a glyph. ATASCII 32..95 map to screen
   codes 0..63; ATASCII 96..127 map to screen codes 96..127; adding 128
   inverts the glyph in modes 2 and 3.
-- **Keyboard codes** are raw scan codes in `CH` and `KBCODE`; the OS
-  translates the accepted key into ATASCII in `ATACHR` (763).
+- **Keyboard codes** are raw scan codes in `CH` and `KBCODE`; the OS `K:`
+  handler translates an accepted key into ATASCII in `ATACHR` (763) when the
+  application asks via CIO GETCH.
 
 Scribe stores ATASCII in its line buffer and translates to screen codes only
 when drawing. Saving is then a direct copy, and loading does not have to
@@ -142,10 +143,14 @@ a non-destructive cursor is needed.
 ## POKEY keyboard
 
 - `CH` is `$02FC` (764); it holds the raw keyboard code and `$FF` when no key
-  is pending. `ATACHR` is `$02FB` (763); the OS puts the translated ATASCII
-  there.
-- Polling `CH` and reading `ATACHR`, then writing `CH=$FF`, is the classic
-  non-blocking text-input path. It also gets the OS repeat and click for free.
+  is pending. `ATACHR` is `$02FB` (763); the OS `K:` handler puts the
+  translated ATASCII there.
+- Polling `CH` alone and reading `ATACHR` directly does not work on a real
+  Atari: the keyboard IRQ only writes the raw code to `CH`. Open `K:` once on
+  IOCB #6, call GETCH only while `CH` is non-empty, and read `ATACHR`. That
+  keeps the call non-blocking and gets Shift, Ctrl, arrows, Caps Lock, the OS
+  repeat, and the click for free. `read-ch` in `text-lib.scm` does exactly
+  this.
 - `KBCODE` is `$D209` (53769); bits 0-5 are the scan code and bits 6-7 are
   Shift/Ctrl. `SKSTAT` is `$D20F` (53775); bit 2 is low while a non-modifier
   key is held.
@@ -189,10 +194,11 @@ Use block operations, not per-character CIO:
   delete).
 
 Scribe uses IOCB #7 (base `$03B0`, `X=$70`): filename at `$1D00`,
-one-record buffer at `$1D40`, and scratch bytes at `$1DC0/$1DC1`. That range
-sits between DOS 2.5's resident area (`$0700-$1CFB`) and the program at
-`$2000`. Scribe v2's record buffer is 65 bytes, so a 64-column line and its
-`$9B` terminator fit without touching the scratch.
+one-record buffer at `$1D40`, and scratch bytes at `$1DC0/$1DC1`. The `K:`
+input name used by `read-ch` shares the text-lib scratch at `$1DC2-$1DC4`.
+That range sits between DOS 2.5's resident area (`$0700-$1CFB`) and the
+program at `$2000`. Scribe v2's record buffer is 65 bytes, so a 64-column line
+and its `$9B` terminator fit without touching the scratch.
 
 ## 6502 techniques that matter
 
@@ -274,9 +280,13 @@ Scribe v2 keeps the same document model but replaces the text screen with a
   writes and a status redraw.
 - **The record buffer grows to 65 bytes.** A 64-column line plus `$9B` no
   longer fits the old 64-byte buffer. The CIO scratch moves to `$1DC0/$1DC1`.
-- **The document is 192 lines of 64 columns.** The line-pointer table still
-  moves one-byte slot numbers, not 12 KB of text. The visible window is 21
+- **The document is 168 lines of 64 columns.** The line-pointer table still
+  moves one-byte slot numbers, not 10.5 KB of text. The visible window is 21
   lines because the title and status/help rows are part of the 24-row grid.
+  The document starts at `$6600`; Scribe v2 redraws only affected rows: the
+  bitmap line routine clears a row and plots only characters through the last
+  non-space cell, while static title/help bars and unchanged status fields are
+  cached.
 
 The memory map, display list, and tests are in the
 [Scribe v2 guide](../apps/scribe2.md).

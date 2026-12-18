@@ -29,6 +29,34 @@ class CioFiles:
             addr += 1
         return out.decode("latin-1").upper()
 
+    def _key_ascii(self, cpu, raw):
+        """Emulate the XL/XE OS K: key-code-to-ATASCII translation."""
+        base = cpu.mem[0x79] | (cpu.mem[0x7A] << 8)
+        if not base:
+            raise RuntimeError("K: GETCH called without a KEYDEF table")
+        shift = raw & 0x40
+        ctrl = raw & 0x80
+        key = raw & 0x3F
+        if ctrl and shift:
+            return 0
+        if ctrl:
+            table = 2
+        elif shift:
+            table = 1
+        else:
+            normal = cpu.mem[base + key]
+            if 97 <= normal <= 122:
+                shflok = cpu.mem[702]
+                if shflok & 0x80:
+                    table = 2
+                elif shflok & 0x40:
+                    table = 1
+                else:
+                    table = 0
+            else:
+                table = 0
+        return cpu.mem[base + table * 64 + key]
+
     def progress(self):
         best = 0
         for kind, f, *rest in self.files.values():
@@ -49,7 +77,10 @@ class CioFiles:
         if cmd == 3:  # OPEN
             name = self._name(cpu, buf)
             mode = cpu.mem[base + 10]
-            if mode == 4:
+            if name == "K:":
+                self.files[x] = ("key",) if mode == 4 else ("bad",)
+                status = 1 if mode == 4 else 170
+            elif mode == 4:
                 if name.endswith("IN.S0"):
                     self.files[x] = ("in", open(self.input_path, "rb"))
                 elif name.endswith("LAYER1.BIN") and self.overlay is not None:
@@ -60,15 +91,23 @@ class CioFiles:
                     status = 170
             else:
                 self.files[x] = ("out", bytearray(), name)
-        elif cmd == 7:  # GET bytes
-            kind, f = self.files[x][0], self.files[x][1]
-            data = f.read(length)
-            self.total_read += len(data)
-            for i, b in enumerate(data):
-                cpu.mem[buf + i] = b
-            cpu.mem[base + 8] = len(data) & 0xFF
-            cpu.mem[base + 9] = len(data) >> 8
-            status = 1 if data else 136
+        elif cmd == 7:  # GETCH on K:, or GET bytes on a file
+            if x in self.files and self.files[x][0] == "key":
+                raw = cpu.mem[764]
+                if raw == 255:
+                    raise RuntimeError("K: GETCH would block with an empty CH")
+                cpu.mem[763] = self._key_ascii(cpu, raw)
+                cpu.mem[764] = 255
+                status = 1
+            else:
+                kind, f = self.files[x][0], self.files[x][1]
+                data = f.read(length)
+                self.total_read += len(data)
+                for i, b in enumerate(data):
+                    cpu.mem[buf + i] = b
+                cpu.mem[base + 8] = len(data) & 0xFF
+                cpu.mem[base + 9] = len(data) >> 8
+                status = 1 if data else 136
         elif cmd == 5:  # GET record, stopping at ATASCII EOL
             kind, f = self.files[x][0], self.files[x][1]
             data = bytearray()
@@ -100,7 +139,7 @@ class CioFiles:
                 self.named[name] = data
                 if name.endswith("OUT.COM"):
                     open(os.path.join(self.workdir, "OUT.COM"), "wb").write(data)
-            else:
+            elif item[0] == "in":
                 item[1].close()
         else:
             status = 1

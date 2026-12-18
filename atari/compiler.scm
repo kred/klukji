@@ -57,22 +57,22 @@
 (define TEMP4 #x83)
 (define ZP-START #x84)
 
-;; 16-bit expression scratch lives below the generated code so the Atari OS
-;; floating-point registers at $D4-$E5 remain available to float operations.
-(define WACC #x1B00)
-(define WOP #x1B02)
-(define WTMP #x1B04)
-(define WTMP2 #x1B06)
-(define WCNT #x1B08)
-(define HEAP-PTR #x1B0A)
-;; String/symbol runtime scratch.  These are above the word temporaries and
-;; below the heap, and are not touched by the allocator.
-(define STR-A #x1B0C)
-(define STR-B #x1B0E)
-(define STR-DEST #x1B10)
-(define STR-LEN #x1B12)
-(define STR-RESULT #x1B14)
-(define STR-LEN2 #x1B16)
+;; 16-bit expression scratch and string/symbol runtime scratch live in page 6
+;; ($0600-$06FF).  The Atari OS leaves page 6 free for user programs, and
+;; DOS 2.5 owns $0700-$1CFB, so keeping these below $0700 avoids corrupting
+;; DOS buffers while leaving the OS floating-point registers at $D4-$E5 free.
+(define WACC #x0600)
+(define WOP #x0602)
+(define WTMP #x0604)
+(define WTMP2 #x0606)
+(define WCNT #x0608)
+(define HEAP-PTR #x060A)
+(define STR-A #x060C)
+(define STR-B #x060E)
+(define STR-DEST #x0610)
+(define STR-LEN #x0612)
+(define STR-RESULT #x0614)
+(define STR-LEN2 #x0616)
 (define HEAP-BASE
   (let ((value (get-environment-variable "KLUKJI_HEAP_BASE")))
     (if value (string->number value) #x7000)))
@@ -111,10 +111,10 @@
 (define CLOSURE-NEXT #xD1)   ; next dynamic closure id
 (define CLOSURE-PTR-LO #xD2) ; current closure entry pointer
 (define CLOSURE-PTR-HI #xD3)
-(define ARG-BASE #x0AE0)     ; uniform 12-argument block
-(define CALL-ID #x0AD0)
-(define SAVED-CLO-LO #x0AEE)
-(define SAVED-CLO-HI #x0AEF)
+(define ARG-BASE #x0620)     ; uniform 12-argument block in page 6
+(define CALL-ID #x0618)
+(define SAVED-CLO-LO #x0619)
+(define SAVED-CLO-HI #x061A)
 (define MAX-CLOSURE-ARGS 12)
 
 (define last-lowered-forms '())

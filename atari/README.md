@@ -20,6 +20,8 @@ make test-scribe2-dos # Scribe v2 65-byte record on a real DOS 2.5 ATR
 make test-abacus     # spreadsheet editing, formulas, save/load
 make test-abacus-dos # spreadsheet load/save on a real DOS 2.5 ATR
 make test-easel      # paint tools, bitmap, PMG cursor, .MIC save/load
+make test-real-apps  # host apps: keyboard playback + DOS 2.5 ATR checks
+make test-real-k0-apps # K0 apps: the same playback (run make k0 first)
 make clean
 ```
 
@@ -102,4 +104,5 @@ Scribe v2 tests:             1 suite + DOS round-trip passed
 Abacus tests:                1 suite + DOS round-trip passed
 Easel tests:                 1 suite passed
 mutation suite:             10/10 killed (100%)
+real keyboard/DOS playback:  host and K0 apps passed
 ```

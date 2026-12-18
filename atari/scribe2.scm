@@ -5,13 +5,13 @@
 ;;; so the grid is 64 columns by 24 rows.  The top row is a title bar, rows
 ;;; 1..21 are the document window, and rows 22/23 are status and help bars.
 ;;;
-;;; The document is 192 lines of 64 columns at $6600.  Two tables at $C200
-;;; map logical lines to physical 64-byte slots and slots to addresses; a
-;;; free stack makes line insert/delete cheap.  The bitmap is at $A000 with
-;;; the usual 16-byte hole at $AFF0 and a second LMS at $B000.  The display
-;;; list is at $BE10, the font at $BF00, and the shift/mask/row tables at
-;;; $9600-$98FF, with the shifted-high table at $9F00.  The compiler's
-;;; static arena lives at $9900-$9DFF.
+;;; The document is 168 lines of 64 columns at $6600-$8FFF.  Two tables at
+;;; $9300 map logical lines to physical 64-byte slots and slots to addresses;
+;;; a free stack at $9540 makes line insert/delete cheap.  The bitmap is at
+;;; $A000 with the usual 16-byte hole at $AFF0 and a second LMS at $B000.
+;;; The display list is at $BE10, the font at $9000-$92FF, and the
+;;; shift/mask/row tables at $9600-$98FF, with the shifted-high table at
+;;; $9F00.  The compiler's static arena lives at $9900-$9DFF.
 ;;;
 ;;; Keys: arrows move, RETURN splits a line, BACKSPACE deletes left,
 ;;; CTRL+D deletes a line, CTRL+S saves, CTRL+O opens, CTRL+T toggles the
@@ -24,7 +24,7 @@
  ;; scratch lives in the static arena so the parameter and expression
  ;; temporaries keep room to work.
  ;; ------------------------------------------------------------------
- (define cur-line 0)           ; absolute line, 0..191
+ (define cur-line 0)           ; absolute line, 0..167
  (define cur-col 0)            ; column, 0..63
  (define top-line 0)           ; first visible line
  (define old-line 0)
@@ -39,7 +39,7 @@
  (define len 0)
  (define done 0)
  (define line-count 1)
- (define free-sp 191)
+ (define free-sp 167)
  (define new-slot 0)
  (define slot 0)
  (define-abs c 0)
@@ -57,6 +57,16 @@
  (define-abs newlo 0)
  (define-abs ridx 0)
  (define-abs col 0)
+ ;; Cached screen state: only changed status cells are repainted, and the
+ ;; title/help bars are skipped when their contents and bitmap are intact.
+ (define-abs st-line 255)
+ (define-abs st-col 255)
+ (define-abs st-mod 255)
+ (define-abs st-theme 255)
+ (define-abs st-valid 0)
+ (define-abs shown-mod 255)
+ (define-abs title-dirty 1)
+ (define-abs help-dirty 1)
  (define-abs-word ba 0)
  (define-abs-word paddr 0)
  (define-abs-word rowbase 0)
@@ -67,8 +77,8 @@
  ;; ------------------------------------------------------------------
  ;; Memory map constants.
  ;; ------------------------------------------------------------------
- ;; $C200 line map, $C2C0 slot low, $C380 slot high, $C440 free stack.
- ;; $6600 document, $BF00 font, $9F00 shifted high, $9600 shifted low,
+ ;; $9300 line map, $93C0 slot low, $9480 slot high, $9540 free stack.
+ ;; $6600 document, $9000 font, $9F00 shifted high, $9600 shifted low,
  ;; $9700 row low, $97C0 row high, $9880 masks, $9E00 line cache,
  ;; $9E40 column byte, $9E80 column bit, $A000 bitmap, $BE10 display list.
 
@@ -85,27 +95,27 @@
  ;; ------------------------------------------------------------------
  (define (init-buffer-table)
    (let ((i 0))
-     (while (< i 192)
-       (aset! 49664 i i)                  ; logical line -> physical slot
+     (while (< i 168)
+       (aset! 37632 i i)                  ; logical line -> physical slot
        (set! i (1+ i))))
    (let-word ((addr 26112))               ; $6600
      (let ((i 0))
-       (while (< i 192)
-         (aset! 49856 i (wlow addr))      ; slot -> address low
-         (aset! 50048 i (whigh addr))     ; slot -> address high
+       (while (< i 168)
+         (aset! 37824 i (wlow addr))      ; slot -> address low
+         (aset! 38016 i (whigh addr))     ; slot -> address high
          (set-word! addr (w+ addr 64))
          (set! i (1+ i)))))
    (let ((i 1))
-     (while (< i 192)
-       (aset! 50240 (- i 1) i)            ; free slot stack
+     (while (< i 168)
+       (aset! 38208 (- i 1) i)            ; free slot stack
        (set! i (1+ i))))
    (set! line-count 1)
-   (set! free-sp 191)
+   (set! free-sp 167)
    (return 0))
 
  (define (buf-addr line col)
-   (set! slot (abyte 49664 line))
-   (set-word! ba (wbytes (abyte 49856 slot) (abyte 50048 slot)))
+   (set! slot (abyte 37632 line))
+   (set-word! ba (wbytes (abyte 37824 slot) (abyte 38016 slot)))
    (set-word! ba (w+ ba (wbytes col 0)))
    (return 0))
 
@@ -118,10 +128,10 @@
    (mem-write (whigh ba) (wlow ba) value)
    (return 0))
 
- ;; Fill the 192 x 64 document area with spaces.  It is 48 full pages.
+ ;; Fill the 168 x 64 document area with spaces.  It is 42 full pages.
  (define (clear-buffer)
    (let ((p 0) (o 0))
-     (while (< p 48)
+     (while (< p 42)
        (set! o 0)
        (while (< o 255)
          (mem-write (+ 102 p) o 32)       ; $66 + p
@@ -152,24 +162,24 @@
  (define (insert-line at)
    (if (zero? free-sp) (return 0))
    (set! free-sp (1- free-sp))
-   (set! new-slot (abyte 50240 free-sp))
-   (let ((n 190))
+   (set! new-slot (abyte 38208 free-sp))
+   (let ((n 166))
      (while (>= n at)
-       (aset! 49664 (+ n 1) (abyte 49664 n))
+       (aset! 37632 (+ n 1) (abyte 37632 n))
        (set! n (1- n))))
-   (aset! 49664 at new-slot)
+   (aset! 37632 at new-slot)
    (call clear-line at)
    (set! line-count (1+ line-count))
    (return 1))
 
  (define (delete-line at)
-   (aset! 50240 free-sp (abyte 49664 at))
+   (aset! 38208 free-sp (abyte 37632 at))
    (set! free-sp (1+ free-sp))
    (let ((n at))
-     (while (< n 191)
-       (aset! 49664 n (abyte 49664 (+ n 1)))
+     (while (< n 167)
+       (aset! 37632 n (abyte 37632 (+ n 1)))
        (set! n (1+ n))))
-   (aset! 49664 191 255)
+   (aset! 37632 167 255)
    (set! line-count (1- line-count))
    (return 0))
 
@@ -181,22 +191,22 @@
  (define (copy-font-0 lo hi)
    (let ((i 0))
      (while (< i 192)
-       (aset! 48896 i (call str-byte lo hi i))     ; $BF00
+       (aset! 36864 i (call str-byte lo hi i))     ; $9000
        (set! i (1+ i)))))
  (define (copy-font-1 lo hi)
    (let ((i 0))
      (while (< i 192)
-       (aset! 49088 i (call str-byte lo hi i))     ; $BFC0
+       (aset! 37056 i (call str-byte lo hi i))     ; $90C0
        (set! i (1+ i)))))
  (define (copy-font-2 lo hi)
    (let ((i 0))
      (while (< i 192)
-       (aset! 49280 i (call str-byte lo hi i))     ; $C080
+       (aset! 37248 i (call str-byte lo hi i))     ; $9180
        (set! i (1+ i)))))
  (define (copy-font-3 lo hi)
    (let ((i 0))
      (while (< i 192)
-       (aset! 49472 i (call str-byte lo hi i))     ; $C140
+       (aset! 37440 i (call str-byte lo hi i))     ; $9240
        (set! i (1+ i)))))
 
  (define (s2-init-font)
@@ -231,8 +241,8 @@
        (aset! 39056 i (- 255 (abyte 39040 i)))   ; inverse high
        (aset! 39064 i (- 255 (abyte 39048 i)))   ; inverse low
        (set! i (1+ i))))
-   ;; Font row bases: $BF00 + g*96, one 96-byte row per glyph row.
-   (let-word ((addr 48896))
+   ;; Font row bases: $9000 + g*96, one 96-byte row per glyph row.
+   (let-word ((addr 36864))
      (let ((g 0))
        (while (< g 8)
          (aset! 39072 g (wlow addr))             ; $98A0
@@ -305,40 +315,38 @@
        (begin (call set-color! 4 14) (call set-color! 1 0))))
 
  (define (clear-bitmap)
-   (let ((r 0) (c 0))
-     (while (< r 192)
-       (call row-address r)
-       (set! c 0)
-       (while (< c 40)
-         (mem-write (whigh paddr) (wlow paddr) 0)
-         (set-word! paddr (w+ paddr 1))
-         (set! c (1+ c)))
-       (set! r (1+ r)))))
+   (let ((r 0))
+     (while (< r 24)
+       (call clear-screen-row r)
+       (set! r (1+ r))))
+   (set! st-valid 0)
+   (set! title-dirty 1)
+   (set! help-dirty 1))
 
  ;; ------------------------------------------------------------------
  ;; Glyph plotting.  pat is a five-bit row; the shift tables already
  ;; place it at the cell's bit offset, and the masks preserve the
  ;; neighbouring cells and the rest of the scanline.
  ;; ------------------------------------------------------------------
- (define-macro (plot-glyph-row)
-   `(begin
-      (set! off (abyte 40576 col))
-      (set! boff (abyte 40512 col))
-      (set! idx (+ (* off 32) pat))
-      (set! mhi (abyte 39040 off))
-      (set! mlo (abyte 39048 off))
-      (set-word! paddr (w+ rowbase (wbytes boff 0)))
-      (set! oldhi (mem-read (whigh paddr) (wlow paddr)))
-      (set! newhi (bor (band oldhi (abyte 39056 off))
-                       (band (abyte 40704 idx) mhi)))
-      (mem-write (whigh paddr) (wlow paddr) newhi)
-      (if (> off 3)
-          (begin
-            (set-word! paddr (w+ paddr 1))
-            (set! oldlo (mem-read (whigh paddr) (wlow paddr)))
-            (set! newlo (bor (band oldlo (abyte 39064 off))
-                             (band (abyte 38400 idx) mlo)))
-            (mem-write (whigh paddr) (wlow paddr) newlo)))))
+ (define (plot-glyph-row c)
+   (set! off (abyte 40576 c))
+   (set! boff (abyte 40512 c))
+   (set! idx (+ (* off 32) pat))
+   (set! mhi (abyte 39040 off))
+   (set! mlo (abyte 39048 off))
+   (set-word! paddr (w+ rowbase (wbytes boff 0)))
+   (set! oldhi (mem-read (whigh paddr) (wlow paddr)))
+   (set! newhi (bor (band oldhi (abyte 39056 off))
+                    (band (abyte 40704 idx) mhi)))
+   (mem-write (whigh paddr) (wlow paddr) newhi)
+   (if (> off 3)
+       (begin
+         (set-word! paddr (w+ paddr 1))
+         (set! oldlo (mem-read (whigh paddr) (wlow paddr)))
+         (set! newlo (bor (band oldlo (abyte 39064 off))
+                          (band (abyte 38400 idx) mlo)))
+         (mem-write (whigh paddr) (wlow paddr) newlo)))
+   (return 0))
 
  (define (bmp-cell col row glyph inverse)
    (set! g 0)
@@ -350,7 +358,7 @@
      (set! pat (mem-read (whigh paddr) (wlow paddr)))
      (if (not (zero? inverse))
          (set! pat (- 31 pat)))
-     (plot-glyph-row)
+     (call plot-glyph-row col)
      (set! g (1+ g)))
    (return 0))
 
@@ -367,62 +375,67 @@
        (set! i (1+ i))))
    (return 0))
 
- ;; Fill one 320-pixel scanline of a text row with foreground pixels.
- (define (bmp-bar row)
+ ;; Fill one 320-pixel scanline of a text row with a byte value.
+ (define (fill-screen-row row value)
    (set! g 0)
    (while (< g 8)
      (set! ridx (+ (* row 8) g))
      (set-word! paddr (wbytes (abyte 38656 ridx) (abyte 38848 ridx)))
      (set! c 0)
      (while (< c 40)
-       (mem-write (whigh paddr) (wlow paddr) 255)
+       (mem-write (whigh paddr) (wlow paddr) value)
        (set-word! paddr (w+ paddr 1))
        (set! c (1+ c)))
-     (set! g (1+ g))))
+     (set! g (1+ g)))
+   (return 0))
+
+ (define (bmp-bar row)
+   (call fill-screen-row row 255)
+   (return 0))
 
  (define (clear-screen-row row)
-   (set! g 0)
-   (while (< g 8)
-     (set! ridx (+ (* row 8) g))
-     (set-word! paddr (wbytes (abyte 38656 ridx) (abyte 38848 ridx)))
-     (set! c 0)
-     (while (< c 40)
-       (mem-write (whigh paddr) (wlow paddr) 0)
-       (set-word! paddr (w+ paddr 1))
-       (set! c (1+ c)))
-     (set! g (1+ g))))
+   (call fill-screen-row row 0)
+   (return 0))
 
  ;; Draw one 64-column document line.  The characters are cached first so
- ;; the eight scanline passes do not re-read the buffer 512 times.
- (define (bmp-line line srow inverse)
-   (set! col 0)
-   (while (< col 64)
-     (set! ch (call buf-get line col))
-     (if (< ch 32) (set! ch 32))
-     (if (> ch 127) (set! ch 127))
-     (aset! 40448 col ch)                ; $9E00 line cache
-     (set! col (1+ col)))
-   (set! g 0)
-   (while (< g 8)
-     (set! ridx (+ (* srow 8) g))
-     (set-word! rowbase (wbytes (abyte 38656 ridx) (abyte 38848 ridx)))
-     (set-word! fontbase (wbytes (abyte 39072 g) (abyte 39080 g)))
+ ;; the eight scanline passes do not re-read the buffer 512 times.  The row
+ ;; is cleared once and only cells up to the last non-space character are
+ ;; plotted, which keeps typing in a short line responsive.
+ (define (bmp-line line srow)
+   (let ((extent 0))
      (set! col 0)
      (while (< col 64)
-       (set! ch (abyte 40448 col))
-       (set-word! paddr (w+ fontbase (wbytes (- ch 32) 0)))
-       (set! pat (mem-read (whigh paddr) (wlow paddr)))
-       (if (not (zero? inverse))
-           (set! pat (- 31 pat)))
-       (plot-glyph-row)
+       (set! ch (call buf-get line col))
+       (if (< ch 32) (set! ch 32))
+       (if (> ch 127) (set! ch 127))
+       (aset! 40448 col ch)                ; $9E00 line cache
+       (if (not (= ch 32)) (set! extent (1+ col)))
        (set! col (1+ col)))
-     (set! g (1+ g)))
+     (call clear-screen-row srow)
+     (if (> extent 0)
+         (begin
+           (set! g 0)
+           (while (< g 8)
+             (set! ridx (+ (* srow 8) g))
+             (set-word! rowbase (wbytes (abyte 38656 ridx) (abyte 38848 ridx)))
+             (set-word! fontbase (wbytes (abyte 39072 g) (abyte 39080 g)))
+             (set! col 0)
+             (while (< col extent)
+               (set! ch (abyte 40448 col))
+               (if (not (= ch 32))
+                   (begin
+                     (set-word! paddr (w+ fontbase (wbytes (- ch 32) 0)))
+                     (set! pat (mem-read (whigh paddr) (wlow paddr)))
+                     (call plot-glyph-row col))
+                   0)
+               (set! col (1+ col)))
+             (set! g (1+ g))))))
    (return 0))
 
  (define (draw-editor-line line srow)
    (if (>= line line-count)
        (call clear-screen-row srow)
-       (call bmp-line line srow 0))
+       (call bmp-line line srow))
    (return 0))
 
  (define (draw-editor)
@@ -439,7 +452,21 @@
        (call bmp-char (+ 12 i) 0 (call filename-char i) 1)
        (set! i (1+ i))))
    (if (not (zero? modified))
-       (text-inv 63 0 "*")))
+       (text-inv 63 0 "*"))
+   (set! shown-mod modified)
+   (set! title-dirty 0))
+
+ ;; Repaint the whole title bar only when its filename or bitmap changed;
+ ;; otherwise only add or remove the modified marker cell.
+ (define (sync-title)
+   (if (not (zero? title-dirty))
+       (call draw-title)
+       (if (not (= shown-mod modified))
+           (begin
+             (if (not (zero? modified))
+                 (text-inv 63 0 "*")
+                 (call bmp-char 63 0 32 1))
+             (set! shown-mod modified)))))
 
  (define (s2-digit-inv x y digit)
    (call bmp-char x y (+ 48 (band digit 15)) 1))
@@ -449,22 +476,44 @@
    (call s2-digit-inv (+ x 1) y (quotient (modulo n 100) 10))
    (call s2-digit-inv (+ x 2) y (modulo n 10)))
 
+ (define (status-mod)
+   (set-word! msg (if (not (zero? modified)) "MOD" "   "))
+   (call bmp-text 23 22 (wlow msg) (whigh msg) 1))
+
+ (define (status-theme)
+   (set-word! msg (if (zero? theme) "DARK " "LIGHT"))
+   (call bmp-text 30 22 (wlow msg) (whigh msg) 1))
+
  (define (draw-status)
-   (call bmp-bar 22)
-   (text-inv 0 22 "LINE")
-   (call s2-number-inv 5 22 (+ cur-line 1))
-   (text-inv 9 22 "COL")
-   (call s2-number-inv 13 22 (+ cur-col 1))
-   (text-inv 17 22 "INS")
-   (if (not (zero? modified))
-       (text-inv 23 22 "MOD"))
-   (if (zero? theme)
-       (text-inv 30 22 "DARK")
-       (text-inv 30 22 "LIGHT")))
+   (if (zero? st-valid)
+       (begin
+         (call bmp-bar 22)
+         (text-inv 0 22 "LINE     COL     INS")
+         (set! st-valid 1)
+         (set! st-line 255)
+         (set! st-col 255)
+         (set! st-mod 255)
+         (set! st-theme 255))
+       0)
+   (if (not (= cur-line st-line))
+       (call s2-number-inv 5 22 (+ cur-line 1))
+       0)
+   (if (not (= cur-col st-col))
+       (call s2-number-inv 13 22 (+ cur-col 1))
+       0)
+   (if (not (= modified st-mod)) (call status-mod) 0)
+   (if (not (= theme st-theme)) (call status-theme) 0)
+   (set! st-line cur-line)
+   (set! st-col cur-col)
+   (set! st-mod modified)
+   (set! st-theme theme))
 
  (define (draw-help)
-   (call bmp-bar 23)
-   (text-inv 0 23 "^S SAVE ^O OPEN ^N NEW ^T THEME ^H HELP ^Q QUIT"))
+   (if (not (zero? help-dirty))
+       (begin
+         (call bmp-bar 23)
+         (text-inv 0 23 "^S SAVE ^O OPEN ^N NEW ^T THEME ^H HELP ^Q QUIT")
+         (set! help-dirty 0))))
 
  (define (draw-cursor)
    (call bmp-char cur-col (+ (- cur-line top-line) 1)
@@ -476,7 +525,7 @@
              (call buf-get old-line old-col) 0)))
 
  (define (redraw)
-   (call draw-title)
+   (call sync-title)
    (call draw-editor)
    (call draw-status)
    (call draw-help)
@@ -488,7 +537,7 @@
 
  (define (redraw-current)
    (call redraw-line cur-line)
-   (call draw-title)
+   (call sync-title)
    (call draw-status)
    (call draw-cursor))
 
@@ -499,7 +548,7 @@
    (if (< cur-line top-line) (set! top-line cur-line))
    (if (> cur-line (+ top-line 20))
        (set! top-line (- cur-line 20)))
-   (if (> top-line 171) (set! top-line 171)))
+   (if (> top-line 147) (set! top-line 147)))
 
  (define (move-done)
    (call scroll-view)
@@ -529,7 +578,7 @@
    (call redraw-current))
 
  (define (newline)
-   (if (< cur-line 191)
+   (if (< cur-line 167)
        (begin
          (set! ok (call insert-line (+ cur-line 1)))
          (if (not (zero? ok))
@@ -543,8 +592,17 @@
                (set! cur-line (1+ cur-line))
                (set! cur-col 0)
                (set! modified 1)
+               (set! old-top top-line)
                (call scroll-view)
-               (call redraw))))))
+               (if (not (= old-top top-line))
+                   (call redraw)
+                   (begin
+                     (call redraw-line (- cur-line 1))
+                     (call redraw-line cur-line)
+                     (call draw-help)
+                     (call sync-title)
+                     (call draw-status)
+                     (call draw-cursor))))))))
 
  (define (backspace)
    (if (> cur-col 0)
@@ -629,6 +687,7 @@
      (return 0)))
 
  (define (save-file)
+   (set! help-dirty 1)
    (set! ok (call cio-open-buf 8))
    (if (>= ok 128)
        (begin
@@ -659,6 +718,7 @@
                (text-inv 40 23 "SAVE ERR"))))))
 
  (define (load-file)
+   (set! help-dirty 1)
    (set! ok (call cio-open-buf 4))
    (if (>= ok 128)
        (begin
@@ -669,7 +729,7 @@
          (call init-buffer-table)
          (set! n 0)
          (set! done 0)
-         (while (and (< n 192) (zero? done))
+         (while (and (< n 168) (zero? done))
            (set! len (call cio-read-record 65))
            (if (>= cio-last 128)
                (set! done 1)
@@ -690,10 +750,10 @@
          (call cio-close)
          (set! line-count n)
          (if (< line-count 1) (set! line-count 1))
-         (set! free-sp (- 192 line-count))
+         (set! free-sp (- 168 line-count))
          (let ((i 0))
            (while (< i free-sp)
-             (aset! 50240 i (+ line-count i))
+             (aset! 38208 i (+ line-count i))
              (set! i (1+ i))))
          (set! cur-line 0)
          (set! cur-col 0)
@@ -725,6 +785,8 @@
        (call bmp-char (+ 6 fn-pos) row 32 1)))
 
  (define (s2-prompt-filename row)
+   (set! title-dirty 1)
+   (set! help-dirty 1)
    (set! fn-len (call filename-length))
    (set! fn-pos fn-len)
    (call s2-filename-draw row)

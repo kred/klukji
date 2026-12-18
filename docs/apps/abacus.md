@@ -30,8 +30,8 @@ make abacus.com
 atari800 -xl -nobasic -run abacus.com
 ```
 
-The program is linked at `$2000`. The current host build is 19,882 bytes of
-code and ends at `$6DA9`; the K0 build ends at `$9821` below its `$9900`
+The program is linked at `$2000`. The current host build is 19,969 bytes of
+code and ends at `$6E00`; the K0 build ends at `$987F` below its `$9900`
 limit. The screen is at `$9E00`, and cell storage starts at `$A300`. It uses
 72 of the 75 zero-page bytes.
 
@@ -159,12 +159,16 @@ edit longer expressions, and optional fixed-point or FP values.
 
 ```sh
 make test-abacus
+make test-real-apps   # needs atari800, atr, selfhost/dos25.atr
 ```
 
 The headless test builds `abacus.com`, runs it in the project's 6502
-interpreter with the CIO harness, and checks editing, arithmetic, every range
-function, labels, error cells, cycle detection, save/load, save-as, Esc, and
-the help reminder.
+interpreter with the CIO harness (raw keys in `CH`, OS `K:` translation in
+`CioFiles`), and checks editing, arithmetic, every range function, labels,
+error cells, cycle detection, save/load, save-as, Esc, and the help reminder.
+`make test-real-apps` drives the real host binary under DOS 2.5 with keyboard
+playback: typing cells and formulas, moving with the arrows, saving the sheet,
+and checking the fetched file and clean disk.
 
 ## See also
 

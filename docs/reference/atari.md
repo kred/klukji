@@ -21,6 +21,10 @@ and [Library Reference](library.md).
 | `$00D4-$00E5` | 18 B | OS FP registers FR0/FR1 (float programs) |
 | `$00E6-$00FF` | 26 B | OS FP workspace (avoid unless using floats) |
 | `$0100-$01FF` | 256 B | 6502 stack |
+| `$0600-$0617` | 24 B | compiler word/string runtime scratch |
+| `$0618-$061A` | 3 B | closure call ID and saved closure pointer |
+| `$0620-$062B` | 12 B | `funcall` argument block |
+| `$0700-$1CFB` | 5,628 B | DOS 2.5 resident memory (user programs avoid it) |
 | `$0800-$08C7` | 200 B | Tetris board (10×20 cells) |
 | `$08D0-$08D6` | 7 B | shuffled seven-bag |
 | `$08DA-$08DC` | 3 B | keyboard scan/repeat state |
@@ -32,9 +36,7 @@ and [Library Reference](library.md).
 | `$0980-$098F` | 16 B | display-list builder state |
 | `$0990-$099F` | 16 B | effect overlay and IRQ scratch |
 | `$0A00-$0ACF` | 208 B | packed music score |
-| `$0AD0-$0AEF` | 32 B | closure call id, argument block, saved pointer |
 | `$0B00-$1AFF` | 4 KB | 256-entry closure table (16 B each) |
-| `$1B00-$1B0B` | 12 B | word-expression and heap-pointer scratch |
 | `$2000-$6EA0` | 20,129 B | current generated code |
 | `$7000-$7FFF` | 4 KB | Klukji heap (when heap features are used) |
 | `$8000-$83BF` | 960 B | visible screen (40×24) |
@@ -52,10 +54,10 @@ upper memory in different ways:
 
 | Application | Code ends | Application memory |
 |---|---|---|
-| Scribe | `$46D9` (9,946 B) | document `$6000-$73FF`; line tables `$5D80-$5F7F`; screen `$8000` |
-| Scribe v2 | `$59EC` (14,829 B) | document `$6600-$95FF`; line tables `$C200-$C4FF`; font `$BF00-$C1FF`; shift/row/mask tables `$9600-$98AF` and shifted high `$9F00-$9FFF`; static arena `$9900-$9DFF`; bitmap `$A000-$AFEF` and `$B000-$BE0F`; display list `$BE10` |
-| Abacus | `$6DA9` (19,882 B) | screen `$9E00-$A1BF`; display list `$A200`; cell text `$A300-$A9BF`; values `$AA00/$AA80`; flags `$AB00`; edit buffer `$AB80` |
-| Easel | `$68CC` (18,637 B) | fill stack `$8500-$88FF`; PMG base `$8000`; display list `$8C00`; bitmap `$A000-$B90F` with a 16-byte hole at `$AFF0`; text rows `$BA00` |
+| Scribe | `$4730` (10,033 B) | document `$6000-$73FF`; line tables `$5D80-$5F7F`; screen `$8000-$83BF` |
+| Scribe v2 | `$587A` (14,459 B) | document `$6600-$8FFF` (168 lines × 64 columns); font `$9000-$92FF`; line tables `$9300-$95FF`; shift/row/mask tables `$9600-$98FF` and shifted high `$9F00-$9FFF`; static arena `$9900-$9DFF`; line cache and column tables `$9E00-$9EBF`; bitmap `$A000-$AFEF` and `$B000-$BE0F`; display list `$BE10-$BED9` |
+| Abacus | `$6E00` (19,969 B) | screen `$9E00-$A1BF`; display list `$A200-$A21F`; cell text `$A300-$A9BF`; values `$AA00/$AA80`; flags `$AB00`; edit buffer `$AB80` |
+| Easel | `$6928` (18,729 B) | fill stack `$8500-$88FF`; PMG base `$8000` (player 0 data `$8400`); display list `$8C00-$8CAF`; bitmap `$A000-$AFEF` and `$B000-$B90F` with a 16-byte hole at `$AFF0`; text rows `$BA00-$BA9F` |
 
 Easel's bitmap is split because a mode-E scan line cannot cross a 4K
 boundary. Its display list reloads the screen pointer with LMS at `$B000`.
@@ -64,7 +66,10 @@ boundary. Its display list reloads the screen pointer with LMS at `$B000`.
 
 - `$0000-$00FF`: zero page, fast one-byte addresses.
 - `$0100-$01FF`: hardware stack.
-- `$0200-$07FF`: low RAM.
+- `$0200-$07FF`: low RAM (DOS 2.5 uses `$0700-$1CFB` when resident).
+- `$A000-$BFFF`: RAM when no cartridge is mapped there.
+- `$C000-$CFFF`: XL/XE OS ROM; writes are ignored and reads return ROM, so
+  never place code, fonts, tables, or data here.
 - `$D000-$D7FF`: GTIA, ANTIC, POKEY, PIA.
 - `$D800-$DFFF`: OS floating-point package.
 - `$E000-$FFFF`: OS ROM.
@@ -173,7 +178,7 @@ may not cross a 4K boundary.
 
 Scribe v2 uses COLPF1 for the 1 bits and COLBK for the 0 bits. Its dark theme
 is COLPF1 `$0E` on COLBK `$00`; the light theme swaps them. The 5×8 cell is
-drawn from a row-major 4×6 glyph table at `$BF00`, with pre-shifted pattern
+drawn from a row-major 4×6 glyph table at `$9000-$92FF`, with pre-shifted pattern
 tables at `$9F00/$9600` and masks at `$9880`. The application memory map is
 in the [Scribe v2 guide](../apps/scribe2.md).
 
@@ -376,9 +381,13 @@ against actual spawns, not against a hard-coded bag.
 - `KBCODE` (`$D209` / 53769) holds the scanned key code.
 - `SKSTAT` (`$D20F` / 53775) bit 2 is the any-key/scan status.
 - `CH` (`$02FC` / 764) holds the raw keyboard code, `$FF` when no key is
-  pending; `ATACHR` (`$02FB` / 763) holds the translated ATASCII. Clear
-  `CH` after reading to consume the key. `read-ch` in `text-lib.scm` does
-  this for text applications.
+  pending; bits 7 and 6 are Ctrl and Shift and bits 5..0 are the hardware
+  key. It is not ATASCII.
+- `ATACHR` (`$02FB` / 763) receives the translated ATASCII only when the OS
+  `K:` handler processes a pending `CH` through CIO GETCH. `read-ch` in
+  `text-lib.scm` opens `K:` once on IOCB #6, calls GETCH only when `CH` is
+  non-empty, and returns `ATACHR`; polling `CH` while reading `ATACHR`
+  directly returns stale or zero data on a real Atari.
 - `CONSOL` (`$D01F` / 53279) reads START/SELECT/OPTION.
 - Joystick port 1 directions: `PORTA` (`$D300` / 54016) low nibble.
 - Joystick port 2: high nibble.
@@ -434,12 +443,12 @@ the heap and about 4.4 KB below `$8000`.
 ## Current budgets
 
 ```text
-Tetris:  code $2000-$6EA0, 20,129 bytes, 73 / 75 zero-page bytes
-Scribe:  code $2000-$46D9,  9,946 bytes, 70 / 75 zero-page bytes
-Scribe v2: code $2000-$59EC, 14,829 bytes, 67 / 75 zero-page bytes,
-           37 / 1,280 static-arena bytes
-Abacus:  code $2000-$6DA9, 19,882 bytes, 72 / 75 zero-page bytes
-Easel:   code $2000-$68CC, 18,637 bytes, 64 / 75 zero-page bytes
+Tetris:    code $2000-$6EA0, 20,129 bytes, 73 / 75 zero-page bytes
+Scribe:    code $2000-$4730, 10,033 bytes, 70 / 75 zero-page bytes
+Scribe v2: code $2000-$587A, 14,459 bytes, 73 / 75 zero-page bytes,
+           45 / 1,280 static-arena bytes
+Abacus:    code $2000-$6E00, 19,969 bytes, 72 / 75 zero-page bytes
+Easel:     code $2000-$6928, 18,729 bytes, 64 / 75 zero-page bytes
 ```
 
 When adding code or globals, check these budgets before assuming a feature will

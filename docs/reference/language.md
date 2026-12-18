@@ -461,7 +461,8 @@ actually used as values receive static closure entries.
 - Recursive procedures and recursive closures receive re-entrant wrappers.
 
 The closure table is at `$0B00-$1AFF` (16 bytes per entry). The shared argument
-block is `$0AE0`; `$D1` holds the next ID; `$D2/$D3` hold the current closure
+block is `$0620-$062B` in page 6; `$0618-$061A` hold the closure call ID and
+saved pointer, `$D1` holds the next ID, and `$D2/$D3` hold the current closure
 pointer.
 
 Caveats:
@@ -761,7 +762,7 @@ Heap allocation is used by `cons`, `list`, `vector`, quoted lists, and float
 literals. The heap occupies `$7000-$7FFF` (4 KB). There is no garbage
 collector; allocations persist for the life of the program.
 
-- The heap pointer is a 16-bit value in `$1B0A/$1B0B`.
+- The heap pointer is a 16-bit value in `$060A/$060B`.
 - Allocation returns `0` when the heap would reach `$8000`.
 - When heap features are used, generated code must end below `$7000`; the
   compiler checks this.
@@ -779,7 +780,10 @@ $CF/$D0     screen pointer
 $D1-$D3     closure runtime
 $D4-$E5     Atari OS FP registers FR0/FR1 (float programs)
 $E6-$FF     OS FP workspace (float programs)
-$1B00-$1B0B word/heap scratch
+
+$0600-$0617  page 6 word/string scratch
+$0618-$061A  page 6 closure call state
+$0620-$062B  page 6 funcall argument block
 ```
 
 The compiler reports zero-page exhaustion as a compile-time error. The current

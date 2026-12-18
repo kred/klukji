@@ -10,11 +10,13 @@ The 6502 sees 64 KB, `$0000-$FFFF`. On an Atari XL/XE:
 
 - `$0000-$00FF` is zero page, fast one-byte addresses.
 - `$0100-$01FF` is the hardware stack.
-- `$0200-$07FF` is low RAM.
+- `$0200-$07FF` is low RAM; DOS 2.5 uses `$0700-$1CFB` when resident, while
+  page 6 (`$0600-$06FF`) stays free for user programs.
 - `$0800-$9FFF` is general RAM (with the screen/font/PMG occupying the upper
   part).
-- `$A000-$BFFF` is cartridge/OS area depending on the machine.
-- `$C000-$CFFF` may be RAM on expanded machines.
+- `$A000-$BFFF` is RAM unless a cartridge is mapped there.
+- `$C000-$CFFF` is boot/ROM on the XL/XE; writes are ignored and reads return
+  ROM contents, so code, fonts, tables, and data must not live there.
 - `$D000-$D7FF` is hardware (GTIA, ANTIC, POKEY, PIA).
 - `$D800-$DFFF` is the OS floating-point ROM.
 - `$E000-$FFFF` is the OS ROM.
@@ -23,12 +25,14 @@ The project's exact map is in the [Atari Reference](../reference/atari.md).
 The important program regions are:
 
 ```text
+$0600  word/string scratch and heap pointer (through $0617)
+$0618  closure call state (through $061A)
+$0620  funcall argument block (through $062B)
 $0800  board
 $0900  shape table
 $0940  sequencer state, display builder, effects
 $0A00  packed music score
 $0B00  closure table
-$1B00  word/heap scratch
 $2000  code
 $7000  Klukji heap (when used)
 $8000  visible screen
@@ -81,7 +85,7 @@ bump heap at `$7000-$7FFF`:
 
 ```text
 $7000  first heap object
-$1B0A  heap pointer
+$060A  heap pointer
 $8000  one past the last valid heap byte
 ```
 
@@ -171,8 +175,10 @@ consume two bytes. The current game uses 73 of 75 user bytes (`$84-$CE`, last
 byte `$CC`).
 Zero-page exhaustion is a real design constraint, not a theoretical one.
 
-Word-expression scratch and the heap pointer live outside zero page at
-`$1B00-$1B0B`, just below the generated code.
+Word-expression scratch, string runtime scratch, and the heap pointer live
+outside zero page in page 6 at `$0600-$0617`. Closure call state is at
+`$0618-$061A`, and the `funcall` argument block is at `$0620-$062B`. DOS 2.5
+owns `$0700-$1CFB`, so page 6 is the safe home for this runtime scratch.
 
 When you add a feature, prefer reusing a small set of scratch globals over
 declaring many new ones. The game uses `si`, `sj`, `bx`, `by`, and `t0`-`t7`

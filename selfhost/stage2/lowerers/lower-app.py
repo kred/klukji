@@ -302,6 +302,11 @@ class Lower:
     GLOBAL_BASE = 0x9900
     LOCAL_BASE = 0x9A00
     ARENA_END = 0x9E00
+    # Row offset tables for the dynamic screen! helper.  Page 6 is free for
+    # user programs; $0600-$0601 hold K0 expression temporaries, so put the
+    # low/high row tables at $0680/$06A0 as the Tetris K0 pipeline does.
+    ROW_LO = 0x0680
+    ROW_HI = 0x06A0
 
     def __init__(self, names, data, screen_base=0x8000):
         self.names = names
@@ -381,10 +386,10 @@ class Lower:
         # Lower the main sequence after all procedures have their arena.
         self.cur = Arena(self.arena_next)
         self.sinks = [self.main_forms]
-        # Row offset tables for the dynamic screen! helper at $BF00/$BF20.
+        # Row offset tables for the dynamic screen! helper at $0680/$06A0.
         for r in range(24):
-            self.main_forms.append(['aset!', 50432, r, (r * 40) & 0xFF])
-            self.main_forms.append(['aset!', 50464, r, (r * 40) >> 8])
+            self.main_forms.append(['aset!', self.ROW_LO, r, (r * 40) & 0xFF])
+            self.main_forms.append(['aset!', self.ROW_HI, r, (r * 40) >> 8])
         for form in self.pending_main:
             self.emit(self.stmt(form, {}))
         self.sinks = []
@@ -891,8 +896,8 @@ class Lower:
         if isinstance(init, tuple) and init[0] == 'string':
             if name.startswith('font-chunk'):
                 index = int(name[len('font-chunk'):] or 0)
-                base = 0xBF00 + index * 192
-                self.data.raw(0xBF00, index * 192, init[1])
+                base = 0x9000 + index * 192
+                self.data.raw(0x9000, index * 192, init[1])
                 self.pending_main.append(['aset!', pair[1], 0, base & 0xFF])
                 self.pending_main.append(['aset!', pair[2], 0, (base >> 8) & 0xFF])
             else:
@@ -1706,8 +1711,8 @@ class Lower:
         if 'screen' in self.helpers:
             out.append(['defun', 'k0scr', ['sr', 'sc', 'sv'],
                         ['begin',
-                         ['set!', 'zsl', ['abyte', 50432, 'sr']],
-                         ['set!', 'zsh', ['abyte', 50464, 'sr']],
+                         ['set!', 'zsl', ['abyte', self.ROW_LO, 'sr']],
+                         ['set!', 'zsh', ['abyte', self.ROW_HI, 'sr']],
                          ['set!', 'zsl', ['+', 'zsl', 'sc']],
                          ['if', ['<', 'zsl', 'sc'], ['set!', 'zsh', ['1+', 'zsh']]],
                          ['mw', ['+', 'zpg', 'zsh'], 'zsl', 'sv'], 0]])
@@ -1748,9 +1753,11 @@ def main():
 
     forms = parse(open(args.source).read())
     if args.app == 'scribe2':
-        data = Data(base=0x1E00, font_base=0xBF00)
+        data = Data(base=0x1E00, font_base=0x9000)
     elif args.app == 'easel':
-        data = Data(base=0xC000)
+        # Below $C000: above Easel's code end ($7AFF) and below the $7E00
+        # area used by the host compiler's absolute variables.
+        data = Data(base=0x7B00)
     elif args.app == 'abacus':
         data = Data(base=0xAC00)
     else:

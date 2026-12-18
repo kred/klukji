@@ -91,15 +91,16 @@ The compiler reserves:
 
 | Address | Use |
 |---|---|
-| `$0AE0` | shared argument block for `funcall` |
+| `$0618-$061A` | closure call ID and saved pointer |
+| `$0620-$062B` | shared argument block for `funcall` |
 | `$0B00-$1AFF` | 256 closure entries, 16 bytes each |
 | `$D1` | next closure ID |
 | `$D2/$D3` | current closure pointer |
 
 An entry stores the code pointer, the number of parameters, and captured
-values. `funcall` copies arguments into the shared block, looks up the entry,
-and jumps. A lambda call and a named-procedure call go through the same
-dispatcher.
+values. `funcall` copies arguments into the page-6 shared block, looks up the
+entry, and jumps. A lambda call and a named-procedure call go through the
+same dispatcher.
 
 The table has 256 entries. IDs are bytes, so the limit is part of the type.
 There is no garbage collector: a closure stays in the table for the life of the

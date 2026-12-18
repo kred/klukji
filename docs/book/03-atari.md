@@ -119,6 +119,9 @@ The Atari has 64 KB of address space. The project uses it like this:
 |---|---|
 | `$0000-$00FF` | zero page; compiler temporaries, globals, pointers |
 | `$0100-$01FF` | 6502 stack |
+| `$0600-$0617` | word/string runtime scratch (page 6) |
+| `$0618-$061A` | closure call ID and saved pointer |
+| `$0620-$062B` | `funcall` argument block |
 | `$0800-$08C7` | 10×20 board, one byte per cell |
 | `$08D0-$08D6` | shuffled seven-bag |
 | `$08DA-$08DC` | keyboard scan/repeat state |
@@ -130,9 +133,7 @@ The Atari has 64 KB of address space. The project uses it like this:
 | `$0980-$098F` | display-list builder state |
 | `$0990-$099F` | effect overlay and IRQ scratch |
 | `$0A00-$0ACF` | packed music score (208 bytes) |
-| `$0AD0-$0AEF` | closure call id, argument block, saved pointer |
 | `$0B00-$1AFF` | 256-entry closure table |
-| `$1B00-$1B0B` | word-expression and heap-pointer scratch |
 | `$2000-$6FFF` | generated code (must end before the heap) |
 | `$7000-$7FFF` | Klukji heap (when heap features are used) |
 | `$8000-$83BF` | visible screen memory |

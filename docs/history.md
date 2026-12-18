@@ -434,7 +434,45 @@ call reuses them.
 Tetris remains the only K0 build that does not boot. The build is still a
 useful size and self-hosting check.
 
-## 17. Publication
+## 17. Real-hardware app fixes
+
+Running the apps with real keyboard playback on an XL/XE exposed several
+memory and input bugs that the headless interpreter could not see:
+
+- **Keyboard input.** The OS keyboard IRQ writes only the raw key code to `CH`
+  (`$02FC`); `ATACHR` (`$02FB`) is filled by the OS `K:` handler. `read-ch` now
+  polls `CH` and issues CIO GETCH on an IOCB #6 `K:` channel only when a key
+  is pending, so Shift, Ctrl, arrows, Caps Lock, and repeat translation work
+  on a real machine. The headless CIO harness now installs the XL/XE KEYDEF
+  tables and translates raw keys the same way.
+- **DOS memory.** Host-compiler word/string scratch, closure call state, and
+  the `funcall` argument block moved out of DOS 2.5 resident memory
+  (`$0700-$1CFB`) into page 6: `$0600-$0617`, `$0618-$061A`, and
+  `$0620-$062B`. The closure table stays at `$0B00-$1AFF`.
+- **Scribe v2 below OS ROM.** The document was reduced from 192 to 168 lines
+  to free RAM below `$C000-$CFFF`; it occupies `$6600-$8FFF`, with the font
+  relocated to `$9000-$92FF` and line tables to `$9300-$95FF`. Scribe v2 also
+  redraws incrementally now: sparse line cells, cached status fields, a
+  modified-marker-only title update, and a cached help bar keep typing
+  responsive at 10–12-frame human key spacing.
+- **Easel error flag.** `save-err` is a real `define-abs` variable instead of a
+  hard-coded `$7E00` alias that collided with `cur-x`.
+- **K0 apps on XL/XE.** `lower-app.py` had placed dynamic `screen!` row-offset
+  tables at `$C500/$C520` (OS ROM, so writes vanished and reads returned ROM
+  bytes); they now live at `$0680/$06A0` in page 6, matching the Tetris K0
+  pipeline. Easel's linked data moved from `$C000` to `$7B00-$7D63`, Scribe
+  v2's K0 font data uses `$9000-$92FF`, and `build-app.sh` now rejects code
+  over the app limit, segments in OS ROM or DOS memory, and overlapping
+  segments.
+
+`make test-real-apps` boots the host apps as `AUTORUN.SYS` under DOS 2.5 in
+atari800 with real keyboard event playback and verifies saved files and clean
+disks; `make test-real-k0-apps` runs the same scenarios for the K0 builds.
+Scribe v2 code is now `$2000-$587A` (14,459 bytes) on the host and
+`$2000-$6556` (17,751 bytes) through K0; Easel data is at `$7B00-$7D63` in the
+K0 build.
+
+## 18. Publication
 
 The project is published as **Klukji** at
 <https://github.com/kred/klukji>. The name combines *kluk*, the cluck of a hen

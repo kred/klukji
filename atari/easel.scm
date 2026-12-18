@@ -7,9 +7,9 @@
 ;;; crossing the $B000 4K boundary; the display list reloads the scan
 ;;; pointer with LMS at $A000.
 ;;;
-;;; Drawing writes straight to the bitmap at $9000.  A PMG player at
-;;; $8400 is the cursor, so it never disturbs picture memory.  Pictures
-;;; are saved as ordinary 160x192
+;;; Drawing writes straight to the bitmap at $A000 (with the second block at
+;;; $B000).  A PMG player at $8400 is the cursor, so it never disturbs picture
+;;; memory.  Pictures are saved as ordinary 160x192
 ;;; MicroPainter/Koala-style files: 7680 bytes of screen data followed by
 ;;; background, PF0, PF1, and PF2 colour bytes.  The bottom 32 lines are
 ;;; blank because the text window lives there on screen.
@@ -45,6 +45,7 @@
  (define-abs j 0)
  (define-abs len 0)
  (define-abs modified 0)
+ (define-abs save-err 0)
  (define-abs px 0)
  (define-abs py 0)
  (define-abs target 0)
@@ -88,7 +89,7 @@
  ;; ------------------------------------------------------------------
  (define (init-easel-video)
    (aset! 35840 0 112) (aset! 35840 1 112) (aset! 35840 2 112)
-   ;; First bitmap block: line 0 has LMS to $9000, then 101 more lines.
+   ;; First bitmap block: line 0 has LMS to $A000, then 101 more lines.
    (aset! 35840 3 78) (aset! 35840 4 0) (aset! 35840 5 160)
    (let ((p 0))
      (while (< p 101)
@@ -100,7 +101,7 @@
      (while (< p 57)
        (aset! 35840 (+ 110 p) 14)
        (set! p (1+ p))))
-   ;; Four text rows at $AA00.
+   ;; Four text rows at $BA00.
    (aset! 35840 167 66) (aset! 35840 168 0) (aset! 35840 169 186)
    (aset! 35840 170 2) (aset! 35840 171 2)
    (aset! 35840 172 2)
@@ -388,7 +389,7 @@
    (if (>= ok 128)
        (message "SAVE ERR")
        (begin
-         (aset! 32256 0 0)
+         (set! save-err 0)
          ;; DOS 2.5 block I/O is safest when a request does not cross its
          ;; 125-byte sector.  Five-byte chunks divide both 40 and 125.
          (set! sn 0)
@@ -402,7 +403,7 @@
                (set-word! paddr (w+ paddr 1))
                (set! c (1+ c)))
              (call cio-write-buffer 5)
-             (if (>= cio-last 128) (aset! 32256 0 1))
+             (if (>= cio-last 128) (set! save-err 1))
              (set! sq (1+ sq)))
            (set! sn (1+ sn)))
          ;; 32 blank lines make the file a standard 160x192 picture.
@@ -413,18 +414,18 @@
          (set! sn 0)
          (while (< sn 255)
            (call cio-write-buffer 5)
-           (if (>= cio-last 128) (aset! 32256 0 1))
+           (if (>= cio-last 128) (set! save-err 1))
            (set! sn (1+ sn)))
          (call cio-write-buffer 5)
-         (if (>= cio-last 128) (aset! 32256 0 1))
+         (if (>= cio-last 128) (set! save-err 1))
          (aset! 7488 0 (peek 712))
          (aset! 7488 1 (peek 708))
          (aset! 7488 2 (peek 709))
          (aset! 7488 3 (peek 710))
          (call cio-write-buffer 4)
-         (if (>= cio-last 128) (aset! 32256 0 1))
+         (if (>= cio-last 128) (set! save-err 1))
          (call cio-close)
-         (if (zero? (abyte 32256 0))
+         (if (zero? save-err)
              (begin
                (set! modified 0)
                (call draw-title)

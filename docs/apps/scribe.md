@@ -15,7 +15,7 @@ to split a line.
 
 For the 64-column graphics version, see [Scribe v2](scribe2.md). It keeps the
 same editing model and file format but draws a 320×192 mode-15 screen with a
-5×8 font, light/dark themes, and a 192-line buffer.
+5×8 font, light/dark themes, and a 168-line buffer.
 
 ## Build and run
 
@@ -34,7 +34,7 @@ atari800 -xl -nobasic -run scribe.com
 ```
 
 The program is linked at `$2000` and must end below `$5D80`; the current
-build ends at `$46D2` (9,946 bytes of code). The document buffer is at
+build ends at `$4730` (10,033 bytes of code). The document buffer is at
 `$6000-$73FF`, the line mapping tables are at `$5D80-$5F7F`, and the screen is
 `$8000`. It uses 70 of the 75 zero-page bytes.
 
@@ -55,9 +55,10 @@ build ends at `$46D2` (9,946 bytes of code). The document buffer is at
 | `Ctrl+H` | Help overlay |
 | `Ctrl+Q` | Stop the editor with the "press RESET" message |
 
-The Atari OS handles key repeat. Scribe reads `CH`/`ATACHR`, not the raw
-POKEY scan code, so Shift, Ctrl, and the OS click/repeat behavior work as
-they do in other native text tools.
+Scribe polls `CH` for a pending raw key code and asks the Atari OS `K:`
+handler for the translated ATASCII through CIO GETCH, so Shift, Ctrl, arrows,
+Caps Lock, and the OS repeat behavior work as they do in other native text
+tools. The shared `read-ch` helper in `text-lib.scm` implements this path.
 
 `Ctrl+S` and `Ctrl+O` open a one-line prompt at the bottom of the screen. The
 prompt starts with the current name so Return keeps it; type a new DOS name,
@@ -129,10 +130,8 @@ Scribe's display list is static, so it does not need that state.
 The 128-line line-pointer design is a deliberate first step toward the gap
 buffer used by high-end Atari editors. It removes the per-keystroke tail move
 that makes a contiguous buffer slow near the top of a large document, while
-keeping the line-oriented display simple. In the headless harness a normal
-keystroke takes about 30,000 interpreter steps; Return, which redraws the
-window, takes about 180,000. That is the difference between moving 128 slot
-bytes and copying a 5 KB line array on every newline.
+keeping the line-oriented display simple. Inserting or deleting a line moves
+128 one-byte slot numbers; drawing the visible window is the main cost.
 
 ## Limits and next steps
 
@@ -157,11 +156,16 @@ make test-scribe-dos   # needs atr and selfhost/dos25.atr
 ```
 
 The headless test builds `scribe.com`, runs it in the project's 6502
-interpreter with the CIO harness, injects keys through `CH`/`ATACHR`, and
-checks the visible screen, the line buffer, save/load bytes, the help
-overlay, cursor movement, save-as, open, prompt cancellation, and a missing
-file. The same test exercises the CIO path against the `CioFiles` harness; the
-real DOS path is verified separately with an ATR and `atari800`.
+interpreter with the CIO harness, injects raw Atari key codes through `CH`
+and lets the harness emulate the OS `K:` KEYDEF translation, and checks the
+visible screen, the line buffer, save/load bytes, the help overlay, cursor
+movement, save-as, open, prompt cancellation, and a missing file. The same
+test exercises the CIO path against the `CioFiles` harness; the real DOS path
+is verified separately with an ATR and `atari800`.
+
+`make test-real-apps` boots the host binary under DOS 2.5 in atari800 with
+keyboard event playback, edits with cursor movement and Backspace, saves the
+file, and checks both the saved bytes and a clean filesystem.
 
 ## See also
 

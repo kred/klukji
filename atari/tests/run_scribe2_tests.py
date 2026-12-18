@@ -2,8 +2,8 @@
 """Headless tests for Scribe v2, the 64-column mode-15 editor.
 
 The program is executed in the project's 6502 interpreter with the CIO
-harness.  Keys are injected through CH/ATACHR.  The screen is decoded from
-the 320x192 bitmap and the row-major 5x8 font at $BF00.
+harness.  Keys are injected as raw Atari key codes in CH.  The screen is decoded from
+the 320x192 bitmap and the row-major 5x8 font at $9000.
 """
 import os
 import subprocess
@@ -15,6 +15,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ATARI, "..", "selfhost", "stage1"))
 from emu6502 import CPU, load_xex  # noqa: E402
 from runk0lib import CioFiles  # noqa: E402
+from app_keys import install, raw_key  # noqa: E402
 
 BUILD = os.path.join(ATARI, "build-game")
 HW = os.path.join(ATARI, "hw-lib.scm")
@@ -26,10 +27,10 @@ OUT = os.path.abspath(K0APP) if K0APP else os.path.join(ATARI, "scribe2.com")
 K0 = bool(K0APP)
 WORK = os.path.join(ROOT, "tmp", "scribe2")
 BUFFER = 0x6600
-LINE_MAP = 0xC200
-SLOT_LO = 0xC2C0
-SLOT_HI = 0xC380
-FONT_BASE = 0xBF00
+LINE_MAP = 0x9300
+SLOT_LO = 0x93C0
+SLOT_HI = 0x9480
+FONT_BASE = 0x9000
 ROW_LO = 0x9700
 ROW_HI = 0x97C0
 
@@ -56,6 +57,7 @@ class Scribe2:
         self.cpu.sp = 0xFD
         self.cio = CioFiles("unused", WORK)
         self.cpu.cio_hook = self.cio.handle
+        install(self.cpu)
         self.run(3_000_000)
         self.normal = {}
         self.inverse = {}
@@ -75,8 +77,8 @@ class Scribe2:
     def key(self, code, steps=8_000_000):
         if K0:
             steps *= 8
-        self.cpu.mem[764] = 1
-        self.cpu.mem[763] = code
+        self.cpu.mem[764] = raw_key(code)
+        self.cpu.mem[763] = 0
         for _ in range(80):
             self.cpu.run(self.cpu.steps + steps // 80)
             if self.cpu.mem[764] == 255:

@@ -2,8 +2,8 @@
 """Headless tests for Abacus, the 40-column spreadsheet.
 
 The program runs in the small 6502 interpreter with the same CIO hook used by
-the selfhost probes.  Keys are injected through CH/ATACHR, exactly where the
-OS keyboard handler puts them.
+the selfhost probes.  Keys are injected as raw Atari key codes in CH ($02FC),
+with the OS KEYDEF translation table installed.
 """
 import os
 import subprocess
@@ -15,6 +15,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ATARI, "..", "selfhost", "stage1"))
 from emu6502 import CPU, load_xex  # noqa: E402
 from runk0lib import CioFiles  # noqa: E402
+from app_keys import install, raw_key  # noqa: E402
 
 BUILD = os.path.join(ATARI, "build-game")
 LIB = os.path.join(ATARI, "hw-lib.scm")
@@ -68,6 +69,7 @@ class Abacus:
         self.cpu.sp = 0xFD
         self.cio = CioFiles("unused", WORK)
         self.cpu.cio_hook = self.cio.handle
+        install(self.cpu)
         self.run(3_000_000)
 
     def run(self, steps):
@@ -78,8 +80,8 @@ class Abacus:
     def key(self, code, steps=600_000):
         if K0:
             steps *= 8
-        self.cpu.mem[764] = 1
-        self.cpu.mem[763] = code
+        self.cpu.mem[764] = raw_key(code)
+        self.cpu.mem[763] = 0
         for _ in range(30):
             self.cpu.run(self.cpu.steps + steps // 30)
             if self.cpu.mem[764] == 255:

@@ -15,6 +15,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ATARI, "..", "selfhost", "stage1"))
 from emu6502 import CPU, load_xex  # noqa: E402
 from runk0lib import CioFiles  # noqa: E402
+from app_keys import install, raw_key  # noqa: E402
 
 BUILD = os.path.join(ATARI, "build-game")
 LIB = os.path.join(ATARI, "hw-lib.scm")
@@ -71,6 +72,7 @@ class Scribe:
         self.cpu.sp = 0xFD
         self.cio = CioFiles("unused", WORK)
         self.cpu.cio_hook = self.cio.handle
+        install(self.cpu)
         self.run(2_000_000)  # init-video, clear buffer, first redraw
 
     def run(self, steps):
@@ -81,8 +83,8 @@ class Scribe:
     def key(self, code, steps=1_000_000):
         if K0:
             steps *= 8
-        self.cpu.mem[764] = 1
-        self.cpu.mem[763] = code
+        self.cpu.mem[764] = raw_key(code)
+        self.cpu.mem[763] = 0
         for _ in range(20):
             self.cpu.run(self.cpu.steps + steps // 20)
             if self.cpu.mem[764] == 255:

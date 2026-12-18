@@ -562,7 +562,7 @@ silences.
 - `(music-init)` — reset the sequencer.
 - `(music-load score)` — word procedure; copy a packed score string into the
   `$0A00-$0ACF` page and record its length. Longer strings are truncated at
-  208 bytes so the closure call block at `$0AD0` is never overwritten.
+  208 bytes so the score stays on its page below the closure table at `$0B00`.
 - `(music-start voice offset)` — start one voice at a byte offset. Voice must
   be 0..3 and the offset must be inside the loaded score; invalid calls are
   ignored. Load and start mask interrupts while updating shared state.
@@ -667,10 +667,13 @@ animation, or pause loop cannot delay a note; only a long `SEI` section can.
   the repeat state at `$08DA-$08DC` with `key-repeat?`.
 - `(key-repeat?)` returns 1 on the initial press and at repeat intervals, 0
   between repeats. It uses `$08DA-$08DC`.
-- `(read-ch)` (text-lib) returns the full ATASCII code of the last key from `ATACHR`
-  (`$02FB` / 763), or 0 when `CH` (`$02FC` / 764) is `$FF`. It clears `CH`
-  after reading, so the OS keyboard repeat and Shift/Ctrl translation are
-  included. This is the text-input path used by Scribe.
+- `(read-ch)` (text-lib) returns the full ATASCII code of the last key, or 0
+  when `CH` (`$02FC` / 764) is `$FF`. It opens `K:` once on IOCB #6 (name at
+  `$1DC2`, read mode) and issues READ/GETCH only when `CH` is non-empty, so it
+  never blocks; the OS `K:` handler translates the raw `CH` code through the
+  XL/XE KEYDEF tables and leaves the result in `ATACHR` (`$02FB` / 763).
+  Shift, Ctrl, arrows, the OS repeat, and Caps Lock translation are included.
+  This is the text-input path used by all four apps.
 
 The game maps `A/D/W/S` and Space to joystick bits in `merge-key`; see the
 Tetris source or the book.
@@ -688,10 +691,12 @@ Tetris source or the book.
 
 These procedures use IOCB #7, which avoids the channel DOS often keeps open.
 The filename buffer is `$1D00`, the record buffer is `$1D40`, and the CIO
-scratch bytes are `$1DC0/$1DC1`. The record buffer is 65 bytes so Scribe v2 can
-write a full 64-column line and its `$9B` terminator without touching the
-scratch. They are only available when DOS is resident; `atari800 -run` bypasses
-DOS, so use an ATR or the Python `CioFiles` harness for file tests.
+scratch bytes are `$1DC0/$1DC1`. The `K:` input name used by `read-ch` shares
+the text-lib scratch area at `$1DC2-$1DC4`. The record buffer is 65 bytes so
+Scribe v2 can write a full 64-column line and its `$9B` terminator without
+touching the scratch. They are only available when DOS is resident; `atari800
+-run` bypasses DOS, so use an ATR or the Python `CioFiles` harness for file
+tests.
 
 ### `(cio-open lo hi mode)`
 

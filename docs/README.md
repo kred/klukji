@@ -22,8 +22,9 @@ want to understand or extend the system.
   mask, and source tour.
 - **[Scribe](apps/scribe.md)** — the 40-column screen editor: keys, document
   model, CIO file I/O, filename prompt, and current limits.
-- **[Scribe v2](apps/scribe2.md)** — the 64-column mode-15 editor: 5×8 font,
-  320×192 bitmap, light/dark themes, scrolling, and 65-byte records.
+- **[Scribe v2](apps/scribe2.md)** — the 64-column mode-15 editor: 168-line
+  document, 5×8 font, 320×192 bitmap, light/dark themes, scrolling, and
+  65-byte records.
 - **[Abacus](apps/abacus.md)** — the 6×18 spreadsheet: labels, formulas,
   range functions, evaluation, and the text file format.
 - **[Building the apps with K0](apps/k0-apps.md)** — the on-target compiler

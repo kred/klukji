@@ -24,6 +24,7 @@ python3 selfhost/stage1/build-k0-loader.py
 | self-compile + `cmp` (below) | `OK: ... 20478 bytes`, `cmp` silent |
 | `./selfhost/stage2/build-tetris.sh` | `TETRIS.COM 23993 bytes`, hash `188bebd6…` |
 | `./selfhost/stage2/run-dos25.sh` | POKEY frame starts with `42`, `cmp` identical |
+| `make test-real-k0-apps` | all four K0 apps pass real keyboard/DOS playback (needs atari800, atr, DOS ATR) |
 
 ## Current results (2026-12-12)
 
@@ -37,6 +38,7 @@ Self-compile fixpoint:   20,478 bytes; cmp identical
 Tetris through K0:       23,993 bytes; sha256 188bebd6…
 DOS 2.5 Tetris:          POKEY frame 42; cmp identical to the PC-side K0 build
 Examples:                hello 54 B, overlay 90 B, count 115 B
+K0 app real playback:    Scribe, Scribe v2, Abacus, Easel saved and checked
 ```
 
 The full 55-script matrix and its groups are below. A full run passed all

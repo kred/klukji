@@ -1,4 +1,4 @@
-.PHONY: all build run scribe run-scribe scribe2 run-scribe2 abacus run-abacus easel run-easel test test-emulator test-mutation test-scribe test-scribe-dos test-scribe2 test-scribe2-dos test-abacus test-abacus-dos test-easel test-all dist clean k0 k0-tetris
+.PHONY: all build run scribe run-scribe scribe2 run-scribe2 abacus run-abacus easel run-easel test test-emulator test-mutation test-scribe test-scribe-dos test-scribe2 test-scribe2-dos test-abacus test-abacus-dos test-easel test-real-apps test-real-k0-apps test-all dist clean k0 k0-tetris
 
 all: build
 
@@ -58,6 +58,12 @@ test-abacus-dos:
 
 test-easel:
 	$(MAKE) -C atari test-easel
+
+test-real-apps:
+	$(MAKE) -C atari test-real-apps
+
+test-real-k0-apps:
+	$(MAKE) -C atari test-real-k0-apps
 
 test-mutation:
 	$(MAKE) -C atari test-mutation
